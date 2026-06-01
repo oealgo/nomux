@@ -878,3 +878,24 @@ Remaining manual validation:
 - Physical F-key bytes and behavior inside existing Zellij.
 - Nested mux copy/scrollback, small terminal, full-screen pane-program, and
   human discoverability behavior.
+
+## 2026-06-02 Guided Default Lobby
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke default_lobby
+cargo test --test cli_smoke sessions_command_remains_plain_tabular_without_lobby_chrome
+cargo test --test workspace_commands default_action_shows_lobby_when_running_workspace_has_recovery_rows
+```
+
+Result:
+
+- Bare `nomux` with multiple running workspaces now shows a guided lobby with
+  exact `nomux attach <workspace>` commands instead of only tabular metadata.
+- Bare `nomux` with exited or stale metadata now shows exact resurrect, kill,
+  or cleanup commands next to the relevant row.
+- Guided lobby rows are ordered by actionability: running, exited, stale, then
+  unmanaged backend sessions.
+- `nomux sessions` remains plain tabular output without lobby-only labels, so
+  existing script-oriented inspection stays stable.
