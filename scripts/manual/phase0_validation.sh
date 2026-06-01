@@ -51,16 +51,38 @@ run env NOMUX_HOME="$tmp_home" target/debug/nomux layout list
 run env NOMUX_HOME="$tmp_home" target/debug/nomux layout preview dev
 run env NOMUX_HOME="$tmp_home" target/debug/nomux command list
 run env NOMUX_HOME="$tmp_home" target/debug/nomux command pick --query test
+run env NOMUX_HOME="$tmp_home" target/debug/nomux command pick --query zzz
 run env NOMUX_HOME="$tmp_home" target/debug/nomux preset list
 run env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query split
 run env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query logs
+run env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query commands
+run env NOMUX_HOME="$tmp_home" target/debug/nomux help palette
 run env NOMUX_HOME="$tmp_home" target/debug/nomux action bar --width 40
+run env NOMUX_HOME="$tmp_home" target/debug/nomux action bar --width 40 --ascii
 
 run env NOMUX_HOME="$tmp_home" target/debug/nomux new --layout dev --detach phase0-dev
+if env NOMUX_HOME="$tmp_home" target/debug/nomux new --layout dev --detach phase0-dev; then
+  echo "ERROR: duplicate workspace creation unexpectedly succeeded" >&2
+  exit 1
+else
+  echo "Duplicate workspace rejected as expected."
+fi
 run env NOMUX_HOME="$tmp_home" target/debug/nomux start monitor --detach
 run env NOMUX_HOME="$tmp_home" target/debug/nomux sessions
+run env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query phase0-dev
 run env NOMUX_HOME="$tmp_home" target/debug/nomux kill phase0-dev --yes
-run env NOMUX_HOME="$tmp_home" target/debug/nomux kill monitor --yes
+monitor_backend="$(
+  env NOMUX_HOME="$tmp_home" target/debug/nomux sessions \
+    | awk -F '\t' '$1 == "monitor" { print $4; exit }'
+)"
+if [[ -n "$monitor_backend" ]] && command -v zellij >/dev/null 2>&1; then
+  run zellij kill-session "$monitor_backend"
+  run env NOMUX_HOME="$tmp_home" target/debug/nomux sessions
+  run env NOMUX_HOME="$tmp_home" target/debug/nomux cleanup monitor --yes
+else
+  echo "Skipping external stale-metadata cleanup check; monitor backend session not found or zellij unavailable."
+  run env NOMUX_HOME="$tmp_home" target/debug/nomux kill monitor --yes
+fi
 run env NOMUX_HOME="$tmp_home" target/debug/nomux sessions
 
 echo

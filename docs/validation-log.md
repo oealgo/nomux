@@ -62,11 +62,15 @@ Result:
 - Built the binary with `cargo build`.
 - Verified `nomux version`, default no-session start path, `doctor`, `NO_COLOR`
   plus `TERM=dumb`, layout list/preview, saved command listing/picker, pane
-  preset listing, palette queries, and compact ASCII action bar output.
+- preset listing, palette queries, palette help, and compact ASCII action bar
+  output.
+- Verified saved-command no-match copy and duplicate workspace rejection.
 - Created detached `phase0-dev` and `monitor` workspaces with the real backend.
 - `nomux sessions` showed both workspaces as running with pane summaries.
-- `nomux kill ... --yes` cleaned up both workspaces and the final session list
-  was empty.
+- Killed `phase0-dev` through NoMux and killed `monitor` externally through
+  Zellij, then verified stale metadata reporting and `nomux cleanup monitor
+  --yes`.
+- The final session list was empty.
 
 Still requires human-attached validation:
 
