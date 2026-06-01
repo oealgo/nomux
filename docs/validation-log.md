@@ -1,5 +1,23 @@
 # Validation Log
 
+## 2026-06-01 Phase 3 Automated Status
+
+Automated verification:
+
+```bash
+cargo fmt --check
+cargo test
+git diff --check
+```
+
+Result:
+
+- Phase 3 CLI surfaces are covered by automated tests: fuzzy picker, command
+  history, pane presets, layout previews, session summaries, contextual help,
+  and mouse-disabled fallback.
+- Manual validation remains required for SSH, small terminals, physical F-key
+  behavior, and interactive pane programs.
+
 ## 2026-06-01 Linux Local Backend Smoke
 
 Environment:

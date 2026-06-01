@@ -32,6 +32,19 @@ Do not implement behavior that contradicts the spec. If backend limitations forc
 | 4 Daemon only if needed | Add daemon only for needs proven impossible otherwise. | Concrete need exists for activity/notification/status tracking. |
 | 5 Optional commercial layer | Add sync/team/companion features without weakening local core. | Local open core remains complete and trustworthy. |
 
+## Current Status
+
+As of 2026-06-01, the Phase 0 through Phase 3 terminal-native code surfaces
+are implemented and covered by automated tests. The detailed scaffold tasks
+below are retained as implementation history; the real open work is:
+
+- complete manual terminal validation from Phase 1.5,
+- validate SSH, small terminals, and nested mux behavior with a human-attached
+  session,
+- decide whether Phase 4 needs a local daemon using `prompts/daemon-decision.md`,
+- avoid starting sync/team/commercial work until the local terminal core has
+  passed manual validation.
+
 ---
 
 ## Planned File Structure
@@ -1216,27 +1229,27 @@ Tip: Press NoMux for actions. Use NoMux d to detach safely.
   - Python or Node REPL,
   - Codex/Claude-style interactive CLI if available,
   - nested SSH.
-- [ ] Test no-color mode:
+- [x] Test no-color mode:
 
 ```bash
 NO_COLOR=1 nomux doctor
 ```
 
-- [ ] Test ASCII fallback through config:
+- [x] Test ASCII fallback through config:
 
 ```toml
 [ui]
 unicode = "ascii"
 ```
 
-- [ ] Test preferred control entry unavailable and verify fallback is visible.
-- [ ] Test stale metadata cleanup after external backend kill.
-- [ ] Test update from older metadata schema fixture.
-- [ ] Review all destructive copy:
+- [x] Test preferred control entry unavailable and verify fallback is visible.
+- [x] Test stale metadata cleanup after external backend kill.
+- [x] Test update from older metadata schema fixture.
+- [x] Review all destructive copy:
   - close pane,
   - kill workspace,
   - stale cleanup.
-- [ ] Update README/docs with actual behavior.
+- [x] Update README/docs with actual behavior.
 
 **Exit gate:** No critical confusion remains around attach, split, close, detach, control entry, stale metadata, or terminal compatibility.
 
