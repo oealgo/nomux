@@ -80,7 +80,10 @@ Built-in layouts are materialized into `NOMUX_HOME/layouts` before Zellij is
 called:
 
 - `simple`: shell pane plus a visible NoMux action-help pane,
-- `monitor`: basic detached monitor workspace plus action-help pane.
+- `default`: shell plus server/tests panes and action-help pane,
+- `dev`: editor/shell plus server/tests panes and action-help pane,
+- `monitor`: basic detached monitor workspace plus action-help pane,
+- `grid`: four shell panes plus action-help pane.
 
 `nomux start monitor --detach` creates a workspace named `monitor` and prints
 the reconnect command.

@@ -36,6 +36,25 @@ fn monitor_layout_is_materialized_into_nomux_home() {
 }
 
 #[test]
+fn workflow_layouts_are_materialized_into_nomux_home() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+
+    for name in ["default", "dev", "grid"] {
+        let layout_path = layouts::materialize_builtin_layout(&paths, name).unwrap();
+        let layout = std::fs::read_to_string(&layout_path).unwrap();
+
+        assert_eq!(
+            layout_path,
+            temp_dir.path().join("layouts").join(format!("{name}.kdl"))
+        );
+        assert!(layout.contains("nomux action bar"));
+        assert!(layout.contains("tail -f /dev/null"));
+        assert!(!layout.contains("sleep infinity"));
+    }
+}
+
+#[test]
 fn unknown_builtin_layout_is_rejected() {
     let temp_dir = tempfile::tempdir().unwrap();
     let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());

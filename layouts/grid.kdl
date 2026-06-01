@@ -1,0 +1,13 @@
+layout {
+    pane split_direction="vertical" {
+        pane name="shell-a"
+        pane name="shell-b"
+    }
+    pane split_direction="vertical" {
+        pane name="shell-c"
+        pane name="shell-d"
+    }
+    pane size=8 borderless=true command="sh" {
+        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\\n' 'NoMux | F2 New | F3 R | F4 D | F6 Close | F5 Ren | F10 Detach | Help pane' 'Run nomux action help for details.'; fi; tail -f /dev/null"
+    }
+}

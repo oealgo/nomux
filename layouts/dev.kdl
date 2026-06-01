@@ -1,0 +1,16 @@
+layout {
+    pane name="editor" command="sh" {
+        args "-lc" "printf 'Editor/shell pane\\n'; exec sh"
+    }
+    pane split_direction="vertical" {
+        pane name="server" command="sh" {
+            args "-lc" "printf 'Server command pane\\n'; exec sh"
+        }
+        pane name="tests" command="sh" {
+            args "-lc" "printf 'Test command pane\\n'; exec sh"
+        }
+    }
+    pane size=8 borderless=true command="sh" {
+        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\\n' 'NoMux | F2 New | F3 R | F4 D | F6 Close | F5 Ren | F10 Detach | Help pane' 'Run nomux action help for details.'; fi; tail -f /dev/null"
+    }
+}

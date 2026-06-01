@@ -297,6 +297,26 @@ fn cli_layout_overrides_project_config_for_new_workspace() {
 }
 
 #[test]
+fn new_workspace_accepts_dev_builtin_layout() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(None);
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["new", "--detach", "--layout", "dev", "dev-layout"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+
+    let metadata = only_workspace_metadata(home.path());
+    let expected_layout = home.path().join("layouts").join("dev.kdl");
+    assert_eq!(metadata.layout, expected_layout.display().to_string());
+    let layout = std::fs::read_to_string(expected_layout).unwrap();
+    assert!(layout.contains("pane name=\"server\""));
+    assert!(layout.contains("pane name=\"tests\""));
+}
+
+#[test]
 fn command_list_shows_saved_commands_from_config() {
     let home = tempfile::tempdir().unwrap();
     std::fs::write(

@@ -55,6 +55,16 @@ Zellij version, command output, and any confusion found.
 - `nomux command run missing --workspace <running-workspace>` fails before backend action.
 - `nomux command remove tests`
 
+## Built-In Layouts
+
+- `nomux new --layout simple --detach simple-check`
+- `nomux new --layout default --detach default-check`
+- `nomux new --layout dev --detach dev-check`
+- `nomux start monitor --detach`
+- `nomux new --layout grid --detach grid-check`
+- Confirm each layout shows the NoMux action bar/help pane.
+- Confirm `dev` and `default` make server/tests panes easy to find.
+
 ## Terminal Environments
 
 - Linux local terminal.

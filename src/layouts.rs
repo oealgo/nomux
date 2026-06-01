@@ -16,7 +16,10 @@ pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
 pub fn materialize_builtin_layout(paths: &NomuxPaths, name: &str) -> anyhow::Result<PathBuf> {
     let contents = match name {
         "simple" => include_str!("../layouts/simple.kdl"),
+        "default" => include_str!("../layouts/default.kdl"),
+        "dev" => include_str!("../layouts/dev.kdl"),
         "monitor" => include_str!("../layouts/monitor.kdl"),
+        "grid" => include_str!("../layouts/grid.kdl"),
         other => anyhow::bail!("unknown built-in layout '{other}'"),
     };
 
@@ -29,9 +32,11 @@ pub fn materialize_builtin_layout(paths: &NomuxPaths, name: &str) -> anyhow::Res
 
 pub fn resolve_layout_reference(paths: &NomuxPaths, layout: &str) -> anyhow::Result<String> {
     match layout {
-        "simple" | "monitor" => Ok(materialize_builtin_layout(paths, layout)?
-            .display()
-            .to_string()),
+        "simple" | "default" | "dev" | "monitor" | "grid" => {
+            Ok(materialize_builtin_layout(paths, layout)?
+                .display()
+                .to_string())
+        }
         other => Ok(other.to_string()),
     }
 }

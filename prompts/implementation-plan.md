@@ -1252,7 +1252,7 @@ unicode = "ascii"
 - [ ] Add zoom/unzoom pane action.
 - [ ] Add clearer pane switcher.
 - [ ] Add process-aware close confirmation if backend/process data supports it.
-- [ ] Add layouts:
+- [x] Add layouts:
   - `simple`,
   - `default`,
   - `dev`,
