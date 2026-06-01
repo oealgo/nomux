@@ -1,5 +1,7 @@
 use assert_cmd::Command;
+use nomux::metadata::{read_metadata, write_metadata, WorkspaceMetadata};
 use predicates::str::contains;
+use std::path::{Path, PathBuf};
 
 #[test]
 fn doctor_prints_actionable_sections() {
@@ -111,4 +113,83 @@ fn action_help_prints_discoverable_operations() {
         .stdout(contains("New shell"))
         .stdout(contains("Split right"))
         .stdout(contains("Close pane"));
+}
+
+#[test]
+fn start_monitor_detached_uses_monitor_layout() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(None);
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+
+    cmd.args(["start", "monitor", "--detach"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("Started workspace monitor"))
+        .stdout(contains("nomux attach monitor"));
+
+    let metadata = only_workspace_metadata(home.path());
+    assert_eq!(metadata.display_name, "monitor");
+    let expected_layout = home.path().join("layouts").join("monitor.kdl");
+    assert_eq!(metadata.layout, expected_layout.display().to_string());
+
+    let layout = std::fs::read_to_string(expected_layout).unwrap();
+    assert!(layout.contains("pane name=\"monitor\""));
+    assert!(layout.contains("tail -f /dev/null"));
+}
+
+#[test]
+fn cleanup_stale_workspace_cli_removes_metadata() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(None);
+    let metadata_dir = home.path().join("workspaces");
+    let metadata = WorkspaceMetadata::new("stale".to_string(), None, "simple".to_string());
+    let metadata_path = metadata_dir.join(format!("{}.json", metadata.id));
+    write_metadata(&metadata_path, &metadata).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["cleanup", "stale", "--yes"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("Removed stale workspace metadata for stale"));
+
+    assert!(!metadata_path.exists());
+}
+
+fn fake_zellij_dir(list_sessions_output: Option<&str>) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("zellij");
+    let output = list_sessions_output.unwrap_or("");
+    std::fs::write(
+        &binary,
+        format!(
+            "#!/bin/sh\nif [ \"$1\" = \"list-sessions\" ]; then\n  printf '%s' '{}'\n  exit 0\nfi\nexit 0\n",
+            output
+        ),
+    )
+    .unwrap();
+    make_executable(&binary);
+    dir
+}
+
+fn make_executable(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(path).unwrap().permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(path, permissions).unwrap();
+    }
+}
+
+fn only_workspace_metadata(home: &Path) -> WorkspaceMetadata {
+    let metadata_paths: Vec<PathBuf> = std::fs::read_dir(home.join("workspaces"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(metadata_paths.len(), 1);
+    read_metadata(&metadata_paths[0]).unwrap()
 }

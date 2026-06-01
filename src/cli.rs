@@ -8,6 +8,7 @@ use nomux::{
         actions::{essential_actions, Action},
         executor::{execute_action, ActionOutcome},
     },
+    layouts::resolve_layout_reference,
     metadata::ReconciledState,
     paths::NomuxPaths,
 };
@@ -90,7 +91,7 @@ pub fn run(cli: Cli) -> Result<()> {
         Some(load_config(&paths.config_path)?)
     };
     let backend = ZellijBackend::new("zellij");
-    let manager = WorkspaceManager::new(backend.clone(), paths.metadata_dir);
+    let manager = WorkspaceManager::new(backend.clone(), paths.metadata_dir.clone());
 
     match command {
         None => run_default(&manager),
@@ -108,6 +109,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     .default_layout
                     .clone()
             });
+            let layout = resolve_layout_reference(&paths, &layout)?;
             if !detach {
                 println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
             }
@@ -117,6 +119,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 metadata.display_name, metadata.backend_session
             );
             if detach {
+                println!("Reconnect with: nomux attach {}", metadata.display_name);
                 println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
             }
             Ok(())
@@ -141,6 +144,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 .default_layout
                 .clone();
             let layout = resolve_start_template(&template, default_layout)?;
+            let layout = resolve_layout_reference(&paths, &layout)?;
             if !detach {
                 println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
             }
@@ -150,6 +154,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 metadata.display_name, metadata.backend_session
             );
             if detach {
+                println!("Reconnect with: nomux attach {}", metadata.display_name);
                 println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
             }
             Ok(())
@@ -316,8 +321,9 @@ fn state_label(state: &ReconciledState) -> &'static str {
 }
 
 fn resolve_start_template(template: &str, default_layout: String) -> Result<String> {
+    let _ = default_layout;
     match template {
-        "monitor" => Ok(default_layout),
+        "monitor" => Ok("monitor".to_string()),
         other => anyhow::bail!("unknown template '{other}'; available template: monitor"),
     }
 }
