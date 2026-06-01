@@ -55,3 +55,17 @@ fn doctor_reports_invalid_config_without_failing() {
         .stdout(contains("Config: invalid"))
         .stdout(contains(config_path.display().to_string()));
 }
+
+#[test]
+fn action_help_prints_discoverable_operations() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "help"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("New shell"))
+        .stdout(contains("Split right"))
+        .stdout(contains("Close pane"));
+}

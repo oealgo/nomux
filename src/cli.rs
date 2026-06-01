@@ -1,9 +1,13 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use nomux::{
-    backend::zellij::ZellijBackend,
+    backend::{zellij::ZellijBackend, SplitDirection},
     commands::workspace::{DefaultAction, WorkspaceManager, WorkspaceSummary},
     config::load_config,
+    control::{
+        actions::{essential_actions, Action},
+        executor::{execute_action, ActionOutcome},
+    },
     metadata::ReconciledState,
     paths::NomuxPaths,
 };
@@ -12,7 +16,8 @@ use nomux::{
 #[command(
     name = "nomux",
     version,
-    about = "Friendly terminal workspaces without mux pain"
+    about = "Friendly terminal workspaces without mux pain",
+    disable_help_subcommand = true
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -42,7 +47,32 @@ pub enum Command {
         #[arg(long)]
         yes: bool,
     },
+    Action {
+        #[arg(long)]
+        workspace: Option<String>,
+        #[command(subcommand)]
+        action: ActionCommand,
+    },
     Doctor,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ActionCommand {
+    NewShell,
+    Run {
+        command: Vec<String>,
+    },
+    SplitRight,
+    SplitDown,
+    ClosePane {
+        #[arg(long)]
+        yes: bool,
+    },
+    Rename {
+        label: String,
+    },
+    Detach,
+    Help,
 }
 
 pub fn run(cli: Cli) -> Result<()> {
@@ -53,7 +83,8 @@ pub fn run(cli: Cli) -> Result<()> {
     } else {
         Some(load_config(&paths.config_path)?)
     };
-    let manager = WorkspaceManager::new(ZellijBackend::new("zellij"), paths.metadata_dir);
+    let backend = ZellijBackend::new("zellij");
+    let manager = WorkspaceManager::new(backend.clone(), paths.metadata_dir);
 
     match command {
         None => run_default(&manager),
@@ -119,11 +150,65 @@ pub fn run(cli: Cli) -> Result<()> {
             println!("Killed workspace {}", metadata.display_name);
             Ok(())
         }
+        Some(Command::Action { workspace, action }) => {
+            run_action(&manager, &backend, workspace.as_deref(), action)
+        }
         Some(Command::Doctor) => {
             let report = nomux::commands::doctor::build_report();
             nomux::commands::doctor::print_report(&report);
             Ok(())
         }
+    }
+}
+
+fn run_action(
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    workspace: Option<&str>,
+    command: ActionCommand,
+) -> Result<()> {
+    if matches!(command, ActionCommand::Help) {
+        print_actions();
+        return Ok(());
+    }
+
+    let metadata = manager.running_workspace(workspace)?;
+    let (action, confirmed) = match command {
+        ActionCommand::NewShell => (Action::NewShell, false),
+        ActionCommand::Run { command } => (Action::RunCommand(command.join(" ")), false),
+        ActionCommand::SplitRight => (Action::Split(SplitDirection::Right), false),
+        ActionCommand::SplitDown => (Action::Split(SplitDirection::Down), false),
+        ActionCommand::ClosePane { yes } => (Action::ClosePane, yes),
+        ActionCommand::Rename { label } => (Action::RenamePane(label), false),
+        ActionCommand::Detach => (Action::Detach, false),
+        ActionCommand::Help => unreachable!("handled before workspace lookup"),
+    };
+
+    match execute_action(backend, &metadata.backend_session, action, confirmed)? {
+        ActionOutcome::Performed => {
+            println!("Action applied to {}", metadata.display_name);
+            Ok(())
+        }
+        ActionOutcome::Help(actions) => {
+            print_action_labels(&actions);
+            Ok(())
+        }
+        ActionOutcome::Cancelled => {
+            println!("Action cancelled");
+            Ok(())
+        }
+        ActionOutcome::Unsupported(message) => anyhow::bail!("unsupported action: {message}"),
+    }
+}
+
+fn print_actions() {
+    print_action_labels(&essential_actions());
+}
+
+fn print_action_labels(actions: &[nomux::control::actions::ActionLabel]) {
+    for action in actions {
+        let marker = if action.dangerous { "!" } else { "-" };
+        println!("{marker} {}\t{}", action.label, action.description);
     }
 }
 

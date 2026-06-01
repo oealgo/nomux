@@ -93,6 +93,10 @@ impl<B: Backend> WorkspaceManager<B> {
         Ok(metadata)
     }
 
+    pub fn running_workspace(&self, selector: Option<&str>) -> anyhow::Result<WorkspaceMetadata> {
+        self.select_running_workspace(selector)
+    }
+
     pub fn sessions(&self) -> anyhow::Result<Vec<WorkspaceSummary>> {
         let metadata_entries = self.metadata_entries()?;
         let backend_sessions = match self.backend.list_sessions() {
@@ -116,6 +120,37 @@ impl<B: Backend> WorkspaceManager<B> {
         self.backend
             .kill_session(&metadata.backend_session)
             .with_context(|| format!("failed to kill workspace {}", metadata.display_name))?;
+
+        let path = self.metadata_path(&metadata);
+        if path.exists() {
+            fs::remove_file(&path)
+                .with_context(|| format!("failed to remove metadata at {}", path.display()))?;
+        }
+
+        Ok(metadata)
+    }
+
+    pub fn cleanup_stale_workspace(
+        &self,
+        selector: &str,
+        confirmed: bool,
+    ) -> anyhow::Result<WorkspaceMetadata> {
+        if !confirmed {
+            bail!("refusing to clean up workspace {selector}; rerun with --yes to confirm");
+        }
+
+        let metadata = self.select_workspace(Some(selector))?;
+        let backend_sessions = self.backend.list_sessions()?;
+        if backend_sessions
+            .iter()
+            .any(|session| session.name == metadata.backend_session)
+        {
+            bail!(
+                "workspace {} is still running; use `nomux kill {}` to stop it",
+                metadata.display_name,
+                metadata.display_name
+            );
+        }
 
         let path = self.metadata_path(&metadata);
         if path.exists() {
