@@ -5,18 +5,25 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 matrix="${1:-docs/dogfood-matrix.md}"
+validation_log="${NOMUX_VALIDATION_LOG:-docs/validation-log.md}"
 
 if [[ "$matrix" != "--self-test" && ! -f "$matrix" ]]; then
   echo "ERROR: dogfood matrix not found: $matrix" >&2
   exit 2
 fi
 
-python3 - "$matrix" <<'PY'
+if [[ "$matrix" != "--self-test" && ! -f "$validation_log" ]]; then
+  echo "ERROR: validation log not found: $validation_log" >&2
+  exit 2
+fi
+
+python3 - "$matrix" "$validation_log" <<'PY'
 import re
 import sys
 from pathlib import Path
 
 matrix_arg = sys.argv[1]
+validation_log_arg = sys.argv[2]
 expected_columns = [
     "Environment",
     "Core create/reconnect",
@@ -51,8 +58,41 @@ def matrix_text(rows: list[str]) -> str:
     )
 
 
+def validation_log_text(headings: dict[str, str]) -> str:
+    parts: list[str] = ["# Validation Log", ""]
+    for heading, body in headings.items():
+        parts.extend([f"## {heading}", "", body.strip(), ""])
+    return "\n".join(parts)
+
+
 def cells(line: str) -> list[str]:
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def slugify(value: str) -> str:
+    lowered = value.lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", lowered)
+    return slug.strip("-")
+
+
+def validation_sections(text: str) -> dict[str, str]:
+    sections: dict[str, str] = {}
+    current_anchor: str | None = None
+    current_lines: list[str] = []
+
+    def flush() -> None:
+        if current_anchor is not None:
+            sections[current_anchor] = "\n".join(current_lines).strip()
+
+    for line in text.splitlines():
+        if line.startswith("## "):
+            flush()
+            current_anchor = slugify(line[3:].strip())
+            current_lines = []
+        elif current_anchor is not None:
+            current_lines.append(line)
+    flush()
+    return sections
 
 
 def is_separator(line: str) -> bool:
@@ -73,7 +113,15 @@ def is_releasable_cell(value: str) -> bool:
     return False
 
 
-def validate_matrix_text(text: str) -> list[str]:
+def evidence_anchor(value: str) -> str | None:
+    match = re.search(r"\]\(validation-log\.md#([^)]+)\)", value)
+    if match:
+        return match.group(1)
+    return None
+
+
+def validate_matrix_text(text: str, validation_text: str) -> list[str]:
+    evidence_sections = validation_sections(validation_text)
     lines = text.splitlines()
     header_index = next((i for i, line in enumerate(lines) if cells(line) == expected_columns), None)
     if header_index is None:
@@ -108,8 +156,13 @@ def validate_matrix_text(text: str) -> list[str]:
             if not is_releasable_cell(value):
                 blocked.append(f"{env} / {column}: {value}")
         evidence = row[-1]
-        if "TODO" in evidence or "validation-log.md#" not in evidence:
+        anchor = evidence_anchor(evidence)
+        if "TODO" in evidence or anchor is None:
             blocked.append(f"{env} / Evidence link: {evidence}")
+        elif anchor not in evidence_sections:
+            blocked.append(f"{env} / Evidence link target missing: {anchor}")
+        elif "TODO" in evidence_sections[anchor]:
+            blocked.append(f"{env} / Evidence section still contains TODO: {anchor}")
 
     if blocked:
         return [
@@ -122,27 +175,51 @@ def validate_matrix_text(text: str) -> list[str]:
 
 
 def valid_required_row(env: str) -> str:
-    return f"| {env} | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#{env.lower().replace(' ', '-')}) |"
+    return f"| {env} | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#{slugify(env)}) |"
 
 
 def run_self_test() -> None:
+    valid_log = validation_log_text(
+        {
+            env: "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+            for env in required_environments
+        }
+    )
     valid_text = matrix_text([valid_required_row(env) for env in required_environments])
-    assert validate_matrix_text(valid_text) == []
+    assert validate_matrix_text(valid_text, valid_log) == []
 
     partial_rows = [valid_required_row(env) for env in required_environments]
     partial_rows[0] = "| Linux local terminal | Partial pass: create only | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#linux) |"
     partial_rows[-1] = "| Existing Zellij session | Pass | Evidence only: bytes captured | Pass | Pass | Pass | Pass | [evidence](validation-log.md#zellij) |"
-    partial_errors = "\n".join(validate_matrix_text(matrix_text(partial_rows)))
+    partial_errors = "\n".join(validate_matrix_text(matrix_text(partial_rows), valid_log))
     assert "Partial pass: create only" in partial_errors
     assert "Evidence only: bytes captured" in partial_errors
 
-    missing_errors = "\n".join(validate_matrix_text(matrix_text([valid_required_row(required_environments[0])])))
+    missing_errors = "\n".join(validate_matrix_text(matrix_text([valid_required_row(required_environments[0])]), valid_log))
     assert "required dogfood matrix rows are missing" in missing_errors
 
     todo_rows = [valid_required_row(env) for env in required_environments]
     todo_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | TODO |"
-    todo_errors = "\n".join(validate_matrix_text(matrix_text(todo_rows)))
+    todo_errors = "\n".join(validate_matrix_text(matrix_text(todo_rows), valid_log))
     assert "Evidence link: TODO" in todo_errors
+
+    missing_link_rows = [valid_required_row(env) for env in required_environments]
+    missing_link_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#missing-target) |"
+    missing_link_errors = "\n".join(validate_matrix_text(matrix_text(missing_link_rows), valid_log))
+    assert "Evidence link target missing: missing-target" in missing_link_errors
+
+    todo_log = validation_log_text(
+        {
+            env: (
+                "Result:\n\n- Overall: TODO pass/fail/blocked"
+                if env == "Linux local terminal"
+                else "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+            )
+            for env in required_environments
+        }
+    )
+    todo_log_errors = "\n".join(validate_matrix_text(valid_text, todo_log))
+    assert "Evidence section still contains TODO: linux-local-terminal" in todo_log_errors
 
     print("release_gate self-test ok")
 
@@ -153,7 +230,11 @@ if matrix_arg == "--self-test":
 
 
 matrix = Path(matrix_arg)
-errors = validate_matrix_text(matrix.read_text(encoding="utf-8"))
+validation_log = Path(validation_log_arg)
+errors = validate_matrix_text(
+    matrix.read_text(encoding="utf-8"),
+    validation_log.read_text(encoding="utf-8"),
+)
 if errors:
     for error in errors:
         print(error, file=sys.stderr)

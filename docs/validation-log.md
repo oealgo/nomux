@@ -77,8 +77,9 @@ Observed:
   generation, matrix row cell normalization, and local versus SSH matrix
   skeleton defaults.
 - The gate self-test passed, covering a fully releasable matrix, missing
-  required rows, incomplete evidence links, and `Partial pass`/`Evidence only`
-  cells.
+  required rows, incomplete evidence links, missing validation-log anchors,
+  linked evidence sections with remaining `TODO`s, and `Partial pass` /
+  `Evidence only` cells.
 - The gate exited `1` and listed the still-unvalidated real environment rows:
   Linux local terminal, macOS terminal, VS Code integrated terminal, basic
   xterm-compatible terminal, SSH to Linux host, existing tmux session, and

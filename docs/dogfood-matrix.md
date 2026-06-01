@@ -22,7 +22,8 @@ back into this matrix after replacing each `TODO` cell with the observed result.
 
 Use `scripts/manual/release_gate.sh` before any release-ready claim. It exits
 non-zero while any required matrix row is missing, lacks a validation-log
-evidence link, or contains a cell other than `Pass`, `N/A`, or
+evidence link, points at a missing validation-log section, links to a section
+that still contains `TODO`, or contains a cell other than `Pass`, `N/A`, or
 `Scoped: <decision>`. Only use `Scoped:` after recording the reason and release
 impact in `docs/validation-log.md`. Run `scripts/manual/release_gate.sh
 --self-test` after editing the gate.
