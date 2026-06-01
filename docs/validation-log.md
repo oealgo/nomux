@@ -177,6 +177,25 @@ Result:
 - `nomux command pick --run <name> --workspace <workspace>` reuses saved command
   execution and opens a new pane.
 
+## 2026-06-01 Command History
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke command_run_shows_saved_command_and_executes_without_shell_wrapper
+cargo test --test cli_smoke command_pick_run_executes_selected_saved_command
+```
+
+Result:
+
+- Saved command launches append to local command history after the backend pane
+  action succeeds.
+- `nomux command history` prints recent launches with saved command name,
+  requested workspace, and command text.
+- History covers direct `command run` and `command pick --run` paths.
+- History remains local NoMux metadata and does not store terminal output,
+  command output, environment variables, or secrets.
+
 ## 2026-06-01 Phase 2 Workflow Smoke
 
 Environment:

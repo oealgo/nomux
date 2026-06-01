@@ -154,6 +154,7 @@ a new pane:
 
 ```bash
 nomux command list
+nomux command history
 nomux command pick
 nomux command pick --query test
 nomux command pick --run tests --workspace my-workspace
@@ -176,6 +177,10 @@ execution semantics yet.
 `command pick` is intentionally generic: it shows saved commands plus a custom
 command option, supports fuzzy filtering with `--query`, and does not
 special-case any tool or agent brand.
+
+`command history` shows recent saved-command launches as local metadata. It
+stores the saved command name, requested workspace, and command text; it does
+not store command output, terminal output, environment variables, or secrets.
 
 ## In-Session Actions
 

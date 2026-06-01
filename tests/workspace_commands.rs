@@ -173,7 +173,7 @@ fn sessions_include_metadata_backed_pane_summary() {
     let setup_backend = MockBackend::default();
     let setup_manager = WorkspaceManager::new(setup_backend, temp_dir.path());
     let mut metadata = setup_manager
-        .create_workspace("app".to_string(), "dev".to_string(), true)
+        .create_workspace("app".to_string(), "custom-layout".to_string(), true)
         .unwrap();
     metadata.panes.push(PaneMetadata {
         id: "pane-tests".to_string(),
@@ -196,6 +196,62 @@ fn sessions_include_metadata_backed_pane_summary() {
     assert_eq!(
         sessions[0].pane_summary,
         Some("shell, tests: cargo test".to_string())
+    );
+}
+
+#[test]
+fn built_in_dev_workspace_metadata_matches_layout_panes() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_backend = MockBackend::default();
+    let setup_manager = WorkspaceManager::new(setup_backend, temp_dir.path());
+    let metadata = setup_manager
+        .create_workspace("app".to_string(), "dev".to_string(), true)
+        .unwrap();
+
+    assert_eq!(metadata.panes.len(), 4);
+    assert_eq!(metadata.panes[0].label, "editor");
+    assert_eq!(metadata.panes[1].label, "server");
+    assert_eq!(metadata.panes[2].label, "tests");
+    assert_eq!(metadata.panes[3].label, "actions");
+
+    let backend = MockBackend::with_sessions(vec![&metadata.backend_session]);
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+    let sessions = manager.sessions().unwrap();
+
+    assert_eq!(sessions[0].pane_count, Some(4));
+    assert_eq!(
+        sessions[0].pane_summary,
+        Some("editor, server, tests, actions".to_string())
+    );
+}
+
+#[test]
+fn pane_summary_sanitizes_control_whitespace() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_backend = MockBackend::default();
+    let setup_manager = WorkspaceManager::new(setup_backend, temp_dir.path());
+    let mut metadata = setup_manager
+        .create_workspace("app".to_string(), "simple".to_string(), true)
+        .unwrap();
+    metadata.panes.push(PaneMetadata {
+        id: "pane-command".to_string(),
+        label: "bad\tlabel".to_string(),
+        kind: PaneKind::Command,
+        command: Some("cargo\ntest".to_string()),
+    });
+    write_metadata(
+        &metadata_path(temp_dir.path(), &metadata.id.to_string()),
+        &metadata,
+    )
+    .unwrap();
+
+    let backend = MockBackend::with_sessions(vec![&metadata.backend_session]);
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+    let sessions = manager.sessions().unwrap();
+
+    assert_eq!(
+        sessions[0].pane_summary,
+        Some("shell, actions, bad label: cargo test".to_string())
     );
 }
 

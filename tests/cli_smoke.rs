@@ -75,6 +75,33 @@ fn sessions_show_metadata_backed_pane_summary() {
 }
 
 #[test]
+fn new_dev_workspace_sessions_show_layout_pane_summary() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(None);
+
+    let mut new_cmd = Command::cargo_bin("nomux").unwrap();
+    new_cmd
+        .args(["new", "--detach", "--layout", "dev", "dev"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+
+    let metadata = only_workspace_metadata(home.path());
+    let list_output = format!("{}\n", metadata.backend_session);
+    let fake_zellij = fake_zellij_dir_with_log(Some(&list_output));
+    let mut sessions = Command::cargo_bin("nomux").unwrap();
+    sessions
+        .args(["sessions"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("dev\trunning"))
+        .stdout(contains("4 panes\teditor, server, tests, actions"));
+}
+
+#[test]
 fn first_run_hint_names_owned_detach_binding() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();
@@ -695,6 +722,15 @@ command = "cargo test"
     let log = std::fs::read_to_string(log_path).unwrap();
     assert!(log.contains("action new-pane -- cargo test"));
     assert!(!log.contains("sh -lc"));
+
+    let mut history = Command::cargo_bin("nomux").unwrap();
+    history
+        .args(["command", "history"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("tests\trunning\tcargo test"));
 }
 
 #[test]
@@ -891,6 +927,15 @@ command = "cargo test"
 
     let log = std::fs::read_to_string(log_path).unwrap();
     assert!(log.contains("action new-pane -- cargo test"));
+
+    let mut history = Command::cargo_bin("nomux").unwrap();
+    history
+        .args(["command", "history"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("tests\trunning\tcargo test"));
 }
 
 #[test]

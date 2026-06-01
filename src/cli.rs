@@ -12,6 +12,7 @@ use nomux::{
         executor::{execute_action, ActionOutcome},
         render::{render_action_bar, GlyphMode},
     },
+    history::{append_history, read_history, CommandHistoryEntry},
     layouts::{
         builtin_layout, materialize_zellij_config, resolve_layout_reference, BUILTIN_LAYOUTS,
     },
@@ -119,6 +120,7 @@ pub enum ActionCommand {
 #[derive(Debug, Subcommand)]
 pub enum SavedCommandCommand {
     List,
+    History,
     Add {
         name: String,
         #[arg(long)]
@@ -327,6 +329,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         "commands" => {
             println!("Commands");
             println!("  nomux command list");
+            println!("  nomux command history");
             println!("  nomux command pick");
             println!("  nomux command pick --query test");
             println!("  nomux command add tests -- cargo test");
@@ -384,6 +387,7 @@ fn run_saved_command_command(
             }
             Ok(())
         }
+        SavedCommandCommand::History => print_command_history(&paths.history_path),
         SavedCommandCommand::Add {
             name,
             long_running,
@@ -413,15 +417,40 @@ fn run_saved_command_command(
         } => {
             print_command_picker(config, query.as_deref());
             if let Some(name) = run {
-                run_saved_command_by_name(manager, backend, config, workspace.as_deref(), &name)
+                run_saved_command_by_name(
+                    manager,
+                    backend,
+                    config,
+                    &paths.history_path,
+                    workspace.as_deref(),
+                    &name,
+                )
             } else {
                 Ok(())
             }
         }
-        SavedCommandCommand::Run { name, workspace } => {
-            run_saved_command_by_name(manager, backend, config, workspace.as_deref(), &name)
-        }
+        SavedCommandCommand::Run { name, workspace } => run_saved_command_by_name(
+            manager,
+            backend,
+            config,
+            &paths.history_path,
+            workspace.as_deref(),
+            &name,
+        ),
     }
+}
+
+fn print_command_history(path: &std::path::Path) -> Result<()> {
+    let entries = read_history(path)?;
+    if entries.is_empty() {
+        println!("No command history found.");
+        return Ok(());
+    }
+
+    for entry in entries.iter().rev() {
+        println!("{}\t{}\t{}", entry.label, entry.workspace, entry.command);
+    }
+    Ok(())
 }
 
 fn print_command_picker(config: &Config, query: Option<&str>) {
@@ -503,6 +532,7 @@ fn run_saved_command_by_name(
     manager: &WorkspaceManager<ZellijBackend>,
     backend: &ZellijBackend,
     config: &Config,
+    history_path: &std::path::Path,
     workspace: Option<&str>,
     name: &str,
 ) -> Result<()> {
@@ -522,7 +552,17 @@ fn run_saved_command_by_name(
         config,
         workspace,
         ActionCommand::Run { command: argv },
-    )
+    )?;
+
+    let entry = CommandHistoryEntry {
+        label: saved_command.name.clone(),
+        workspace: workspace.unwrap_or("-").to_owned(),
+        command: saved_command.command.clone(),
+    };
+    if let Err(err) = append_history(history_path, entry) {
+        eprintln!("Warning: could not write command history: {err:#}");
+    }
+    Ok(())
 }
 
 fn saved_command_argv(command: &SavedCommand) -> Result<Vec<String>> {

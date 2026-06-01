@@ -6,6 +6,7 @@ pub struct NomuxPaths {
     pub home_dir: PathBuf,
     pub metadata_dir: PathBuf,
     pub config_path: PathBuf,
+    pub history_path: PathBuf,
 }
 
 impl NomuxPaths {
@@ -23,6 +24,7 @@ impl NomuxPaths {
         Self {
             metadata_dir: home_dir.join("workspaces"),
             config_path: home_dir.join("config.toml"),
+            history_path: home_dir.join("command-history.json"),
             home_dir,
         }
     }

@@ -1302,7 +1302,7 @@ unicode = "ascii"
 - [x] Add fuzzy command palette.
 - [ ] Add mouse-clickable action bar where reliable.
 - [x] Add layout switching previews.
-- [ ] Add command history.
+- [x] Add command history.
 - [ ] Add saved pane presets.
 - [x] Add richer session info.
 - [x] Add better contextual help pages.

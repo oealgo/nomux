@@ -1,5 +1,6 @@
 use crate::{
     backend::{Backend, BackendSession},
+    layouts::builtin_layout_panes,
     metadata::{
         read_metadata, reconcile, write_metadata, PaneMetadata, ReconciledState, WorkspaceMetadata,
     },
@@ -78,7 +79,8 @@ impl<B: Backend> WorkspaceManager<B> {
     ) -> anyhow::Result<WorkspaceMetadata> {
         self.ensure_unique_name(&name)?;
 
-        let metadata = WorkspaceMetadata::new(name, current_project_path(), layout);
+        let mut metadata = WorkspaceMetadata::new(name, current_project_path(), layout);
+        metadata.panes = panes_for_layout(&metadata.layout);
         let path = self.metadata_path(&metadata);
         write_metadata(&path, &metadata)
             .with_context(|| format!("failed to write metadata at {}", path.display()))?;
@@ -297,9 +299,13 @@ fn pane_summary(panes: &[PaneMetadata]) -> Option<String> {
         .iter()
         .map(|pane| match pane.command.as_deref() {
             Some(command) if !command.trim().is_empty() => {
-                format!("{}: {}", pane.label, command)
+                format!(
+                    "{}: {}",
+                    sanitize_summary_text(&pane.label),
+                    sanitize_summary_text(command)
+                )
             }
-            _ => pane.label.clone(),
+            _ => sanitize_summary_text(&pane.label),
         })
         .collect();
 
@@ -308,6 +314,30 @@ fn pane_summary(panes: &[PaneMetadata]) -> Option<String> {
     } else {
         Some(labels.join(", "))
     }
+}
+
+fn panes_for_layout(layout: &str) -> Vec<PaneMetadata> {
+    layout_name(layout)
+        .and_then(|name| builtin_layout_panes(&name))
+        .unwrap_or_else(|| {
+            vec![PaneMetadata {
+                id: "pane-shell".to_string(),
+                label: "shell".to_string(),
+                kind: crate::metadata::PaneKind::Shell,
+                command: None,
+            }]
+        })
+}
+
+fn layout_name(layout: &str) -> Option<String> {
+    Path::new(layout)
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .map(str::to_owned)
+}
+
+fn sanitize_summary_text(value: &str) -> String {
+    value.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn default_action_for(sessions: Vec<WorkspaceSummary>) -> DefaultAction {
