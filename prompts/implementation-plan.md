@@ -1285,6 +1285,9 @@ unicode = "ascii"
   - monitor workspace detached,
   - custom command pane,
   - saved command pane.
+  - Non-interactive detached dev/monitor workflow is validated in
+    `docs/validation-log.md`; custom/saved command panes still require an
+    attached human terminal because pane actions intentionally require `ZELLIJ`.
 
 **Exit gate:** A user can set up common dev/monitor workflows without learning backend config files.
 

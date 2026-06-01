@@ -158,6 +158,65 @@ Result:
 - Generated NoMux Zellij config binds `F7` to `FocusNextPane` and `F8` to
   `ToggleFocusFullscreen`.
 
+## 2026-06-01 Command Picker
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke command_pick
+```
+
+Result:
+
+- `nomux command pick` lists saved commands and a generic custom-command path
+  without waiting for terminal input.
+- The picker surface avoids promoting AI-specific tools to top-level product
+  identity.
+- `nomux command pick --run <name> --workspace <workspace>` reuses saved command
+  execution and opens a new pane.
+
+## 2026-06-01 Phase 2 Workflow Smoke
+
+Environment:
+
+- OS environment: Linux container/local terminal
+- Backend: `zellij 0.43.1`
+- NoMux state: isolated temporary `NOMUX_HOME`
+
+Commands:
+
+```bash
+cargo build
+NOMUX_HOME="$tmp_home" target/debug/nomux command add tests -- cargo test
+NOMUX_HOME="$tmp_home" target/debug/nomux command add server --long-running -- cargo run
+NOMUX_HOME="$tmp_home" target/debug/nomux command list
+NOMUX_HOME="$tmp_home" target/debug/nomux command pick
+NOMUX_HOME="$tmp_home" target/debug/nomux new --layout dev --detach phase2-dev
+NOMUX_HOME="$tmp_home" target/debug/nomux start monitor --detach
+NOMUX_HOME="$tmp_home" target/debug/nomux sessions
+NOMUX_HOME="$tmp_home" target/debug/nomux kill phase2-dev --yes
+NOMUX_HOME="$tmp_home" target/debug/nomux kill monitor --yes
+NOMUX_HOME="$tmp_home" target/debug/nomux sessions
+```
+
+Result:
+
+- `command list` showed `tests` and long-running `server`.
+- `command pick` showed saved commands and the generic custom-command path.
+- `new --layout dev --detach phase2-dev` created a detached dev workspace.
+- `start monitor --detach` created a detached monitor workspace.
+- `sessions` showed both `phase2-dev` and `monitor` as running with materialized
+  `dev.kdl` and `monitor.kdl` layouts.
+- `kill ... --yes` removed both backend sessions and final `sessions` showed no
+  NoMux workspaces.
+
+Still requires an interactive attached terminal:
+
+- Running `nomux action run -- <custom command>` in a live pane.
+- Running `nomux command run <saved>` or `nomux command pick --run <saved>` in
+  an attached NoMux workspace.
+- Physical F-key validation for F2/F3/F4/F5/F6/F7/F8/F10.
+
 Still not validated in this environment:
 
 - macOS Terminal.app or iTerm2.
