@@ -16,6 +16,8 @@ struct MockState {
     created: Vec<(String, String, bool)>,
     attached: Vec<String>,
     killed: Vec<String>,
+    list_error: Option<String>,
+    create_error: Option<String>,
 }
 
 impl MockBackend {
@@ -42,14 +44,32 @@ impl MockBackend {
     fn killed(&self) -> Vec<String> {
         self.state.borrow().killed.clone()
     }
+
+    fn with_list_error(message: &str) -> Self {
+        let backend = Self::default();
+        backend.state.borrow_mut().list_error = Some(message.to_string());
+        backend
+    }
+
+    fn with_create_error(message: &str) -> Self {
+        let backend = Self::default();
+        backend.state.borrow_mut().create_error = Some(message.to_string());
+        backend
+    }
 }
 
 impl Backend for MockBackend {
     fn list_sessions(&self) -> anyhow::Result<Vec<BackendSession>> {
+        if let Some(message) = &self.state.borrow().list_error {
+            anyhow::bail!("{message}");
+        }
         Ok(self.state.borrow().sessions.clone())
     }
 
     fn create_session(&self, name: &str, layout: &str, detached: bool) -> anyhow::Result<()> {
+        if let Some(message) = &self.state.borrow().create_error {
+            anyhow::bail!("{message}");
+        }
         self.state
             .borrow_mut()
             .created
@@ -148,6 +168,55 @@ fn sessions_reconcile_metadata_with_backend() {
 }
 
 #[test]
+fn sessions_are_empty_when_no_metadata_and_backend_is_unavailable() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let manager = WorkspaceManager::new(
+        MockBackend::with_list_error("backend unavailable"),
+        temp_dir.path(),
+    );
+
+    assert!(manager.sessions().unwrap().is_empty());
+}
+
+#[test]
+fn sessions_include_unmanaged_backend_sessions() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let backend = MockBackend::with_sessions(vec!["nomux-unmanaged"]);
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+
+    let sessions = manager.sessions().unwrap();
+
+    assert_eq!(sessions.len(), 1);
+    assert_eq!(sessions[0].display_name, "nomux-unmanaged");
+    assert_eq!(sessions[0].state, ReconciledState::UnmanagedBackendSession);
+}
+
+#[test]
+fn default_action_shows_lobby_for_stale_or_unmanaged_workspaces() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    setup_manager
+        .create_workspace("stale".to_string(), "simple".to_string(), true)
+        .unwrap();
+
+    let backend = MockBackend::with_sessions(vec!["nomux-unmanaged"]);
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+
+    match manager.default_action().unwrap() {
+        DefaultAction::Lobby(sessions) => {
+            assert_eq!(sessions.len(), 2);
+            assert!(sessions
+                .iter()
+                .any(|session| session.state == ReconciledState::StaleMetadata));
+            assert!(sessions
+                .iter()
+                .any(|session| session.state == ReconciledState::UnmanagedBackendSession));
+        }
+        action => panic!("expected lobby, got {action:?}"),
+    }
+}
+
+#[test]
 fn default_action_attaches_single_running_workspace() {
     let temp_dir = tempfile::tempdir().unwrap();
     let backend = MockBackend::default();
@@ -163,6 +232,40 @@ fn default_action_attaches_single_running_workspace() {
 
     manager.attach_workspace(None).unwrap();
     assert_eq!(backend.attached(), vec![metadata.backend_session]);
+}
+
+#[test]
+fn attach_rejects_stale_workspace_before_backend_attach() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    setup_manager
+        .create_workspace("stale".to_string(), "simple".to_string(), true)
+        .unwrap();
+
+    let backend = MockBackend::default();
+    let manager = WorkspaceManager::new(backend.clone(), temp_dir.path());
+
+    let error = manager
+        .attach_workspace(Some("stale"))
+        .expect_err("stale workspace should not attach");
+
+    assert!(error.to_string().contains("stale"));
+    assert!(backend.attached().is_empty());
+}
+
+#[test]
+fn failed_create_removes_metadata_file() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let manager = WorkspaceManager::new(
+        MockBackend::with_create_error("create failed"),
+        temp_dir.path(),
+    );
+
+    manager
+        .create_workspace("app".to_string(), "simple".to_string(), true)
+        .expect_err("backend create should fail");
+
+    assert_eq!(std::fs::read_dir(temp_dir.path()).unwrap().count(), 0);
 }
 
 #[test]

@@ -71,12 +71,17 @@ pub fn run(cli: Cli) -> Result<()> {
                     .default_layout
                     .clone()
             });
+            if !detach {
+                println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+            }
             let metadata = manager.create_workspace(name, layout, detach)?;
             println!(
                 "Created workspace {} ({})",
                 metadata.display_name, metadata.backend_session
             );
-            println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+            if detach {
+                println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+            }
             Ok(())
         }
         Some(Command::Attach { workspace }) => {
@@ -96,12 +101,17 @@ pub fn run(cli: Cli) -> Result<()> {
                 .workspace
                 .default_layout
                 .clone();
+            if !detach {
+                println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+            }
             let metadata = manager.create_workspace(template, layout, detach)?;
             println!(
                 "Started workspace {} ({})",
                 metadata.display_name, metadata.backend_session
             );
-            println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+            if detach {
+                println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+            }
             Ok(())
         }
         Some(Command::Kill { workspace, yes }) => {

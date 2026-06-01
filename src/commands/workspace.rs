@@ -45,6 +45,10 @@ impl<B: Backend> WorkspaceManager<B> {
             .cloned()
             .collect();
 
+        if normal.is_empty() && !sessions.is_empty() {
+            return Ok(DefaultAction::Lobby(sessions));
+        }
+
         match normal.as_slice() {
             [] => Ok(DefaultAction::Empty),
             [summary] => Ok(DefaultAction::Attach(summary.display_name.clone())),
@@ -82,7 +86,7 @@ impl<B: Backend> WorkspaceManager<B> {
     }
 
     pub fn attach_workspace(&self, selector: Option<&str>) -> anyhow::Result<WorkspaceMetadata> {
-        let metadata = self.select_workspace(selector)?;
+        let metadata = self.select_running_workspace(selector)?;
         self.backend
             .attach_session(&metadata.backend_session)
             .with_context(|| format!("failed to attach workspace {}", metadata.display_name))?;
@@ -197,6 +201,28 @@ impl<B: Backend> WorkspaceManager<B> {
         }
     }
 
+    fn select_running_workspace(
+        &self,
+        selector: Option<&str>,
+    ) -> anyhow::Result<WorkspaceMetadata> {
+        let metadata = self.select_workspace(selector)?;
+        let sessions = self.sessions()?;
+        let summary = sessions
+            .iter()
+            .find(|summary| summary.backend_session == metadata.backend_session)
+            .ok_or_else(|| anyhow::anyhow!("workspace {} is not running", metadata.display_name))?;
+
+        if summary.state != ReconciledState::Normal {
+            bail!(
+                "workspace {} is {}; run `nomux sessions` and clean up stale metadata",
+                metadata.display_name,
+                state_label(&summary.state)
+            );
+        }
+
+        Ok(metadata)
+    }
+
     fn metadata_entries(&self) -> anyhow::Result<Vec<MetadataEntry>> {
         if !self.metadata_dir.exists() {
             return Ok(Vec::new());
@@ -237,4 +263,12 @@ fn current_project_path() -> Option<String> {
 
 fn path_to_string(path: &Path) -> Option<String> {
     path.to_str().map(|value| value.to_string())
+}
+
+fn state_label(state: &ReconciledState) -> &'static str {
+    match state {
+        ReconciledState::Normal => "running",
+        ReconciledState::StaleMetadata => "stale",
+        ReconciledState::UnmanagedBackendSession => "unmanaged",
+    }
 }
