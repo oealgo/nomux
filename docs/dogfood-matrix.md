@@ -1,0 +1,78 @@
+# Dogfood Matrix
+
+Use this matrix before calling an MVP release usable. Record terminal, OS,
+Zellij version, command output, and any confusion found.
+
+## Core Flow
+
+- Fresh install with no metadata: `nomux`
+- Missing backend binary: `PATH="" nomux sessions`
+- Backend diagnostics: `nomux doctor`
+- Create workspace: `nomux new demo`
+- Reconnect: close terminal, run `nomux`
+- List workspaces: `nomux sessions`
+- Duplicate name: `nomux new demo`
+- Kill confirmation: `nomux kill demo`
+- Kill confirmed: `nomux kill demo --yes`
+
+## Detached Monitor
+
+- Start detached: `nomux start monitor --detach`
+- Confirm reconnect copy is printed.
+- Confirm `nomux sessions` shows `monitor`.
+- Reconnect: `nomux attach monitor`
+- Kill externally with Zellij, then confirm NoMux reports stale metadata.
+- Clean stale metadata: `nomux cleanup monitor --yes`
+
+## In-Session Actions
+
+- Confirm simple layout shows action help.
+- `nomux action help`
+- `nomux action new-shell`
+- `nomux action split-right`
+- `nomux action split-down`
+- `nomux action rename renamed`
+- `nomux action close-pane` refuses without `--yes`.
+- `nomux action close-pane --yes`
+- Detach with current fallback: `Ctrl-o`, then `d`.
+
+## Terminal Environments
+
+- Linux local terminal.
+- macOS Terminal.app or iTerm2.
+- VS Code integrated terminal.
+- Basic `xterm`-compatible terminal.
+- SSH session.
+- Existing tmux session.
+- Existing Zellij session.
+
+## Pane Programs
+
+- Shell.
+- `nvim`.
+- `less`.
+- `htop`.
+- Python or Node REPL.
+- AI CLI if available.
+- Nested SSH.
+
+## Accessibility And Fallbacks
+
+- `NO_COLOR=1 nomux doctor`
+- Config `unicode = "ascii"`
+- Small terminal width.
+- `TERM=dumb nomux doctor`
+- Config parse error names the exact config path.
+
+## Destructive Copy Review
+
+- `nomux kill <workspace>` explains `--yes`.
+- `nomux cleanup <workspace>` explains `--yes`.
+- `nomux action close-pane` explains `--yes`.
+- Running workspace cleanup refuses and points to `nomux kill`.
+
+## Known MVP Limitation To Re-Test
+
+NoMux does not yet provide a fully owned detach action. The UI must keep saying
+that current detach uses Zellij `Ctrl-o`, then `d`, until a reliable backend
+route or plugin route is implemented and manually validated.
