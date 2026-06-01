@@ -107,6 +107,7 @@ fn close_requires_confirmation() {
     let error = execute_action(&backend, "s1", Action::ClosePane, false)
         .expect_err("close must require confirmation");
     assert!(error.to_string().contains("requires confirmation"));
+    assert!(error.to_string().contains("--yes"));
 
     assert_eq!(
         execute_action(&backend, "s1", Action::ClosePane, true).unwrap(),

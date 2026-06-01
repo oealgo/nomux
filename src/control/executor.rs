@@ -47,7 +47,7 @@ pub fn execute_action<B: ActionBackend>(
         }
         Action::ClosePane => {
             if !confirmed {
-                bail!("close pane requires confirmation");
+                bail!("close pane requires confirmation; rerun with --yes");
             }
             backend.close_pane(session)?;
             Ok(ActionOutcome::Performed)
