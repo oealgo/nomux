@@ -59,6 +59,7 @@ pub enum Command {
         #[command(subcommand)]
         action: ActionCommand,
     },
+    Version,
     Doctor,
 }
 
@@ -175,6 +176,10 @@ pub fn run(cli: Cli) -> Result<()> {
         Some(Command::Action { workspace, action }) => {
             run_action(&manager, &backend, workspace.as_deref(), action)
         }
+        Some(Command::Version) => {
+            println!("{}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
         Some(Command::Doctor) => {
             let report = nomux::commands::doctor::build_report();
             nomux::commands::doctor::print_report(&report);
@@ -194,6 +199,7 @@ fn run_action(
         return Ok(());
     }
 
+    ensure_attached_zellij_client()?;
     let metadata = manager.running_workspace(workspace)?;
     let (action, confirmed) = match command {
         ActionCommand::NewShell => (Action::NewShell, false),
@@ -220,6 +226,16 @@ fn run_action(
             Ok(())
         }
         ActionOutcome::Unsupported(message) => anyhow::bail!("unsupported action: {message}"),
+    }
+}
+
+fn ensure_attached_zellij_client() -> Result<()> {
+    if std::env::var_os("ZELLIJ").is_some() {
+        Ok(())
+    } else {
+        anyhow::bail!(
+            "pane actions must be run inside an attached Zellij client; use `nomux attach <workspace>` first"
+        )
     }
 }
 

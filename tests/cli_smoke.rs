@@ -19,6 +19,15 @@ fn doctor_prints_actionable_sections() {
 }
 
 #[test]
+fn version_subcommand_prints_package_version() {
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("version")
+        .assert()
+        .success()
+        .stdout(contains(env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
 fn sessions_succeeds_with_no_metadata_even_when_backend_is_missing() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();
@@ -127,6 +136,26 @@ fn action_help_prints_discoverable_operations() {
         .stdout(contains("New shell"))
         .stdout(contains("Split right"))
         .stdout(contains("Close pane"));
+}
+
+#[test]
+fn pane_action_requires_attached_zellij_client() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(Some("nomux-running\n"));
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    let metadata_path = metadata_dir.join(format!("{}.json", metadata.id));
+    write_metadata(&metadata_path, &metadata).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "--workspace", "running", "split-right"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env_remove("ZELLIJ")
+        .assert()
+        .failure()
+        .stderr(contains("must be run inside an attached Zellij client"));
 }
 
 #[test]
