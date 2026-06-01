@@ -1,0 +1,141 @@
+use nomux::{
+    backend::SplitDirection,
+    control::{
+        actions::Action,
+        executor::{execute_action, ActionBackend, ActionOutcome},
+        render::{render_action_bar, GlyphMode},
+    },
+};
+use std::cell::RefCell;
+
+#[derive(Default)]
+struct MockActionBackend {
+    calls: RefCell<Vec<String>>,
+}
+
+impl MockActionBackend {
+    fn calls(&self) -> Vec<String> {
+        self.calls.borrow().clone()
+    }
+}
+
+impl ActionBackend for MockActionBackend {
+    fn new_shell(&self, session: &str) -> anyhow::Result<()> {
+        self.calls.borrow_mut().push(format!("new:{session}"));
+        Ok(())
+    }
+
+    fn run_command(&self, session: &str, command: &str) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("run:{session}:{command}"));
+        Ok(())
+    }
+
+    fn split(&self, session: &str, direction: SplitDirection) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("split:{session}:{direction:?}"));
+        Ok(())
+    }
+
+    fn close_pane(&self, session: &str) -> anyhow::Result<()> {
+        self.calls.borrow_mut().push(format!("close:{session}"));
+        Ok(())
+    }
+
+    fn rename_pane(&self, session: &str, label: &str) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("rename:{session}:{label}"));
+        Ok(())
+    }
+
+    fn detach(&self, _session: &str) -> anyhow::Result<()> {
+        anyhow::bail!("detach unsupported")
+    }
+}
+
+#[test]
+fn executor_dispatches_safe_actions() {
+    let backend = MockActionBackend::default();
+
+    assert_eq!(
+        execute_action(&backend, "s1", Action::NewShell, false).unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(
+        execute_action(&backend, "s1", Action::Split(SplitDirection::Right), false).unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(
+        execute_action(
+            &backend,
+            "s1",
+            Action::RunCommand("cargo test".to_string()),
+            false
+        )
+        .unwrap(),
+        ActionOutcome::Performed
+    );
+
+    assert_eq!(
+        backend.calls(),
+        vec![
+            "new:s1".to_string(),
+            "split:s1:Right".to_string(),
+            "run:s1:cargo test".to_string()
+        ]
+    );
+}
+
+#[test]
+fn close_requires_confirmation() {
+    let backend = MockActionBackend::default();
+
+    let error = execute_action(&backend, "s1", Action::ClosePane, false)
+        .expect_err("close must require confirmation");
+    assert!(error.to_string().contains("requires confirmation"));
+
+    assert_eq!(
+        execute_action(&backend, "s1", Action::ClosePane, true).unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(backend.calls(), vec!["close:s1".to_string()]);
+}
+
+#[test]
+fn help_returns_discoverable_actions() {
+    let backend = MockActionBackend::default();
+    let outcome = execute_action(&backend, "s1", Action::Help, false).unwrap();
+
+    match outcome {
+        ActionOutcome::Help(actions) => {
+            assert!(actions.iter().any(|action| action.label == "Split right"));
+        }
+        other => panic!("expected help outcome, got {other:?}"),
+    }
+}
+
+#[test]
+fn unsupported_detach_is_reported_without_pretending_success() {
+    let backend = MockActionBackend::default();
+    let outcome = execute_action(&backend, "s1", Action::Detach, false).unwrap();
+
+    assert_eq!(
+        outcome,
+        ActionOutcome::Unsupported("detach unsupported".to_string())
+    );
+}
+
+#[test]
+fn action_bar_shortens_to_fit_width_and_ascii_mode() {
+    let actions = nomux::control::actions::essential_actions();
+
+    let wide = render_action_bar(&actions, 120, GlyphMode::Unicode);
+    assert!(wide.contains("Split"));
+
+    let narrow = render_action_bar(&actions, 20, GlyphMode::Ascii);
+    assert!(narrow.chars().count() <= 20);
+    assert!(narrow.contains("NoMux"));
+}

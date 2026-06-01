@@ -20,6 +20,30 @@ impl ZellijBackend {
         }
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
     }
+
+    pub fn new_shell_pane(&self, _session: &str) -> anyhow::Result<()> {
+        let status = Command::new(&self.binary)
+            .args(["action", "new-pane"])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action new-pane exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn run_command_pane(&self, _session: &str, command: &str) -> anyhow::Result<()> {
+        let status = Command::new(&self.binary)
+            .args(["action", "new-pane", "--", "sh", "-lc", command])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action new-pane command exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn detach_current_client(&self, _session: &str) -> anyhow::Result<()> {
+        anyhow::bail!("Zellij 0.43.1 does not expose a detach subcommand under `zellij action`")
+    }
 }
 
 impl Backend for ZellijBackend {
