@@ -77,7 +77,8 @@ pub fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Some(Command::Doctor) => {
-            println!("NoMux doctor spike");
+            let report = nomux::commands::doctor::build_report();
+            nomux::commands::doctor::print_report(&report);
             Ok(())
         }
     }
