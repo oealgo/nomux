@@ -58,14 +58,7 @@ impl Backend for ZellijBackend {
             anyhow::bail!("zellij list-sessions exited with {}", output.status);
         }
         let stdout = String::from_utf8_lossy(&output.stdout);
-        Ok(stdout
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .map(|line| BackendSession {
-                name: line.split_whitespace().next().unwrap_or(line).to_string(),
-                attached: None,
-            })
-            .collect())
+        Ok(parse_list_sessions(&stdout))
     }
 
     fn create_session(&self, name: &str, layout: &str, detached: bool) -> anyhow::Result<()> {
@@ -136,4 +129,38 @@ impl Backend for ZellijBackend {
         }
         Ok(())
     }
+}
+
+pub fn parse_list_sessions(stdout: &str) -> Vec<BackendSession> {
+    stdout
+        .lines()
+        .map(strip_ansi)
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| BackendSession {
+            name: line
+                .split_whitespace()
+                .next()
+                .unwrap_or(line.as_str())
+                .to_string(),
+            attached: None,
+        })
+        .collect()
+}
+
+fn strip_ansi(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\u{1b}' && chars.peek() == Some(&'[') {
+            chars.next();
+            for next in chars.by_ref() {
+                if ('@'..='~').contains(&next) {
+                    break;
+                }
+            }
+        } else {
+            output.push(ch);
+        }
+    }
+    output
 }
