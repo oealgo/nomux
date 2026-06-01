@@ -1,0 +1,10 @@
+[workspace]
+default_layout = "simple"
+show_help_bar = true
+resume_last_session = false
+
+[ui]
+control_entry = "auto"
+show_action_bar = true
+mouse = "auto"
+unicode = "auto"
