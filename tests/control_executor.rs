@@ -232,6 +232,21 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
     let wide = render_action_bar(&actions, 120, GlyphMode::Unicode);
     assert!(wide.contains("F3 R"));
 
+    let default_width = render_action_bar(&actions, 80, GlyphMode::Unicode);
+    assert!(default_width.chars().count() <= 80);
+    for label in [
+        "F2 New",
+        "F3 R",
+        "F4 D",
+        "F5 Ren",
+        "F7 Next",
+        "F8 Zoom",
+        "F6 Close",
+        "F10 Detach",
+    ] {
+        assert!(default_width.contains(label), "missing {label}");
+    }
+
     let narrow = render_action_bar(&actions, 20, GlyphMode::Ascii);
     assert!(narrow.chars().count() <= 20);
     assert!(narrow.contains("NoMux"));

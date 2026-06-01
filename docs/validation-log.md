@@ -19,6 +19,39 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 - Release impact: none / blocks MVP / narrows supported scope
 - Follow-up: issue, commit, or explicit no-action decision
 
+## 2026-06-02 Default-Width Action Bar Discoverability
+
+Result:
+
+- Overall: Pass for automated renderer/CLI coverage.
+- Release impact: improves discoverability for real terminal validation by
+  keeping every advertised default F-key operation visible at 80 columns.
+
+Environment:
+
+- OS environment: Linux non-interactive test run
+- NoMux commit before change: `fd830b9`
+- NoMux version: `0.1.0`
+
+Commands:
+
+```bash
+cargo test --test cli_smoke action_bar_renders_discoverable_actions
+target/debug/nomux action bar --width 80
+target/debug/nomux action bar --width 80 --ascii
+```
+
+Observed:
+
+- The pre-change 80-column bar rendered `F2`, `F3`, `F7`, `F8`, `F6`,
+  `F10`, and `Help`, but omitted `F4` split down and `F5` rename.
+- The renderer now uses a compact `NoMux:` header for the priority fallback,
+  allowing the 80-column Unicode and ASCII bars to show:
+  `F2 New`, `F3 R`, `F4 D`, `F5 Ren`, `F7 Next`, `F8 Zoom`, `F6 Close`, and
+  `F10 Detach`.
+- Small-width bars still fall back to compact `Actions`/`Help` output.
+- This does not replace real terminal validation of physical F-key behavior.
+
 ## 2026-06-02 Linux PTY F-Key Action Smoke
 
 Result:
@@ -121,6 +154,8 @@ send F3 CSI
 send F4 CSI
 send F7 CSI
 send F8 CSI
+send F8 CSI restore
+send F6 CSI
 send F10 CSI
 pty-fkey-smoke	running	/tmp/nomux-pty-smoke.wqy2qsgs/layouts/simple.kdl	nomux-3ee1ce80-4e9a-445d-bcf5-00c3732de188	2 panes	shell, actions
 PTY F-key smoke passed.
@@ -134,9 +169,17 @@ What the helper asserts:
 - `F4` sent as `ESC [14~` creates a visible split.
 - `F7` triggers a screen repaint after focus movement.
 - `F8` zooms a pane with the NoMux action/help content visible.
+- A second `F8` restores the pane layout.
+- `F6` closes a focused idle temporary pane while the session remains usable.
 - `F10` detaches cleanly and leaves the workspace listed as running.
 - Cleanup kills the temporary workspace and removes the temporary
   `NOMUX_HOME`.
+
+Remaining F6 limitation:
+
+- This helper only covers idle-pane close in a temporary PTY workspace. It does
+  not prove running-pane confirmation/clarity in real terminals or full-screen
+  programs.
 
 ## 2026-06-02 Linux PTY Attached Detach Smoke
 

@@ -29,19 +29,20 @@ pub fn render_action_bar(actions: &[ActionLabel], width: usize, glyphs: GlyphMod
     let priority = [
         "New shell",
         "Split right",
+        "Split down",
+        "Rename pane",
         "Focus next",
         "Zoom pane",
         "Close pane",
         "Detach",
-        "Help",
     ];
-    let mut priority_parts = vec![prefix.to_string()];
+    let mut priority_parts = Vec::new();
     for label in priority {
         if actions.iter().any(|action| action.label == label) {
             priority_parts.push(short_label(label).to_string());
         }
     }
-    let priority_bar = priority_parts.join(separator);
+    let priority_bar = format!("{prefix}: {}", priority_parts.join(separator));
     if priority_bar.chars().count() <= width {
         return priority_bar;
     }

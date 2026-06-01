@@ -443,8 +443,11 @@ fn action_bar_renders_discoverable_actions() {
         .success()
         .stdout(contains("NoMux"))
         .stdout(contains("F3 R"))
+        .stdout(contains("F4 D"))
+        .stdout(contains("F5 Ren"))
         .stdout(contains("F7 Next"))
         .stdout(contains("F8 Zoom"))
+        .stdout(contains("F6 Close"))
         .stdout(contains("F10 Detach"))
         .stdout(contains("nomux action help"));
 }

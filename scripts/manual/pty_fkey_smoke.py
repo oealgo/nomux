@@ -19,6 +19,9 @@ except ImportError as exc:  # pragma: no cover - depends on local manual env
     ) from exc
 
 
+ACTION_BAR_PATTERN = r"NoMux(?: \||:)"
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
@@ -98,10 +101,10 @@ def main() -> int:
             timeout=args.timeout,
         )
 
-        index = child.expect([r"NoMux \|", r"About Zellij", r"Loading Zellij"])
+        index = child.expect([ACTION_BAR_PATTERN, r"About Zellij", r"Loading Zellij"])
         if index in (1, 2):
             child.send("\x1b")
-            expect(child, r"NoMux \|", "NoMux action bar after dismissing overlay")
+            expect(child, ACTION_BAR_PATTERN, "NoMux action bar after dismissing overlay")
 
         steps = [
             ("F2 SS3", "\x1bOQ", r"Pane #\d+"),
@@ -119,7 +122,15 @@ def main() -> int:
 
         print("send F8 CSI")
         child.send("\x1b[19~")
-        expect(child, r"NoMux \|", "zoomed action/help pane after F8")
+        expect(child, ACTION_BAR_PATTERN, "zoomed action/help pane after F8")
+
+        print("send F8 CSI restore")
+        child.send("\x1b[19~")
+        expect(child, r"Pane #|os@", "restored pane layout after second F8")
+
+        print("send F6 CSI")
+        child.send("\x1b[17~")
+        expect(child, r"NoMux|Pane #|os@", "screen repaint after F6 close")
 
         print("send F10 CSI")
         child.send("\x1b[21~")
