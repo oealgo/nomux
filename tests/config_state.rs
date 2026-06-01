@@ -64,3 +64,27 @@ fn empty_default_layout_errors() {
     assert!(message.contains("tests/fixtures/config/empty-layout.toml"));
     assert!(message.contains("workspace.default_layout must not be empty"));
 }
+
+#[test]
+fn project_config_overrides_user_config() {
+    let loaded = config::load_config_with_project(
+        Path::new("tests/fixtures/config/user-precedence.toml"),
+        Path::new("tests/fixtures/config/project-precedence.toml"),
+    )
+    .unwrap();
+
+    assert_eq!(loaded.workspace.default_layout, "monitor");
+    assert_eq!(loaded.ui.unicode, UnicodeMode::Ascii);
+}
+
+#[test]
+fn missing_project_config_keeps_user_config() {
+    let loaded = config::load_config_with_project(
+        Path::new("tests/fixtures/config/user-precedence.toml"),
+        Path::new("tests/fixtures/config/missing-project.toml"),
+    )
+    .unwrap();
+
+    assert_eq!(loaded.workspace.default_layout, "simple");
+    assert_eq!(loaded.ui.unicode, UnicodeMode::Enabled);
+}

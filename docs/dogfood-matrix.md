@@ -27,6 +27,13 @@ Zellij version, command output, and any confusion found.
 ## In-Session Actions
 
 - Confirm simple layout shows action help.
+- Confirm action bar shows F-key actions.
+- `F2` opens a new shell pane.
+- `F3` splits right.
+- `F4` splits down.
+- `F5` enters rename pane flow.
+- `F6` closes the focused pane only after expected backend confirmation/behavior is understood.
+- `F10` detaches from the workspace.
 - `nomux action help`
 - `nomux action new-shell`
 - `nomux action split-right`
@@ -34,7 +41,6 @@ Zellij version, command output, and any confusion found.
 - `nomux action rename renamed`
 - `nomux action close-pane` refuses without `--yes`.
 - `nomux action close-pane --yes`
-- Detach with current fallback: `Ctrl-o`, then `d`.
 
 ## Terminal Environments
 
@@ -73,6 +79,7 @@ Zellij version, command output, and any confusion found.
 
 ## Known MVP Limitation To Re-Test
 
-NoMux does not yet provide a fully owned detach action. The UI must keep saying
-that current detach uses Zellij `Ctrl-o`, then `d`, until a reliable backend
-route or plugin route is implemented and manually validated.
+`F10` detach is provided through NoMux-generated Zellij config and must be
+manually validated in real terminals. The CLI command `nomux action detach`
+still reports unsupported because Zellij 0.43.1 does not expose detach through
+`zellij action`.

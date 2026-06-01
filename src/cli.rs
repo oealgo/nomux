@@ -3,13 +3,13 @@ use clap::{Parser, Subcommand};
 use nomux::{
     backend::{zellij::ZellijBackend, SplitDirection},
     commands::workspace::{DefaultAction, WorkspaceManager, WorkspaceSummary},
-    config::{load_config, Config, UnicodeMode},
+    config::{load_config_with_project, Config, UnicodeMode},
     control::{
         actions::{essential_actions, Action},
         executor::{execute_action, ActionOutcome},
         render::{render_action_bar, GlyphMode},
     },
-    layouts::resolve_layout_reference,
+    layouts::{materialize_zellij_config, resolve_layout_reference},
     metadata::ReconciledState,
     paths::NomuxPaths,
 };
@@ -96,9 +96,17 @@ pub fn run(cli: Cli) -> Result<()> {
     let config = if matches!(command, Some(Command::Doctor)) {
         None
     } else {
-        Some(load_config(&paths.config_path)?)
+        Some(load_config_with_project(
+            &paths.config_path,
+            &project_config_path(),
+        )?)
     };
-    let backend = ZellijBackend::new("zellij");
+    let backend = if matches!(command, Some(Command::Doctor | Command::Version)) {
+        ZellijBackend::new("zellij")
+    } else {
+        let zellij_config = materialize_zellij_config(&paths)?;
+        ZellijBackend::with_config("zellij", zellij_config)
+    };
     let manager = WorkspaceManager::new(backend.clone(), paths.metadata_dir.clone());
 
     match command {
@@ -276,7 +284,7 @@ fn print_action_bar(width: usize, ascii: bool) {
         GlyphMode::Unicode
     };
     println!("{}", render_action_bar(&essential_actions(), width, glyphs));
-    println!("Run `nomux action help` for details. Detach today: Ctrl-o then d.");
+    println!("Run `nomux action help` for details. In NoMux sessions, F10 detaches.");
 }
 
 fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
@@ -325,7 +333,7 @@ fn print_backend_warning(warning: Option<&str>) {
 }
 
 fn print_first_run_tip() {
-    println!("Tip: Press NoMux for actions. For Zellij detach today: Ctrl-o then d.");
+    println!("Tip: NoMux sessions show F-key actions. Press F10 to detach.");
 }
 
 fn print_start_screen() {
@@ -394,4 +402,11 @@ fn default_workspace_name() -> String {
         })
         .filter(|name| !name.trim().is_empty())
         .unwrap_or_else(|| "default".to_string())
+}
+
+fn project_config_path() -> std::path::PathBuf {
+    std::env::current_dir()
+        .unwrap_or_else(|_| std::path::PathBuf::from("."))
+        .join(".nomux")
+        .join("config.toml")
 }

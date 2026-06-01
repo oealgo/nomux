@@ -45,3 +45,23 @@ fn unknown_builtin_layout_is_rejected() {
 
     assert!(error.to_string().contains("unknown built-in layout"));
 }
+
+#[test]
+fn zellij_config_materializes_nomux_function_key_bindings() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+
+    let config_path = layouts::materialize_zellij_config(&paths).unwrap();
+    let config = std::fs::read_to_string(&config_path).unwrap();
+
+    assert_eq!(
+        config_path,
+        temp_dir.path().join("zellij").join("config.kdl")
+    );
+    assert!(config.contains("bind \"F2\" { NewPane; }"));
+    assert!(config.contains("bind \"F3\" { NewPane \"Right\"; }"));
+    assert!(config.contains("bind \"F4\" { NewPane \"Down\"; }"));
+    assert!(config.contains("bind \"F5\" { SwitchToMode \"RenamePane\"; PaneNameInput 0; }"));
+    assert!(config.contains("bind \"F6\" { CloseFocus; }"));
+    assert!(config.contains("bind \"F10\" { Detach; }"));
+}

@@ -1,20 +1,30 @@
 use super::{Backend, BackendSession, SplitDirection};
+use std::path::PathBuf;
 use std::process::Command;
 
 #[derive(Debug, Clone)]
 pub struct ZellijBackend {
     binary: String,
+    config: Option<PathBuf>,
 }
 
 impl ZellijBackend {
     pub fn new(binary: impl Into<String>) -> Self {
         Self {
             binary: binary.into(),
+            config: None,
+        }
+    }
+
+    pub fn with_config(binary: impl Into<String>, config: impl Into<PathBuf>) -> Self {
+        Self {
+            binary: binary.into(),
+            config: Some(config.into()),
         }
     }
 
     pub fn version(&self) -> anyhow::Result<String> {
-        let output = Command::new(&self.binary).arg("--version").output()?;
+        let output = self.command().arg("--version").output()?;
         if !output.status.success() {
             anyhow::bail!("zellij --version exited with {}", output.status);
         }
@@ -22,9 +32,7 @@ impl ZellijBackend {
     }
 
     pub fn new_shell_pane(&self, _session: &str) -> anyhow::Result<()> {
-        let status = Command::new(&self.binary)
-            .args(["action", "new-pane"])
-            .status()?;
+        let status = self.command().args(["action", "new-pane"]).status()?;
         if !status.success() {
             anyhow::bail!("zellij action new-pane exited with {status}");
         }
@@ -36,7 +44,8 @@ impl ZellijBackend {
             anyhow::bail!("command must not be empty");
         }
 
-        let status = Command::new(&self.binary)
+        let status = self
+            .command()
             .args(["action", "new-pane", "--"])
             .args(command)
             .status()?;
@@ -49,11 +58,19 @@ impl ZellijBackend {
     pub fn detach_current_client(&self, _session: &str) -> anyhow::Result<()> {
         anyhow::bail!("Zellij 0.43.1 does not expose a detach subcommand under `zellij action`")
     }
+
+    fn command(&self) -> Command {
+        let mut command = Command::new(&self.binary);
+        if let Some(config) = &self.config {
+            command.arg("--config").arg(config);
+        }
+        command
+    }
 }
 
 impl Backend for ZellijBackend {
     fn list_sessions(&self) -> anyhow::Result<Vec<BackendSession>> {
-        let output = Command::new(&self.binary).arg("list-sessions").output()?;
+        let output = self.command().arg("list-sessions").output()?;
         if !output.status.success() {
             anyhow::bail!("zellij list-sessions exited with {}", output.status);
         }
@@ -62,7 +79,7 @@ impl Backend for ZellijBackend {
     }
 
     fn create_session(&self, name: &str, layout: &str, detached: bool) -> anyhow::Result<()> {
-        let mut command = Command::new(&self.binary);
+        let mut command = self.command();
         command.args(["--layout", layout, "attach"]);
         if detached {
             command.arg("--create-background");
@@ -79,7 +96,7 @@ impl Backend for ZellijBackend {
     }
 
     fn attach_session(&self, name: &str) -> anyhow::Result<()> {
-        let status = Command::new(&self.binary).args(["attach", name]).status()?;
+        let status = self.command().args(["attach", name]).status()?;
         if !status.success() {
             anyhow::bail!("zellij attach exited with {status}");
         }
@@ -87,9 +104,7 @@ impl Backend for ZellijBackend {
     }
 
     fn kill_session(&self, name: &str) -> anyhow::Result<()> {
-        let status = Command::new(&self.binary)
-            .args(["kill-session", name])
-            .status()?;
+        let status = self.command().args(["kill-session", name]).status()?;
         if !status.success() {
             anyhow::bail!("zellij kill-session exited with {status}");
         }
@@ -101,7 +116,8 @@ impl Backend for ZellijBackend {
             SplitDirection::Right => "right",
             SplitDirection::Down => "down",
         };
-        let status = Command::new(&self.binary)
+        let status = self
+            .command()
             .args(["action", "new-pane", "--direction", direction])
             .status()?;
         if !status.success() {
@@ -111,9 +127,7 @@ impl Backend for ZellijBackend {
     }
 
     fn close_active_pane(&self, _session: &str) -> anyhow::Result<()> {
-        let status = Command::new(&self.binary)
-            .args(["action", "close-pane"])
-            .status()?;
+        let status = self.command().args(["action", "close-pane"]).status()?;
         if !status.success() {
             anyhow::bail!("zellij action close-pane exited with {status}");
         }
@@ -121,7 +135,8 @@ impl Backend for ZellijBackend {
     }
 
     fn rename_active_pane(&self, _session: &str, label: &str) -> anyhow::Result<()> {
-        let status = Command::new(&self.binary)
+        let status = self
+            .command()
             .args(["action", "rename-pane", label])
             .status()?;
         if !status.success() {

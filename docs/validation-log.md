@@ -24,7 +24,7 @@ Result after fix:
 ```text
 Started workspace monitor (...)
 Reconnect with: nomux attach monitor
-Tip: Press NoMux for actions. For Zellij detach today: Ctrl-o then d.
+Tip: NoMux sessions show F-key actions. Press F10 to detach.
 monitor running /tmp/.../layouts/monitor.kdl nomux-...
 Killed workspace monitor
 No NoMux workspaces found.
@@ -44,6 +44,14 @@ Remaining manual validation:
 - Existing tmux session.
 - Existing Zellij session.
 - Full-screen pane programs (`nvim`, `less`, `htop`, REPL).
+
+Generated config validation:
+
+- NoMux materializes `NOMUX_HOME/zellij/config.kdl`.
+- `zellij --config <generated-config> setup --check` accepted equivalent
+  F-key bindings for `NewPane`, split right/down, rename pane, close focus,
+  and `Detach`.
+- Human terminal validation of the physical F-key behavior is still required.
 
 ## 2026-06-01 Diagnostics And Stale Cleanup
 

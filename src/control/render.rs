@@ -26,6 +26,18 @@ pub fn render_action_bar(actions: &[ActionLabel], width: usize, glyphs: GlyphMod
         return full;
     }
 
+    let priority = ["New shell", "Split right", "Close pane", "Detach", "Help"];
+    let mut priority_parts = vec![prefix.to_string()];
+    for label in priority {
+        if actions.iter().any(|action| action.label == label) {
+            priority_parts.push(short_label(label).to_string());
+        }
+    }
+    let priority_bar = priority_parts.join(separator);
+    if priority_bar.chars().count() <= width {
+        return priority_bar;
+    }
+
     let compact = format!("{prefix}{separator}Actions{separator}Help");
     if compact.chars().count() <= width {
         return compact;
@@ -36,11 +48,13 @@ pub fn render_action_bar(actions: &[ActionLabel], width: usize, glyphs: GlyphMod
 
 fn short_label(label: &str) -> &str {
     match label {
-        "New shell" => "New",
-        "Split right" => "Split R",
-        "Split down" => "Split D",
-        "Close pane" => "Close",
-        "Rename pane" => "Rename",
+        "New shell" => "F2 New",
+        "Split right" => "F3 R",
+        "Split down" => "F4 D",
+        "Close pane" => "F6 Close",
+        "Rename pane" => "F5 Ren",
+        "Detach" => "F10 Detach",
+        "Help" => "F1 Help",
         other => other,
     }
 }

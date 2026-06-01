@@ -42,7 +42,7 @@ fn sessions_succeeds_with_no_metadata_even_when_backend_is_missing() {
 }
 
 #[test]
-fn first_run_hint_does_not_promise_nomux_detach_until_supported() {
+fn first_run_hint_names_owned_detach_binding() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();
     cmd.env("NOMUX_HOME", home.path())
@@ -53,9 +53,9 @@ fn first_run_hint_does_not_promise_nomux_detach_until_supported() {
         .stdout(contains("nomux new [name]"))
         .stdout(contains("nomux start monitor --detach"))
         .stdout(contains("nomux doctor"))
-        .stdout(contains("Press NoMux for actions"))
-        .stdout(contains("Ctrl-o then d"))
-        .stdout(is_match("NoMux d").unwrap().not());
+        .stdout(contains("F-key actions"))
+        .stdout(contains("F10 to detach"))
+        .stdout(is_match("Ctrl-o").unwrap().not());
 }
 
 #[test]
@@ -152,7 +152,8 @@ fn action_bar_renders_discoverable_actions() {
         .assert()
         .success()
         .stdout(contains("NoMux"))
-        .stdout(contains("Split R"))
+        .stdout(contains("F3 R"))
+        .stdout(contains("F10 Detach"))
         .stdout(contains("nomux action help"));
 }
 
@@ -231,6 +232,65 @@ fn start_monitor_detached_uses_monitor_layout() {
     assert!(layout.contains("pane name=\"monitor\""));
     assert!(layout.contains("nomux action bar"));
     assert!(layout.contains("tail -f /dev/null"));
+
+    let zellij_config = std::fs::read_to_string(home.path().join("zellij").join("config.kdl"))
+        .expect("zellij config should be materialized");
+    assert!(zellij_config.contains("bind \"F10\" { Detach; }"));
+}
+
+#[test]
+fn project_config_default_layout_overrides_user_config_for_new_workspace() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(None);
+    std::fs::write(
+        home.path().join("config.toml"),
+        "[workspace]\ndefault_layout = \"simple\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir(project.path().join(".nomux")).unwrap();
+    std::fs::write(
+        project.path().join(".nomux").join("config.toml"),
+        "[workspace]\ndefault_layout = \"monitor\"\n",
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.current_dir(project.path())
+        .args(["new", "--detach", "project-layout"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+
+    let metadata = only_workspace_metadata(home.path());
+    let expected_layout = home.path().join("layouts").join("monitor.kdl");
+    assert_eq!(metadata.layout, expected_layout.display().to_string());
+}
+
+#[test]
+fn cli_layout_overrides_project_config_for_new_workspace() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(None);
+    std::fs::create_dir(project.path().join(".nomux")).unwrap();
+    std::fs::write(
+        project.path().join(".nomux").join("config.toml"),
+        "[workspace]\ndefault_layout = \"monitor\"\n",
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.current_dir(project.path())
+        .args(["new", "--detach", "--layout", "simple", "cli-layout"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+
+    let metadata = only_workspace_metadata(home.path());
+    let expected_layout = home.path().join("layouts").join("simple.kdl");
+    assert_eq!(metadata.layout, expected_layout.display().to_string());
 }
 
 #[test]

@@ -10,10 +10,10 @@ This is an early MVP. It can create, list, attach, kill, and clean up NoMux
 workspaces, and it writes metadata under `NOMUX_HOME` or the platform data
 directory. It uses `zellij` from `PATH`.
 
-Known limitation: NoMux can show visible action help and can call several
-Zellij pane actions, but Zellij detach is not yet exposed through a reliable
-`zellij action` command. For now, detach with Zellij's default route:
-`Ctrl-o` then `d`.
+NoMux-created sessions use a generated Zellij config with visible F-key
+bindings for common actions, including `F10` detach. The CLI command
+`nomux action detach` still reports unsupported because Zellij 0.43.1 does not
+expose detach through `zellij action`.
 
 ## Install And Check
 
@@ -87,8 +87,18 @@ the reconnect command.
 
 ## Config
 
-NoMux reads `config.toml` from `NOMUX_HOME` or the platform data directory.
-Missing config uses defaults.
+NoMux reads user config from `config.toml` under `NOMUX_HOME` or the platform
+data directory. It also reads project config from `.nomux/config.toml` in the
+current working directory.
+
+Precedence is:
+
+1. CLI flags, such as `nomux new --layout ...`,
+2. project config at `.nomux/config.toml`,
+3. user config under `NOMUX_HOME` or the platform data directory,
+4. built-in defaults.
+
+Missing config files use defaults.
 
 Example:
 
@@ -115,6 +125,19 @@ Unknown keys and invalid values are rejected with the config path in the error.
 
 ## In-Session Actions
 
+NoMux-created sessions show an action bar generated from the same action model
+as `nomux action help`.
+
+Default in-session keys:
+
+- `F1`: enter Zellij pane mode,
+- `F2`: new shell pane,
+- `F3`: split right,
+- `F4`: split down,
+- `F5`: rename pane,
+- `F6`: close focused pane,
+- `F10`: detach.
+
 Use:
 
 ```bash
@@ -136,9 +159,8 @@ nomux action detach
 `action run` passes argv directly to the backend. It does not implicitly wrap
 commands in `sh -lc`.
 
-`action detach` is intentionally honest in this MVP: it reports unsupported
-because Zellij 0.43.1 does not expose `detach` through `zellij action`.
-Use `Ctrl-o` then `d` in Zellij until NoMux ships a plugin-backed detach path.
+`action detach` reports unsupported because Zellij 0.43.1 does not expose
+detach through `zellij action`; use `F10` in NoMux-created sessions.
 
 ## Development
 

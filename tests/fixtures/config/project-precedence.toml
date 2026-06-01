@@ -1,0 +1,5 @@
+[workspace]
+default_layout = "monitor"
+
+[ui]
+unicode = "ascii"

@@ -27,11 +27,11 @@ fn close_pane_is_marked_dangerous() {
 }
 
 #[test]
-fn detach_description_is_honest_about_current_backend_route() {
+fn detach_description_names_nomux_binding() {
     let detach = actions::essential_actions()
         .into_iter()
         .find(|action| action.label == "Detach")
         .expect("detach action exists");
 
-    assert!(detach.description.contains("Ctrl-o then d"));
+    assert!(detach.description.contains("F10"));
 }

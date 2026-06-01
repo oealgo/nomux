@@ -1,0 +1,5 @@
+[workspace]
+default_layout = "simple"
+
+[ui]
+unicode = "enabled"

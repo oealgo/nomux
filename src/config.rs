@@ -60,6 +60,32 @@ pub enum UnicodeMode {
     Ascii,
 }
 
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct PartialConfig {
+    #[serde(default)]
+    workspace: PartialWorkspaceConfig,
+    #[serde(default)]
+    ui: PartialUiConfig,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct PartialWorkspaceConfig {
+    default_layout: Option<String>,
+    show_help_bar: Option<bool>,
+    resume_last_session: Option<bool>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct PartialUiConfig {
+    control_entry: Option<ControlEntry>,
+    show_action_bar: Option<bool>,
+    mouse: Option<MouseMode>,
+    unicode: Option<UnicodeMode>,
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -109,15 +135,60 @@ impl Default for UnicodeMode {
 }
 
 pub fn load_config(path: &Path) -> anyhow::Result<Config> {
+    let mut config = Config::default();
+    apply_config_file(&mut config, path)?;
+    validate_config(&config).with_context(|| format!("invalid config at {}", path.display()))?;
+    Ok(config)
+}
+
+pub fn load_config_with_project(user_path: &Path, project_path: &Path) -> anyhow::Result<Config> {
+    let mut config = Config::default();
+    apply_config_file(&mut config, user_path)?;
+    apply_config_file(&mut config, project_path)?;
+    validate_config(&config).with_context(|| {
+        format!(
+            "invalid config after applying {} and {}",
+            user_path.display(),
+            project_path.display()
+        )
+    })?;
+    Ok(config)
+}
+
+fn apply_config_file(config: &mut Config, path: &Path) -> anyhow::Result<()> {
     if !path.exists() {
-        return Ok(Config::default());
+        return Ok(());
     }
     let text = fs::read_to_string(path)
         .with_context(|| format!("failed to read config at {}", path.display()))?;
-    let config = toml::from_str(&text)
+    let partial: PartialConfig = toml::from_str(&text)
         .with_context(|| format!("failed to parse config at {}", path.display()))?;
-    validate_config(&config).with_context(|| format!("invalid config at {}", path.display()))?;
-    Ok(config)
+    apply_partial_config(config, partial);
+    Ok(())
+}
+
+fn apply_partial_config(config: &mut Config, partial: PartialConfig) {
+    if let Some(default_layout) = partial.workspace.default_layout {
+        config.workspace.default_layout = default_layout;
+    }
+    if let Some(show_help_bar) = partial.workspace.show_help_bar {
+        config.workspace.show_help_bar = show_help_bar;
+    }
+    if let Some(resume_last_session) = partial.workspace.resume_last_session {
+        config.workspace.resume_last_session = resume_last_session;
+    }
+    if let Some(control_entry) = partial.ui.control_entry {
+        config.ui.control_entry = control_entry;
+    }
+    if let Some(show_action_bar) = partial.ui.show_action_bar {
+        config.ui.show_action_bar = show_action_bar;
+    }
+    if let Some(mouse) = partial.ui.mouse {
+        config.ui.mouse = mouse;
+    }
+    if let Some(unicode) = partial.ui.unicode {
+        config.ui.unicode = unicode;
+    }
 }
 
 fn validate_config(config: &Config) -> anyhow::Result<()> {
