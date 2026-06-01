@@ -78,6 +78,14 @@ pub enum Command {
         #[command(subcommand)]
         command: PanePresetCommand,
     },
+    Palette {
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long)]
+        run: Option<String>,
+        #[arg(long)]
+        workspace: Option<String>,
+    },
     Layout {
         #[command(subcommand)]
         command: LayoutCommand,
@@ -89,7 +97,7 @@ pub enum Command {
     Doctor,
 }
 
-#[derive(Debug, Subcommand)]
+#[derive(Debug, Clone, Subcommand)]
 pub enum ActionCommand {
     NewShell,
     Run {
@@ -308,6 +316,21 @@ pub fn run(cli: Cli) -> Result<()> {
                 .expect("config is loaded for preset commands"),
             command,
         ),
+        Some(Command::Palette {
+            query,
+            run,
+            workspace,
+        }) => run_palette_command(
+            &manager,
+            &backend,
+            config
+                .as_ref()
+                .expect("config is loaded for palette commands"),
+            &paths,
+            query.as_deref(),
+            run.as_deref(),
+            workspace.as_deref(),
+        ),
         Some(Command::Layout { command }) => run_layout_command(command),
         Some(Command::Help { topic }) => print_help_topic(topic.as_deref()),
         Some(Command::Version) => {
@@ -349,6 +372,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  commands  Saved/custom command workflows");
             println!("  panes     Saved pane presets");
             println!("  presets   Shortcut alias for pane presets");
+            println!("  palette   Search actions, sessions, commands, presets, layouts, and help");
             println!("  layouts   Built-in layouts and workspace starts");
             println!("  config    User/project config precedence");
             Ok(())
@@ -370,6 +394,9 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         }
         "commands" => {
             println!("Commands");
+            println!("  nomux palette");
+            println!("  nomux palette --query split");
+            println!("  nomux palette --run logs --workspace <workspace>");
             println!("  nomux command list");
             println!("  nomux command history");
             println!("  nomux command pick");
@@ -386,6 +413,15 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux preset list");
             println!("  nomux preset run logs --workspace <workspace>");
             println!("  presets without a command open a shell pane");
+            Ok(())
+        }
+        "palette" => {
+            println!("Palette");
+            println!("  nomux palette");
+            println!("  nomux palette --query split");
+            println!("  nomux palette --query running");
+            println!("  nomux palette --run logs --workspace <workspace>");
+            println!("  rows show type, label, and the exact command to run");
             Ok(())
         }
         "layouts" => {
@@ -407,7 +443,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         }
         other => {
             anyhow::bail!(
-                "unknown help topic '{other}'; available topics: actions, commands, panes, layouts, config"
+                "unknown help topic '{other}'; available topics: actions, commands, panes, palette, layouts, config"
             )
         }
     }
@@ -615,6 +651,255 @@ fn print_command_picker(config: &Config, query: Option<&str>) {
     }
     println!("Custom command");
     println!("Run a one-off command with: nomux action run -- <command> [args...]");
+}
+
+#[derive(Debug, Clone)]
+struct PaletteEntry {
+    kind: &'static str,
+    label: String,
+    command: String,
+    executable: PaletteExecutable,
+}
+
+#[derive(Debug, Clone)]
+enum PaletteExecutable {
+    Action(ActionCommand),
+    SavedCommand(String),
+    PanePreset(String),
+    AttachSession(String),
+    HelpTopic(String),
+    LayoutPreview(String),
+    None,
+}
+
+fn run_palette_command(
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    config: &Config,
+    paths: &NomuxPaths,
+    query: Option<&str>,
+    run: Option<&str>,
+    workspace: Option<&str>,
+) -> Result<()> {
+    let report = manager.session_report()?;
+    print_backend_warning(report.backend_warning.as_deref());
+    let entries = palette_entries(config, &report.sessions);
+
+    if let Some(run_query) = run {
+        let entry = select_palette_entry(&entries, run_query)
+            .ok_or_else(|| anyhow::anyhow!("no palette entry matched '{run_query}'"))?;
+        return run_palette_entry(manager, backend, config, paths, workspace, entry);
+    }
+
+    print_palette_entries(&entries, query);
+    Ok(())
+}
+
+fn print_palette_entries(entries: &[PaletteEntry], query: Option<&str>) {
+    let query = query.filter(|query| !query.trim().is_empty());
+    if let Some(query) = query {
+        println!("Query: {query}");
+    }
+
+    let matches = matching_palette_entries(entries, query);
+    if matches.is_empty() {
+        if let Some(query) = query {
+            println!("No palette entries matched query {query}.");
+        } else {
+            println!("No palette entries found.");
+        }
+        return;
+    }
+
+    for entry in matches {
+        println!("{}\t{}\t{}", entry.kind, entry.label, entry.command);
+    }
+}
+
+fn run_palette_entry(
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    config: &Config,
+    paths: &NomuxPaths,
+    workspace: Option<&str>,
+    entry: &PaletteEntry,
+) -> Result<()> {
+    match &entry.executable {
+        PaletteExecutable::Action(action) => {
+            run_action(manager, backend, config, workspace, action.clone())
+        }
+        PaletteExecutable::SavedCommand(name) => run_saved_command_by_name(
+            manager,
+            backend,
+            config,
+            &paths.history_path,
+            workspace,
+            name,
+        ),
+        PaletteExecutable::PanePreset(name) => {
+            run_pane_preset_by_name(manager, backend, config, workspace, name)
+        }
+        PaletteExecutable::AttachSession(name) => {
+            let metadata = manager.attach_workspace(Some(name))?;
+            println!("Attached workspace {}", metadata.display_name);
+            Ok(())
+        }
+        PaletteExecutable::HelpTopic(topic) => print_help_topic(Some(topic)),
+        PaletteExecutable::LayoutPreview(name) => {
+            run_layout_command(LayoutCommand::Preview { name: name.clone() })
+        }
+        PaletteExecutable::None => anyhow::bail!(
+            "palette entry '{}' is discoverable only; run {} manually",
+            entry.label,
+            entry.command
+        ),
+    }
+}
+
+fn select_palette_entry<'a>(entries: &'a [PaletteEntry], query: &str) -> Option<&'a PaletteEntry> {
+    matching_palette_entries(entries, Some(query))
+        .into_iter()
+        .next()
+}
+
+fn matching_palette_entries<'a>(
+    entries: &'a [PaletteEntry],
+    query: Option<&str>,
+) -> Vec<&'a PaletteEntry> {
+    let Some(query) = query.map(str::trim).filter(|query| !query.is_empty()) else {
+        return entries.iter().collect();
+    };
+
+    let mut scored: Vec<_> = entries
+        .iter()
+        .filter_map(|entry| palette_score(entry, query).map(|score| (score, entry)))
+        .collect();
+    scored.sort_by(|(left_score, left), (right_score, right)| {
+        left_score
+            .cmp(right_score)
+            .then_with(|| left.kind.cmp(right.kind))
+            .then_with(|| left.label.cmp(&right.label))
+    });
+    scored.into_iter().map(|(_, entry)| entry).collect()
+}
+
+fn palette_score(entry: &PaletteEntry, query: &str) -> Option<usize> {
+    [entry.kind, entry.label.as_str(), entry.command.as_str()]
+        .iter()
+        .filter_map(|candidate| fuzzy_score(candidate, query))
+        .min()
+}
+
+fn palette_entries(config: &Config, sessions: &[WorkspaceSummary]) -> Vec<PaletteEntry> {
+    let mut entries = Vec::new();
+    entries.extend(action_palette_entries());
+    entries.extend(sessions.iter().filter_map(session_palette_entry));
+    entries.extend(config.saved_commands.iter().map(|command| PaletteEntry {
+        kind: "command",
+        label: command.name.clone(),
+        command: format!("nomux command run {} --workspace <workspace>", command.name),
+        executable: PaletteExecutable::SavedCommand(command.name.clone()),
+    }));
+    entries.extend(config.pane_presets.iter().map(|preset| PaletteEntry {
+        kind: "preset",
+        label: preset.name.clone(),
+        command: format!("nomux preset run {} --workspace <workspace>", preset.name),
+        executable: PaletteExecutable::PanePreset(preset.name.clone()),
+    }));
+    entries.extend(BUILTIN_LAYOUTS.iter().map(|layout| PaletteEntry {
+        kind: "layout",
+        label: layout.name.to_string(),
+        command: format!("nomux new --layout {} [name]", layout.name),
+        executable: PaletteExecutable::LayoutPreview(layout.name.to_string()),
+    }));
+    for topic in [
+        "actions", "commands", "panes", "palette", "layouts", "config",
+    ] {
+        entries.push(PaletteEntry {
+            kind: "help",
+            label: topic.to_string(),
+            command: format!("nomux help {topic}"),
+            executable: PaletteExecutable::HelpTopic(topic.to_string()),
+        });
+    }
+    entries
+}
+
+fn session_palette_entry(session: &WorkspaceSummary) -> Option<PaletteEntry> {
+    (session.state == ReconciledState::Normal).then(|| PaletteEntry {
+        kind: "session",
+        label: session.display_name.clone(),
+        command: format!("nomux attach {}", session.display_name),
+        executable: PaletteExecutable::AttachSession(session.display_name.clone()),
+    })
+}
+
+fn action_palette_entries() -> Vec<PaletteEntry> {
+    vec![
+        PaletteEntry {
+            kind: "action",
+            label: "new-shell".to_string(),
+            command: "nomux action new-shell".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::NewShell),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "split-right".to_string(),
+            command: "nomux action split-right".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::SplitRight),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "split-down".to_string(),
+            command: "nomux action split-down".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::SplitDown),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "focus-next".to_string(),
+            command: "nomux action focus-next".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::FocusNext),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "zoom".to_string(),
+            command: "nomux action zoom".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Zoom),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "resize-right".to_string(),
+            command: "nomux action resize increase right".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Resize {
+                amount: "increase".to_string(),
+                direction: Some("right".to_string()),
+            }),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "close-pane".to_string(),
+            command: "nomux action close-pane --yes".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::ClosePane { yes: false }),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "detach".to_string(),
+            command: "nomux action detach".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Detach),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "action-help".to_string(),
+            command: "nomux action help".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Help),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "run-command".to_string(),
+            command: "nomux action run -- <command> [args...]".to_string(),
+            executable: PaletteExecutable::None,
+        },
+    ]
 }
 
 fn picker_commands<'a>(commands: &'a [SavedCommand], query: Option<&str>) -> Vec<&'a SavedCommand> {

@@ -1312,7 +1312,8 @@ unicode = "ascii"
 
 **Checklist:**
 
-- [x] Add fuzzy command palette.
+- [x] Add unified fuzzy palette for actions, sessions, saved commands, pane
+  presets, layouts, and help topics.
 - [x] Evaluate mouse-clickable action bar where reliable: current CLI-rendered
   action bar cannot receive mouse events, so true clickable actions require a
   future in-session plugin. Keyboard-first controls remain the supported Phase
@@ -1329,6 +1330,7 @@ unicode = "ascii"
 **Tests:**
 
 - [x] Fuzzy search ranking tests.
+- [x] Unified palette discovery/run tests.
 - [x] Mouse disabled fallback tests.
 - [x] Help content snapshot tests.
 - [ ] Manual tests in SSH and small terminals.

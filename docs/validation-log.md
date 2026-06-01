@@ -233,6 +233,26 @@ Result:
 - `nomux pane preset run <name>` and `nomux preset run <name>` open either a
   new shell pane or a direct-argv command pane without implicit `sh -lc`.
 
+## 2026-06-01 Unified Palette
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke palette
+```
+
+Result:
+
+- `nomux palette --query <text>` searches core actions, running NoMux
+  workspaces, saved commands, pane presets, built-in layouts, and help topics.
+- Palette rows show the kind, label, and exact command a user can run.
+- `nomux palette --run <query> --workspace <workspace>` reuses the existing
+  execution path for a matching pane preset.
+- The palette is a Phase 3 discovery surface; it does not replace the default
+  `nomux` reconnect lobby or `nomux sessions`.
+- This closes the Phase 3 gap where `nomux command pick` was only a
+  saved-command picker, not a general zero-memorization operation surface.
+
 ## 2026-06-01 Mouse Action Bar Decision
 
 Automated verification:

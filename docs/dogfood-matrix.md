@@ -76,6 +76,19 @@ Zellij version, command output, and any confusion found.
 - `nomux command run missing --workspace <running-workspace>` fails before backend action.
 - `nomux command remove tests`
 
+## Palette And Pane Presets
+
+- Add a shell pane preset named `scratch`.
+- Add a command pane preset named `logs`.
+- `nomux preset list`
+- `nomux preset run scratch --workspace <running-workspace>` opens a shell pane.
+- `nomux preset run logs --workspace <running-workspace>` opens the command pane.
+- `nomux palette --query split` shows split actions.
+- `nomux palette --query logs` shows the pane preset.
+- `nomux palette --query <running-workspace>` shows an attach row.
+- `nomux palette --run logs --workspace <running-workspace>` opens the preset.
+- Confirm palette rows show exact commands that can be copied or rerun.
+
 ## Built-In Layouts
 
 - `nomux layout list`

@@ -119,6 +119,88 @@ fn first_run_hint_names_owned_detach_binding() {
 }
 
 #[test]
+fn palette_query_finds_core_actions_presets_layouts_help_and_sessions() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "dev".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[saved_commands]]
+name = "tests"
+command = "cargo test"
+
+[[pane_presets]]
+name = "logs"
+command = "tail -f app.log"
+"#,
+    )
+    .unwrap();
+
+    for (query, expected) in [
+        ("split", "action\tsplit-right\tnomux action split-right"),
+        (
+            "logs",
+            "preset\tlogs\tnomux preset run logs --workspace <workspace>",
+        ),
+        ("dev", "layout\tdev\tnomux new --layout dev [name]"),
+        ("commands", "help\tcommands\tnomux help commands"),
+        ("running", "session\trunning\tnomux attach running"),
+    ] {
+        let mut cmd = Command::cargo_bin("nomux").unwrap();
+        cmd.args(["palette", "--query", query])
+            .env("NOMUX_HOME", home.path())
+            .env("PATH", fake_zellij.path())
+            .assert()
+            .success()
+            .stdout(contains(expected));
+    }
+}
+
+#[test]
+fn palette_run_executes_matching_preset() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[pane_presets]]
+name = "logs"
+command = "tail -f app.log"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["palette", "--run", "logs", "--workspace", "running"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Running pane preset logs: tail -f app.log"))
+        .stdout(contains("Preset applied to running"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action new-pane -- tail -f app.log"));
+}
+
+#[test]
 fn invalid_config_fails_and_names_path() {
     let home = tempfile::tempdir().unwrap();
     let config_path = home.path().join("config.toml");

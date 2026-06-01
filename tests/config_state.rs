@@ -191,6 +191,58 @@ fn empty_saved_command_fields_error() {
 }
 
 #[test]
+fn duplicate_pane_preset_names_error() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let config_path = temp_dir.path().join("config.toml");
+    std::fs::write(
+        &config_path,
+        r#"[[pane_presets]]
+name = "scratch"
+
+[[pane_presets]]
+name = "scratch"
+"#,
+    )
+    .unwrap();
+
+    let error =
+        config::load_config(&config_path).expect_err("duplicate pane preset names must fail");
+    let message = format!("{error:#}");
+    assert!(message.contains("duplicate pane preset name 'scratch'"));
+}
+
+#[test]
+fn empty_pane_preset_fields_error() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let empty_name_path = temp_dir.path().join("empty-name.toml");
+    std::fs::write(
+        &empty_name_path,
+        r#"[[pane_presets]]
+name = "   "
+"#,
+    )
+    .unwrap();
+    let error =
+        config::load_config(&empty_name_path).expect_err("empty pane preset name must fail");
+    let message = format!("{error:#}");
+    assert!(message.contains("pane preset name must not be empty"));
+
+    let empty_command_path = temp_dir.path().join("empty-command.toml");
+    std::fs::write(
+        &empty_command_path,
+        r#"[[pane_presets]]
+name = "logs"
+command = "   "
+"#,
+    )
+    .unwrap();
+    let error =
+        config::load_config(&empty_command_path).expect_err("empty pane preset command must fail");
+    let message = format!("{error:#}");
+    assert!(message.contains("pane preset 'logs' command must not be empty"));
+}
+
+#[test]
 fn saved_commands_can_be_added_and_removed_from_user_config() {
     let temp_dir = tempfile::tempdir().unwrap();
     let config_path = temp_dir.path().join("config.toml");

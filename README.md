@@ -189,6 +189,24 @@ special-case any tool or agent brand.
 stores the saved command name, requested workspace, and command text; it does
 not store command output, terminal output, environment variables, or secrets.
 
+## Palette
+
+`palette` is the broad, keyboard-first discovery surface for users who remember
+only `nomux`. It fuzzy-searches core actions, running workspaces, saved
+commands, pane presets, built-in layouts, and help topics. Rows show the type,
+label, and exact command to run.
+
+```bash
+nomux palette
+nomux palette --query split
+nomux palette --query running
+nomux palette --run logs --workspace my-workspace
+```
+
+`--run` executes matching saved commands, pane presets, safe action rows,
+workspace attach rows, help topics, and layout previews through the same code
+paths as their explicit commands.
+
 ## Pane Presets
 
 Pane presets are saved pane-opening shortcuts. A preset with no command opens a
@@ -216,6 +234,7 @@ nomux help
 nomux help actions
 nomux help commands
 nomux help panes
+nomux help palette
 nomux help layouts
 nomux help config
 ```
