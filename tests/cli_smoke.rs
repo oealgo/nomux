@@ -368,6 +368,30 @@ fn doctor_reports_terminal_capability_warnings() {
 }
 
 #[test]
+fn doctor_reports_stale_metadata_with_cleanup_hint() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("stale".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-missing".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("doctor")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("Metadata:"))
+        .stdout(contains("stale=1"))
+        .stdout(contains("nomux cleanup <name> --yes"));
+}
+
+#[test]
 fn help_exposes_cleanup_command() {
     let mut cmd = Command::cargo_bin("nomux").unwrap();
     cmd.arg("--help")

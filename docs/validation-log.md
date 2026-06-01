@@ -286,6 +286,9 @@ Result:
   backend sessions unless `NOMUX_VALIDATION_ALLOW_EXISTING_NOMUX_SESSIONS=1`
   is set, because global Zellij state can otherwise appear as unmanaged
   sessions in an isolated `NOMUX_HOME` run.
+- `scripts/manual/phase0_validation.sh` and `scripts/manual/pty_fkey_smoke.py`
+  serialize through a shared temporary lock so concurrent validation runs cannot
+  create cross-run `nomux-*` backend contamination.
 - SSH and physical terminal validation now have a concrete checklist in
   `scripts/manual/ssh_validation.md`.
 - Manual validation remains required for SSH, small terminals, physical F-key
@@ -710,3 +713,36 @@ Result:
   attached to resurrect or killed to remove the backend session.
 - Plain `nomux` does not treat exited sessions as the single running workspace
   auto-attach path because only `ReconciledState::Normal` is auto-attached.
+
+## 2026-06-02 Doctor Stale Metadata Diagnostic
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke doctor_reports_stale_metadata_with_cleanup_hint
+```
+
+Result:
+
+- `nomux doctor` still reports metadata directory status.
+- When backend sessions can be listed and a metadata file points to a missing
+  backend session, `doctor` reports `stale=1`.
+- The metadata diagnostic includes the cleanup hint
+  `nomux cleanup <name> --yes`.
+
+## 2026-06-02 Manual Validator Locking
+
+Automated verification:
+
+```bash
+NOMUX_VALIDATION_FORCE_PYTHON_TIMEOUT=1 scripts/manual/phase0_validation.sh
+scripts/manual/pty_fkey_smoke.py
+```
+
+Result:
+
+- The non-interactive Phase 0 validator and bounded PTY F-key smoke both use a
+  shared temporary validation lock before creating real `nomux-*` Zellij
+  backend sessions.
+- The PTY smoke prints the lock path in its evidence output.
+- Both validators release the lock during cleanup.

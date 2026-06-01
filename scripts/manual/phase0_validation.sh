@@ -5,7 +5,29 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 validation_timeout="${NOMUX_VALIDATION_TIMEOUT:-60}"
+validation_lock="${NOMUX_VALIDATION_LOCK_DIR:-${TMPDIR:-/tmp}/nomux-manual-validation.lock}"
 tmp_home="$(mktemp -d)"
+
+release_validation_lock() {
+  rmdir "$validation_lock" 2>/dev/null || true
+}
+
+acquire_validation_lock() {
+  local timeout_seconds="${NOMUX_VALIDATION_LOCK_TIMEOUT:-30}"
+  local waited=0
+
+  while ! mkdir "$validation_lock" 2>/dev/null; do
+    if [[ "$waited" -ge "$timeout_seconds" ]]; then
+      echo "ERROR: another NoMux validation appears to be running: $validation_lock" >&2
+      echo "Wait for it to finish, or remove the lock if no validation process is alive." >&2
+      rm -rf "$tmp_home"
+      exit 2
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+}
+
 existing_nomux_sessions() {
   if command -v zellij >/dev/null 2>&1; then
     zellij list-sessions --no-formatting 2>/dev/null \
@@ -13,12 +35,14 @@ existing_nomux_sessions() {
   fi
 }
 
+acquire_validation_lock
 preexisting_sessions="$(existing_nomux_sessions)"
 if [[ -n "$preexisting_sessions" && "${NOMUX_VALIDATION_ALLOW_EXISTING_NOMUX_SESSIONS:-}" != "1" ]]; then
   echo "ERROR: pre-existing nomux-* Zellij sessions would contaminate validation:" >&2
   printf '%s\n' "$preexisting_sessions" >&2
   echo "Kill them first with: zellij kill-session <name>" >&2
   echo "Or set NOMUX_VALIDATION_ALLOW_EXISTING_NOMUX_SESSIONS=1 to record a contaminated run intentionally." >&2
+  release_validation_lock
   rm -rf "$tmp_home"
   exit 1
 fi
@@ -60,6 +84,7 @@ cleanup() {
   fi
   rm -f /tmp/nomux-validation-sessions.$$
   rm -rf "$tmp_home"
+  release_validation_lock
 }
 trap cleanup EXIT
 

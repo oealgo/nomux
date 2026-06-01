@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 try:
@@ -20,6 +22,33 @@ except ImportError as exc:  # pragma: no cover - depends on local manual env
 
 
 ACTION_BAR_PATTERN = r"NoMux(?: \||:)"
+
+
+def acquire_validation_lock() -> Path:
+    lock_dir = Path(
+        os.environ.get("NOMUX_VALIDATION_LOCK_DIR", "")
+        or Path(tempfile.gettempdir()) / "nomux-manual-validation.lock"
+    )
+    timeout = int(os.environ.get("NOMUX_VALIDATION_LOCK_TIMEOUT", "30"))
+    deadline = time.monotonic() + timeout
+
+    while True:
+        try:
+            lock_dir.mkdir()
+        except FileExistsError:
+            if time.monotonic() >= deadline:
+                print(
+                    "ERROR: another NoMux validation appears to be running: "
+                    f"{lock_dir}\n"
+                    "Wait for it to finish, or remove the lock if no validation "
+                    "process is alive.",
+                    file=sys.stderr,
+                )
+                raise SystemExit(2)
+            time.sleep(1)
+        else:
+            atexit.register(lambda: lock_dir.rmdir() if lock_dir.exists() else None)
+            return lock_dir
 
 
 def parse_args() -> argparse.Namespace:
@@ -82,6 +111,7 @@ def main() -> int:
     if not Path(nomux_bin).exists():
         raise SystemExit(f"NoMux binary not found: {nomux_bin}; run cargo build first")
 
+    lock_dir = acquire_validation_lock()
     tmp_home = tempfile.mkdtemp(prefix="nomux-pty-smoke.")
     env = os.environ.copy()
     env["NOMUX_HOME"] = tmp_home
@@ -91,6 +121,7 @@ def main() -> int:
     try:
         print(f"NOMUX_HOME={tmp_home}")
         print(f"NoMux binary={nomux_bin}")
+        print(f"Validation lock={lock_dir}")
         child = pexpect.spawn(
             nomux_bin,
             ["new", "--layout", "simple", args.workspace],

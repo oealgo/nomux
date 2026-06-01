@@ -5,7 +5,9 @@ Zellij version, command output, and any confusion found.
 
 Run `scripts/manual/phase0_validation.sh` first for repeatable non-interactive
 coverage, then run `scripts/manual/pty_fkey_smoke.py` for a bounded automated
-attached-client PTY check. For each real terminal, SSH, nested multiplexer,
+attached-client PTY check. These two scripts serialize through a shared
+temporary lock because both create real `nomux-*` Zellij backend sessions. For
+each real terminal, SSH, nested multiplexer,
 physical F-key, or full-screen pane-program run, set up the target environment
 and then generate one prefilled evidence report before testing. Use
 `scripts/manual/validation_report.sh --list-labels` to see the exact labels that
@@ -58,6 +60,8 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 - Fresh install with no metadata: `nomux`
 - Missing backend binary: `PATH="" nomux sessions`
 - Backend diagnostics: `nomux doctor`
+- Confirm `nomux doctor` reports stale metadata count and cleanup hint when
+  metadata exists for a missing backend session.
 - Create workspace: `nomux new demo`
 - Reconnect: close terminal, run `nomux`
 - List workspaces: `nomux sessions`

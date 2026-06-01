@@ -1,4 +1,10 @@
-use crate::{backend::zellij::ZellijBackend, config::load_config_with_project, paths::NomuxPaths};
+use crate::{
+    backend::{zellij::ZellijBackend, Backend, BackendSession},
+    config::load_config_with_project,
+    metadata::read_metadata,
+    paths::NomuxPaths,
+};
+use std::collections::HashSet;
 use std::{env, fs, path::PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,8 +22,12 @@ pub fn build_report() -> DoctorReport {
         Err(err) => format!("not usable: {err}"),
     };
 
+    let backend_sessions = backend.list_sessions().ok();
     let (config, metadata) = match NomuxPaths::resolve() {
-        Ok(paths) => (config_summary(&paths), metadata_summary(&paths)),
+        Ok(paths) => (
+            config_summary(&paths),
+            metadata_summary(&paths, backend_sessions.as_deref()),
+        ),
         Err(err) => {
             let message = format!("path resolution failed: {err}");
             (message.clone(), message)
@@ -59,7 +69,7 @@ fn project_config_path() -> PathBuf {
         .join("config.toml")
 }
 
-fn metadata_summary(paths: &NomuxPaths) -> String {
+fn metadata_summary(paths: &NomuxPaths, backend_sessions: Option<&[BackendSession]>) -> String {
     if !paths.metadata_dir.exists() {
         return format!(
             "missing, will create on first workspace at {}",
@@ -69,12 +79,33 @@ fn metadata_summary(paths: &NomuxPaths) -> String {
 
     match fs::read_dir(&paths.metadata_dir) {
         Ok(entries) => {
-            let count = entries
+            let metadata_entries: Vec<_> = entries
                 .filter_map(Result::ok)
                 .filter(|entry| {
                     entry.path().extension().and_then(|value| value.to_str()) == Some("json")
                 })
-                .count();
+                .filter_map(|entry| read_metadata(&entry.path()).ok())
+                .collect();
+            let count = metadata_entries.len();
+
+            if let Some(backend_sessions) = backend_sessions {
+                let backend_names: HashSet<_> = backend_sessions
+                    .iter()
+                    .filter(|session| !session.exited)
+                    .map(|session| session.name.as_str())
+                    .collect();
+                let stale_count = metadata_entries
+                    .iter()
+                    .filter(|metadata| !backend_names.contains(metadata.backend_session.as_str()))
+                    .count();
+                if stale_count > 0 {
+                    return format!(
+                        "ok at {} ({count} workspace files, stale={stale_count}; run `nomux cleanup <name> --yes`)",
+                        paths.metadata_dir.display()
+                    );
+                }
+            }
+
             format!(
                 "ok at {} ({count} workspace files)",
                 paths.metadata_dir.display()

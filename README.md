@@ -38,6 +38,9 @@ NOMUX_VALIDATION_LABEL="<environment name>" \
   scripts/manual/validation_report.sh >> docs/validation-log.md
 ```
 
+The two validators that create real Zellij sessions serialize through a shared
+temporary lock so their global backend state cannot contaminate each other.
+
 The PTY smoke is a bounded automated attached-client check; it does not replace
 real terminal, SSH, nested mux, physical F-key, and full-screen pane-program
 checks. Complete `scripts/manual/ssh_validation.md` for those environments.
@@ -55,7 +58,8 @@ actual F-key byte sequences sent by the terminal.
 
 - Zellij availability and version,
 - user and project config parse status,
-- metadata directory status,
+- metadata directory status, including stale metadata cleanup hints when backend
+  state can be listed,
 - terminal capability signals such as `TERM`, `NO_COLOR`, SSH, tmux, and Zellij.
 
 ## Basic Use
