@@ -720,6 +720,7 @@ Automated verification:
 
 ```bash
 cargo test --test cli_smoke doctor_reports_stale_metadata_with_cleanup_hint
+cargo test --test cli_smoke doctor_does_not_report_exited_backend_session_as_stale_metadata
 ```
 
 Result:
@@ -727,6 +728,8 @@ Result:
 - `nomux doctor` still reports metadata directory status.
 - When backend sessions can be listed and a metadata file points to a missing
   backend session, `doctor` reports `stale=1`.
+- Metadata backed by an exited/resurrectable Zellij session is not reported as
+  stale.
 - The metadata diagnostic includes the cleanup hint
   `nomux cleanup <name> --yes`.
 

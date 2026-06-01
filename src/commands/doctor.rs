@@ -91,7 +91,6 @@ fn metadata_summary(paths: &NomuxPaths, backend_sessions: Option<&[BackendSessio
             if let Some(backend_sessions) = backend_sessions {
                 let backend_names: HashSet<_> = backend_sessions
                     .iter()
-                    .filter(|session| !session.exited)
                     .map(|session| session.name.as_str())
                     .collect();
                 let stale_count = metadata_entries

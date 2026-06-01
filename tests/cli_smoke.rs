@@ -392,6 +392,32 @@ fn doctor_reports_stale_metadata_with_cleanup_hint() {
 }
 
 #[test]
+fn doctor_does_not_report_exited_backend_session_as_stale_metadata() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(
+        "nomux-exited [Created 0s ago] (EXITED - attach to resurrect)\n",
+    ));
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("exited".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-exited".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("doctor")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("Metadata:"))
+        .stdout(contains("stale=1").not())
+        .stdout(contains("nomux cleanup <name> --yes").not());
+}
+
+#[test]
 fn help_exposes_cleanup_command() {
     let mut cmd = Command::cargo_bin("nomux").unwrap();
     cmd.arg("--help")
