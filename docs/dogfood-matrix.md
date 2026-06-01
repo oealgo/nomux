@@ -40,7 +40,9 @@ after editing the gate.
 For `F-key actions`, a row is not `Pass` unless the validation log records both
 the physical key bytes for F2/F3/F4/F5/F6/F7/F8/F10 and the matching observed
 NoMux/Zellij behavior. Byte evidence without behavior is `Partial` or
-`Evidence only`, not a pass.
+`Evidence only`, not a pass. The release gate enforces the generated
+`Key / Physical bytes / Observed behavior` evidence table for any required row
+whose `F-key actions` cell is `Pass`.
 
 ## Coverage Matrix
 

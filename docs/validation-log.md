@@ -181,6 +181,45 @@ Remaining validation:
 - Complete the required human-attached terminal, SSH, nested mux, full-screen
   program, small-terminal, and copy/scrollback matrix rows.
 
+## 2026-06-02 F-Key Evidence Gate Hardening
+
+Result:
+
+- Overall: Pass for release-gate and report-generator self-tests.
+- Release impact: prevents false release-ready claims where `F-key actions` is
+  marked `Pass` without physical key byte evidence and observed behavior for
+  every required F-key.
+
+Environment:
+
+- OS environment: Linux non-interactive test run
+- Scope: validation tooling only; not human-attached F-key validation
+
+Commands:
+
+```bash
+bash -n scripts/manual/validation_report.sh scripts/manual/release_gate.sh scripts/manual/preflight_validation.sh
+scripts/manual/validation_report.sh --self-test
+scripts/manual/release_gate.sh --self-test
+cargo test --test manual_validation_scripts validation_report_label_generates_required_row_scope -- --nocapture
+```
+
+Observed:
+
+- `validation_report.sh` now generates a structured `Key / Physical bytes /
+  Observed behavior` table for F2/F3/F4/F5/F6/F7/F8/F10.
+- `release_gate.sh --self-test` proves a required row with `F-key actions =
+  Pass` fails when that table is absent or incomplete, even if the evidence
+  section says `Overall: Pass`.
+- The gate accepts a releasable `F-key actions` cell only when all required
+  F-key rows have non-placeholder byte evidence and non-placeholder observed
+  behavior.
+
+Remaining validation:
+
+- Capture the actual physical key bytes and behavior in each real target
+  terminal row.
+
 ## 2026-06-02 Linux PTY F-Key Action Smoke
 
 Result:
