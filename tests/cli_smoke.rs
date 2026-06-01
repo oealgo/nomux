@@ -675,6 +675,47 @@ command = "cargo test"
 }
 
 #[test]
+fn command_pick_query_fuzzy_ranks_saved_commands() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[saved_commands]]
+name = "server"
+command = "npm run dev"
+long_running = true
+
+[[saved_commands]]
+name = "test-unit"
+command = "cargo test --lib"
+
+[[saved_commands]]
+name = "tail-logs"
+command = "tail -f logs/dev.log"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let output = cmd
+        .args(["command", "pick", "--query", "tl"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("Query: tl"))
+        .stdout(contains("tail-logs\ttail -f logs/dev.log"))
+        .get_output()
+        .stdout
+        .clone();
+
+    let stdout = String::from_utf8(output).unwrap();
+    let tail_index = stdout.find("tail-logs").unwrap();
+    let test_index = stdout.find("test-unit").unwrap();
+    assert!(tail_index < test_index);
+    assert!(!stdout.contains("server\tlong-running\tnpm run dev"));
+}
+
+#[test]
 fn command_pick_run_executes_selected_saved_command() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));

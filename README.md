@@ -145,6 +145,7 @@ a new pane:
 ```bash
 nomux command list
 nomux command pick
+nomux command pick --query test
 nomux command pick --run tests --workspace my-workspace
 nomux command add tests -- cargo test
 nomux command add server --long-running -- npm run dev
@@ -163,7 +164,8 @@ The `long_running` flag is a label for discoverability; it does not change
 execution semantics yet.
 
 `command pick` is intentionally generic: it shows saved commands plus a custom
-command option, without special-casing any tool or agent brand.
+command option, supports fuzzy query filtering, and does not special-case any
+tool or agent brand.
 
 ## In-Session Actions
 

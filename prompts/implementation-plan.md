@@ -1299,7 +1299,7 @@ unicode = "ascii"
 
 **Checklist:**
 
-- [ ] Add fuzzy command palette.
+- [x] Add fuzzy command palette.
 - [ ] Add mouse-clickable action bar where reliable.
 - [ ] Add layout switching previews.
 - [ ] Add command history.
@@ -1310,7 +1310,7 @@ unicode = "ascii"
 
 **Tests:**
 
-- [ ] Fuzzy search ranking tests.
+- [x] Fuzzy search ranking tests.
 - [ ] Mouse disabled fallback tests.
 - [ ] Help content snapshot tests.
 - [ ] Manual tests in SSH and small terminals.

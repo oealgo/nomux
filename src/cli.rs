@@ -122,6 +122,8 @@ pub enum SavedCommandCommand {
     },
     Pick {
         #[arg(long)]
+        query: Option<String>,
+        #[arg(long)]
         run: Option<String>,
         #[arg(long)]
         workspace: Option<String>,
@@ -308,8 +310,12 @@ fn run_saved_command_command(
             println!("Removed saved command {name}");
             Ok(())
         }
-        SavedCommandCommand::Pick { run, workspace } => {
-            print_command_picker(config);
+        SavedCommandCommand::Pick {
+            query,
+            run,
+            workspace,
+        } => {
+            print_command_picker(config, query.as_deref());
             if let Some(name) = run {
                 run_saved_command_by_name(manager, backend, config, workspace.as_deref(), &name)
             } else {
@@ -322,12 +328,17 @@ fn run_saved_command_command(
     }
 }
 
-fn print_command_picker(config: &Config) {
+fn print_command_picker(config: &Config, query: Option<&str>) {
     println!("Saved commands");
-    if config.saved_commands.is_empty() {
+    if let Some(query) = query.filter(|query| !query.trim().is_empty()) {
+        println!("Query: {query}");
+    }
+
+    let commands = picker_commands(&config.saved_commands, query);
+    if commands.is_empty() {
         println!("No saved commands found.");
     } else {
-        for saved_command in &config.saved_commands {
+        for saved_command in commands {
             if saved_command.long_running {
                 println!(
                     "{}\tlong-running\t{}",
@@ -340,6 +351,47 @@ fn print_command_picker(config: &Config) {
     }
     println!("Custom command");
     println!("Run a one-off command with: nomux action run -- <command> [args...]");
+}
+
+fn picker_commands<'a>(commands: &'a [SavedCommand], query: Option<&str>) -> Vec<&'a SavedCommand> {
+    let Some(query) = query.map(str::trim).filter(|query| !query.is_empty()) else {
+        return commands.iter().collect();
+    };
+
+    let mut scored: Vec<_> = commands
+        .iter()
+        .filter_map(|command| {
+            fuzzy_score(&command.name, query)
+                .or_else(|| fuzzy_score(&command.command, query))
+                .map(|score| (score, command))
+        })
+        .collect();
+    scored.sort_by(|(left_score, left), (right_score, right)| {
+        left_score
+            .cmp(right_score)
+            .then_with(|| left.name.cmp(&right.name))
+    });
+    scored.into_iter().map(|(_, command)| command).collect()
+}
+
+fn fuzzy_score(candidate: &str, query: &str) -> Option<usize> {
+    let candidate = candidate.to_lowercase();
+    let query = query.to_lowercase();
+    let mut start = None;
+    let mut last = 0;
+    let mut search_from = 0;
+
+    for query_char in query.chars() {
+        let found = candidate[search_from..]
+            .char_indices()
+            .find(|(_, candidate_char)| *candidate_char == query_char)?;
+        let index = search_from + found.0;
+        start.get_or_insert(index);
+        last = index;
+        search_from = index + query_char.len_utf8();
+    }
+
+    Some((last - start.unwrap_or(0)) + start.unwrap_or(0))
 }
 
 fn run_saved_command_by_name(
