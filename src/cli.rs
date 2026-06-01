@@ -284,8 +284,7 @@ fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
     print_backend_warning(report.backend_warning.as_deref());
     match default_action_for_sessions(report.sessions) {
         DefaultAction::Empty => {
-            println!("No NoMux workspaces found.");
-            println!("Run `nomux new <name>` to create one.");
+            print_start_screen();
             print_first_run_tip();
         }
         DefaultAction::Attach(name) => {
@@ -327,6 +326,16 @@ fn print_backend_warning(warning: Option<&str>) {
 
 fn print_first_run_tip() {
     println!("Tip: Press NoMux for actions. For Zellij detach today: Ctrl-o then d.");
+}
+
+fn print_start_screen() {
+    println!("No NoMux workspaces found.");
+    println!("Start:");
+    println!("  nomux new [name]");
+    println!("  nomux start monitor --detach");
+    println!("Inspect:");
+    println!("  nomux sessions");
+    println!("  nomux doctor");
 }
 
 fn print_sessions(sessions: &[WorkspaceSummary]) {

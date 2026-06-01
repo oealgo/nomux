@@ -49,6 +49,10 @@ fn first_run_hint_does_not_promise_nomux_detach_until_supported() {
         .env("PATH", "")
         .assert()
         .success()
+        .stdout(contains("Start:"))
+        .stdout(contains("nomux new [name]"))
+        .stdout(contains("nomux start monitor --detach"))
+        .stdout(contains("nomux doctor"))
         .stdout(contains("Press NoMux for actions"))
         .stdout(contains("Ctrl-o then d"))
         .stdout(is_match("NoMux d").unwrap().not());
