@@ -1,5 +1,21 @@
 # Validation Log
 
+## Manual Validation Run Template
+
+Use `scripts/manual/validation_report.sh` to generate this structure with
+environment evidence filled in. Do not mark a manual validation item complete
+until the run has been performed in the named environment and the result is
+recorded as `Pass`, `Fail`, or `Blocked`.
+
+- Result: Not run / Pass / Fail / Blocked
+- Environment: OS, terminal, shell, dimensions, SSH/tmux/Zellij state
+- Versions: NoMux commit, NoMux version, Zellij version
+- Transcript: path or pasted command output
+- Reproduction commands: exact commands and keys used
+- Confusion observed: user-visible ambiguity or surprise
+- Release impact: none / blocks MVP / narrows supported scope
+- Follow-up: issue, commit, or explicit no-action decision
+
 ## 2026-06-02 Linux PTY Attached Detach Smoke
 
 Environment:
