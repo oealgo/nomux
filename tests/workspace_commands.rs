@@ -289,6 +289,44 @@ fn kill_requires_confirmation_and_removes_metadata() {
     assert!(!path.exists());
 }
 
+#[test]
+fn cleanup_requires_confirmation_and_removes_only_stale_metadata() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let stale = setup_manager
+        .create_workspace("stale".to_string(), "simple".to_string(), true)
+        .unwrap();
+    let path = metadata_path(temp_dir.path(), &stale.id.to_string());
+
+    let manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let error = manager
+        .cleanup_stale_workspace("stale", false)
+        .expect_err("cleanup without confirmation must fail");
+    assert!(error.to_string().contains("--yes"));
+    assert!(path.exists());
+
+    manager.cleanup_stale_workspace("stale", true).unwrap();
+    assert!(!path.exists());
+}
+
+#[test]
+fn cleanup_refuses_running_workspace() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let running = setup_manager
+        .create_workspace("running".to_string(), "simple".to_string(), true)
+        .unwrap();
+
+    let backend = MockBackend::with_sessions(vec![&running.backend_session]);
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+
+    let error = manager
+        .cleanup_stale_workspace("running", true)
+        .expect_err("running workspace cleanup must fail");
+
+    assert!(error.to_string().contains("still running"));
+}
+
 fn metadata_path(dir: &Path, id: &str) -> std::path::PathBuf {
     dir.join(format!("{id}.json"))
 }
