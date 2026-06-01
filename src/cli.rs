@@ -7,6 +7,7 @@ use nomux::{
     control::{
         actions::{essential_actions, Action},
         executor::{execute_action, ActionOutcome},
+        render::{render_action_bar, GlyphMode},
     },
     layouts::resolve_layout_reference,
     metadata::ReconciledState,
@@ -80,6 +81,12 @@ pub enum ActionCommand {
         label: String,
     },
     Detach,
+    Bar {
+        #[arg(long, default_value_t = 80)]
+        width: usize,
+        #[arg(long)]
+        ascii: bool,
+    },
     Help,
 }
 
@@ -198,6 +205,10 @@ fn run_action(
         print_actions();
         return Ok(());
     }
+    if let ActionCommand::Bar { width, ascii } = command {
+        print_action_bar(width, ascii);
+        return Ok(());
+    }
 
     ensure_attached_zellij_client()?;
     let metadata = manager.running_workspace(workspace)?;
@@ -209,6 +220,7 @@ fn run_action(
         ActionCommand::ClosePane { yes } => (Action::ClosePane, yes),
         ActionCommand::Rename { label } => (Action::RenamePane(label), false),
         ActionCommand::Detach => (Action::Detach, false),
+        ActionCommand::Bar { .. } => unreachable!("handled before workspace lookup"),
         ActionCommand::Help => unreachable!("handled before workspace lookup"),
     };
 
@@ -248,6 +260,16 @@ fn print_action_labels(actions: &[nomux::control::actions::ActionLabel]) {
         let marker = if action.dangerous { "!" } else { "-" };
         println!("{marker} {}\t{}", action.label, action.description);
     }
+}
+
+fn print_action_bar(width: usize, ascii: bool) {
+    let glyphs = if ascii {
+        GlyphMode::Ascii
+    } else {
+        GlyphMode::Unicode
+    };
+    println!("{}", render_action_bar(&essential_actions(), width, glyphs));
+    println!("Run `nomux action help` for details. Detach today: Ctrl-o then d.");
 }
 
 fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {

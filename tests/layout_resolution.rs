@@ -12,7 +12,7 @@ fn simple_layout_is_materialized_into_nomux_home() {
         layout_path,
         temp_dir.path().join("layouts").join("simple.kdl")
     );
-    assert!(layout.contains("nomux action help"));
+    assert!(layout.contains("nomux action bar"));
     assert!(layout.contains("tail -f /dev/null"));
     assert!(!layout.contains("sleep infinity"));
 }
@@ -30,7 +30,7 @@ fn monitor_layout_is_materialized_into_nomux_home() {
         temp_dir.path().join("layouts").join("monitor.kdl")
     );
     assert!(layout.contains("pane name=\"monitor\""));
-    assert!(layout.contains("nomux action help"));
+    assert!(layout.contains("nomux action bar"));
     assert!(layout.contains("tail -f /dev/null"));
     assert!(!layout.contains("sleep infinity"));
 }

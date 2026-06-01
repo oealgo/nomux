@@ -139,6 +139,33 @@ fn action_help_prints_discoverable_operations() {
 }
 
 #[test]
+fn action_bar_renders_discoverable_actions() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "bar", "--width", "80"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("NoMux"))
+        .stdout(contains("Split R"))
+        .stdout(contains("nomux action help"));
+}
+
+#[test]
+fn action_bar_supports_ascii_and_small_width() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "bar", "--width", "24", "--ascii"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("NoMux"))
+        .stdout(contains("|"));
+}
+
+#[test]
 fn pane_action_requires_attached_zellij_client() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir(Some("nomux-running\n"));
@@ -179,6 +206,7 @@ fn start_monitor_detached_uses_monitor_layout() {
 
     let layout = std::fs::read_to_string(expected_layout).unwrap();
     assert!(layout.contains("pane name=\"monitor\""));
+    assert!(layout.contains("nomux action bar"));
     assert!(layout.contains("tail -f /dev/null"));
 }
 
