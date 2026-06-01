@@ -147,8 +147,8 @@ Remaining validation:
 
 Result:
 
-- Overall: Partial pass for command-plan and self-test coverage; the wrapper
-  coordinates bounded checks but does not replace human-attached validation.
+- Overall: Pass for the bounded local preflight wrapper in this Codex Linux
+  environment; this does not replace human-attached validation.
 - Release impact: reduces the chance that validators skip or reorder required
   preflight checks before filling the dogfood matrix.
 
@@ -163,6 +163,7 @@ Commands:
 cargo test --test manual_validation_scripts preflight_validation
 scripts/manual/preflight_validation.sh --self-test
 scripts/manual/preflight_validation.sh --dry-run --ssh-host example.invalid --ssh-remote-dir /srv/nomux
+scripts/manual/preflight_validation.sh
 ```
 
 Observed:
@@ -174,10 +175,13 @@ Observed:
 - `--dry-run` prints the command plan without creating sessions.
 - `--ssh-host` and `--ssh-remote-dir` include the bounded SSH smoke in the same
   plan when a remote host is available.
+- The full wrapper run passed `phase0_validation.sh`, `pty_fkey_smoke.py`,
+  `pty_program_smoke.py`, `nested_mux_smoke.py`,
+  `pty_small_terminal_smoke.py`, `validation_report.sh --self-test`, and
+  `release_gate.sh --self-test`.
 
 Remaining validation:
 
-- Run the wrapper in a clean local environment before manual validation.
 - Complete the required human-attached terminal, SSH, nested mux, full-screen
   program, small-terminal, and copy/scrollback matrix rows.
 
