@@ -3,6 +3,11 @@
 Use this matrix before calling an MVP release usable. Record terminal, OS,
 Zellij version, command output, and any confusion found.
 
+Run `scripts/manual/phase0_validation.sh` first for repeatable non-interactive
+coverage. Use `scripts/manual/ssh_validation.md` for SSH, nested multiplexer,
+physical F-key, and full-screen pane-program checks that require a real
+interactive terminal.
+
 ## Core Flow
 
 - Fresh install with no metadata: `nomux`

@@ -15,6 +15,10 @@ Result:
 - Phase 3 CLI surfaces are covered by automated tests: fuzzy picker, command
   history, pane presets, layout previews, session summaries, contextual help,
   and mouse-disabled fallback.
+- Non-interactive dogfood validation is repeatable through
+  `scripts/manual/phase0_validation.sh`.
+- SSH and physical terminal validation now have a concrete checklist in
+  `scripts/manual/ssh_validation.md`.
 - Manual validation remains required for SSH, small terminals, physical F-key
   behavior, and interactive pane programs.
 
