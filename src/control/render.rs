@@ -26,7 +26,15 @@ pub fn render_action_bar(actions: &[ActionLabel], width: usize, glyphs: GlyphMod
         return full;
     }
 
-    let priority = ["New shell", "Split right", "Close pane", "Detach", "Help"];
+    let priority = [
+        "New shell",
+        "Split right",
+        "Focus next",
+        "Zoom pane",
+        "Close pane",
+        "Detach",
+        "Help",
+    ];
     let mut priority_parts = vec![prefix.to_string()];
     for label in priority {
         if actions.iter().any(|action| action.label == label) {
@@ -51,6 +59,9 @@ fn short_label(label: &str) -> &str {
         "New shell" => "F2 New",
         "Split right" => "F3 R",
         "Split down" => "F4 D",
+        "Focus next" => "F7 Next",
+        "Zoom pane" => "F8 Zoom",
+        "Resize pane" => "Resize",
         "Close pane" => "F6 Close",
         "Rename pane" => "F5 Ren",
         "Detach" => "F10 Detach",

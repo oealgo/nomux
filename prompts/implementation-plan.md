@@ -1248,10 +1248,12 @@ unicode = "ascii"
 
 **Checklist:**
 
-- [ ] Add resize pane action.
-- [ ] Add zoom/unzoom pane action.
-- [ ] Add clearer pane switcher.
-- [ ] Add process-aware close confirmation if backend/process data supports it.
+- [x] Add resize pane action.
+- [x] Add zoom/unzoom pane action.
+- [x] Add clearer pane switcher.
+- [x] Evaluate process-aware close confirmation: current Zellij CLI action
+  surface does not expose focused-pane foreground process state, so NoMux keeps
+  explicit `--yes` CLI confirmation and documents F6 manual validation.
 - [x] Add layouts:
   - `simple`,
   - `default`,

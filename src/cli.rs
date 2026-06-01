@@ -1,7 +1,7 @@
-use anyhow::Result;
+use anyhow::{bail, Result};
 use clap::{Parser, Subcommand};
 use nomux::{
-    backend::{zellij::ZellijBackend, SplitDirection},
+    backend::{zellij::ZellijBackend, PaneDirection, ResizeAmount, SplitDirection},
     commands::workspace::{DefaultAction, WorkspaceManager, WorkspaceSummary},
     config::{
         add_saved_command, load_config_with_project, remove_saved_command, Config, SavedCommand,
@@ -80,6 +80,16 @@ pub enum ActionCommand {
     },
     SplitRight,
     SplitDown,
+    Resize {
+        amount: String,
+        direction: Option<String>,
+    },
+    Zoom,
+    FocusNext,
+    FocusPrevious,
+    Focus {
+        direction: String,
+    },
     ClosePane {
         #[arg(long)]
         yes: bool,
@@ -433,6 +443,19 @@ fn run_action(
         ActionCommand::Run { command } => (Action::RunCommand(command), false),
         ActionCommand::SplitRight => (Action::Split(SplitDirection::Right), false),
         ActionCommand::SplitDown => (Action::Split(SplitDirection::Down), false),
+        ActionCommand::Resize { amount, direction } => (
+            Action::Resize {
+                amount: parse_resize_amount(&amount)?,
+                direction: direction.as_deref().map(parse_pane_direction).transpose()?,
+            },
+            false,
+        ),
+        ActionCommand::Zoom => (Action::ToggleZoom, false),
+        ActionCommand::FocusNext => (Action::FocusNextPane, false),
+        ActionCommand::FocusPrevious => (Action::FocusPreviousPane, false),
+        ActionCommand::Focus { direction } => {
+            (Action::MoveFocus(parse_pane_direction(&direction)?), false)
+        }
         ActionCommand::ClosePane { yes } => (Action::ClosePane, yes),
         ActionCommand::Rename { label } => (Action::RenamePane(label), false),
         ActionCommand::Detach => (Action::Detach, false),
@@ -454,6 +477,24 @@ fn run_action(
             Ok(())
         }
         ActionOutcome::Unsupported(message) => anyhow::bail!("unsupported action: {message}"),
+    }
+}
+
+fn parse_resize_amount(value: &str) -> Result<ResizeAmount> {
+    match value {
+        "increase" => Ok(ResizeAmount::Increase),
+        "decrease" => Ok(ResizeAmount::Decrease),
+        other => bail!("unknown resize amount '{other}'; expected increase or decrease"),
+    }
+}
+
+fn parse_pane_direction(value: &str) -> Result<PaneDirection> {
+    match value {
+        "right" => Ok(PaneDirection::Right),
+        "left" => Ok(PaneDirection::Left),
+        "up" => Ok(PaneDirection::Up),
+        "down" => Ok(PaneDirection::Down),
+        other => bail!("unknown pane direction '{other}'; expected right, left, up, or down"),
     }
 }
 

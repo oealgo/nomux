@@ -33,11 +33,19 @@ Zellij version, command output, and any confusion found.
 - `F4` splits down.
 - `F5` enters rename pane flow.
 - `F6` closes the focused pane only after expected backend confirmation/behavior is understood.
+- `F7` focuses the next pane.
+- `F8` zooms/unzooms the focused pane.
 - `F10` detaches from the workspace.
 - `nomux action help`
 - `nomux action new-shell`
 - `nomux action split-right`
 - `nomux action split-down`
+- `nomux action resize increase right`
+- `nomux action resize decrease left`
+- `nomux action zoom`
+- `nomux action focus-next`
+- `nomux action focus-previous`
+- `nomux action focus left`
 - `nomux action rename renamed`
 - `nomux action close-pane` refuses without `--yes`.
 - `nomux action close-pane --yes`

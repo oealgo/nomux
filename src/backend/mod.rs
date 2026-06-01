@@ -12,6 +12,20 @@ pub enum SplitDirection {
     Down,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaneDirection {
+    Right,
+    Left,
+    Up,
+    Down,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResizeAmount {
+    Increase,
+    Decrease,
+}
+
 pub trait Backend {
     fn list_sessions(&self) -> anyhow::Result<Vec<BackendSession>>;
     fn create_session(&self, name: &str, layout: &str, detached: bool) -> anyhow::Result<()>;

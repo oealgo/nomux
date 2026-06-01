@@ -1,4 +1,4 @@
-use crate::backend::SplitDirection;
+use crate::backend::{PaneDirection, ResizeAmount, SplitDirection};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
@@ -6,6 +6,14 @@ pub enum Action {
     NewShell,
     RunCommand(Vec<String>),
     Split(SplitDirection),
+    Resize {
+        amount: ResizeAmount,
+        direction: Option<PaneDirection>,
+    },
+    ToggleZoom,
+    FocusNextPane,
+    FocusPreviousPane,
+    MoveFocus(PaneDirection),
     ClosePane,
     RenamePane(String),
     Detach,
@@ -35,6 +43,21 @@ pub fn essential_actions() -> Vec<ActionLabel> {
         ActionLabel {
             label: "Split down",
             description: "Split the active pane downward",
+            dangerous: false,
+        },
+        ActionLabel {
+            label: "Focus next",
+            description: "Move focus to the next pane",
+            dangerous: false,
+        },
+        ActionLabel {
+            label: "Zoom pane",
+            description: "Toggle fullscreen zoom for the active pane",
+            dangerous: false,
+        },
+        ActionLabel {
+            label: "Resize pane",
+            description: "Resize the active pane",
             dangerous: false,
         },
         ActionLabel {

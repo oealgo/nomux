@@ -55,6 +55,28 @@ Generated config validation:
   as `running`, then `nomux kill monitor --yes` removed the backend session.
 - Human terminal validation of the physical F-key behavior is still required.
 
+## 2026-06-01 Phase 2 Pane Actions
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke --test control_executor
+```
+
+Backend/config validation:
+
+```bash
+zellij --config "$NOMUX_HOME/zellij/config.kdl" setup --check
+```
+
+Result:
+
+- `nomux action resize increase right` dispatches `zellij action resize increase right`.
+- `nomux action zoom` dispatches `zellij action toggle-fullscreen`.
+- `nomux action focus-next` dispatches `zellij action focus-next-pane`.
+- `nomux action focus left` dispatches `zellij action move-focus left`.
+- Generated F7/F8 bindings for focus-next and zoom are accepted by Zellij 0.43.1 config validation.
+
 ## 2026-06-01 Diagnostics And Stale Cleanup
 
 Environment:
@@ -118,6 +140,23 @@ Result:
 - `doctor` reports invalid project config and config validation names the
   offending file path instead of allowing project overrides to mask invalid
   user config.
+
+## 2026-06-01 Phase 2 Pane Navigation Actions
+
+Automated verification:
+
+```bash
+cargo test --test control_actions --test control_executor --test cli_smoke --test layout_resolution
+```
+
+Result:
+
+- `nomux action focus-next`, `focus-previous`, `focus <direction>`,
+  `resize <increase|decrease> [direction]`, and `zoom` dispatch to Zellij
+  action commands.
+- The action help and 80-column action bar expose focus-next and zoom.
+- Generated NoMux Zellij config binds `F7` to `FocusNextPane` and `F8` to
+  `ToggleFocusFullscreen`.
 
 Still not validated in this environment:
 

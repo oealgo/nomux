@@ -1,4 +1,4 @@
-use super::{Backend, BackendSession, SplitDirection};
+use super::{Backend, BackendSession, PaneDirection, ResizeAmount, SplitDirection};
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -59,12 +59,95 @@ impl ZellijBackend {
         anyhow::bail!("Zellij 0.43.1 does not expose a detach subcommand under `zellij action`")
     }
 
+    pub fn resize_active_pane(
+        &self,
+        _session: &str,
+        amount: ResizeAmount,
+        direction: Option<PaneDirection>,
+    ) -> anyhow::Result<()> {
+        let mut command = self.command();
+        command.args(["action", "resize", resize_amount_arg(amount)]);
+        if let Some(direction) = direction {
+            command.arg(pane_direction_arg(direction));
+        }
+
+        let status = command.status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action resize exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn toggle_active_pane_zoom(&self, _session: &str) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "toggle-fullscreen"])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action toggle-fullscreen exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn focus_next_active_pane(&self, _session: &str) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "focus-next-pane"])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action focus-next-pane exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn focus_previous_active_pane(&self, _session: &str) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "focus-previous-pane"])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action focus-previous-pane exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn move_focus_to_pane(
+        &self,
+        _session: &str,
+        direction: PaneDirection,
+    ) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "move-focus", pane_direction_arg(direction)])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action move-focus exited with {status}");
+        }
+        Ok(())
+    }
+
     fn command(&self) -> Command {
         let mut command = Command::new(&self.binary);
         if let Some(config) = &self.config {
             command.arg("--config").arg(config);
         }
         command
+    }
+}
+
+fn resize_amount_arg(amount: ResizeAmount) -> &'static str {
+    match amount {
+        ResizeAmount::Increase => "increase",
+        ResizeAmount::Decrease => "decrease",
+    }
+}
+
+fn pane_direction_arg(direction: PaneDirection) -> &'static str {
+    match direction {
+        PaneDirection::Right => "right",
+        PaneDirection::Left => "left",
+        PaneDirection::Up => "up",
+        PaneDirection::Down => "down",
     }
 }
 

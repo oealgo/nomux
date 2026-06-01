@@ -162,6 +162,9 @@ fn action_help_prints_discoverable_operations() {
         .success()
         .stdout(contains("New shell"))
         .stdout(contains("Split right"))
+        .stdout(contains("Focus next"))
+        .stdout(contains("Zoom pane"))
+        .stdout(contains("Resize pane"))
         .stdout(contains("Close pane"));
 }
 
@@ -176,8 +179,55 @@ fn action_bar_renders_discoverable_actions() {
         .success()
         .stdout(contains("NoMux"))
         .stdout(contains("F3 R"))
+        .stdout(contains("F7 Next"))
+        .stdout(contains("F8 Zoom"))
         .stdout(contains("F10 Detach"))
         .stdout(contains("nomux action help"));
+}
+
+#[test]
+fn pane_phase_two_actions_dispatch_to_zellij() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    for args in [
+        vec![
+            "action",
+            "--workspace",
+            "running",
+            "resize",
+            "increase",
+            "right",
+        ],
+        vec!["action", "--workspace", "running", "zoom"],
+        vec!["action", "--workspace", "running", "focus-next"],
+        vec!["action", "--workspace", "running", "focus", "left"],
+    ] {
+        let mut cmd = Command::cargo_bin("nomux").unwrap();
+        cmd.args(args)
+            .env("NOMUX_HOME", home.path())
+            .env("PATH", fake_zellij.path())
+            .env("ZELLIJ", "0")
+            .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+            .assert()
+            .success()
+            .stdout(contains("Action applied to running"));
+    }
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action resize increase right"));
+    assert!(log.contains("action toggle-fullscreen"));
+    assert!(log.contains("action focus-next-pane"));
+    assert!(log.contains("action move-focus left"));
 }
 
 #[test]
@@ -230,6 +280,51 @@ fn pane_action_requires_attached_zellij_client() {
         .assert()
         .failure()
         .stderr(contains("must be run inside an attached Zellij client"));
+}
+
+#[test]
+fn pane_navigation_and_resize_actions_call_zellij() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    for args in [
+        vec![
+            "action",
+            "--workspace",
+            "running",
+            "resize",
+            "increase",
+            "right",
+        ],
+        vec!["action", "--workspace", "running", "zoom"],
+        vec!["action", "--workspace", "running", "focus-next"],
+        vec!["action", "--workspace", "running", "focus", "left"],
+    ] {
+        let mut cmd = Command::cargo_bin("nomux").unwrap();
+        cmd.args(args)
+            .env("NOMUX_HOME", home.path())
+            .env("PATH", fake_zellij.path())
+            .env("ZELLIJ", "0")
+            .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+            .assert()
+            .success()
+            .stdout(contains("Action applied to running"));
+    }
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action resize increase right"));
+    assert!(log.contains("action toggle-fullscreen"));
+    assert!(log.contains("action focus-next-pane"));
+    assert!(log.contains("action move-focus left"));
 }
 
 #[test]

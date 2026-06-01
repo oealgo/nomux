@@ -172,6 +172,8 @@ Default in-session keys:
 - `F4`: split down,
 - `F5`: rename pane,
 - `F6`: close focused pane,
+- `F7`: focus next pane,
+- `F8`: zoom/unzoom focused pane,
 - `F10`: detach.
 
 Use:
@@ -187,6 +189,12 @@ nomux action new-shell
 nomux action run -- <command> [args...]
 nomux action split-right
 nomux action split-down
+nomux action resize increase right
+nomux action resize decrease left
+nomux action zoom
+nomux action focus-next
+nomux action focus-previous
+nomux action focus left
 nomux action rename <label>
 nomux action close-pane --yes
 nomux action detach
@@ -194,6 +202,10 @@ nomux action detach
 
 `action run` passes argv directly to the backend. It does not implicitly wrap
 commands in `sh -lc`.
+
+`action resize`, `action zoom`, and `action focus...` use Zellij's current
+attached client context, so they must be run from inside an attached NoMux
+session.
 
 `action detach` reports unsupported because Zellij 0.43.1 does not expose
 detach through `zellij action`; use `F10` in NoMux-created sessions.

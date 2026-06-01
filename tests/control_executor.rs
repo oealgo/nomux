@@ -1,5 +1,5 @@
 use nomux::{
-    backend::SplitDirection,
+    backend::{PaneDirection, ResizeAmount, SplitDirection},
     control::{
         actions::Action,
         executor::{execute_action, ActionBackend, ActionOutcome},
@@ -48,6 +48,44 @@ impl ActionBackend for MockActionBackend {
         self.calls
             .borrow_mut()
             .push(format!("rename:{session}:{label}"));
+        Ok(())
+    }
+
+    fn resize_pane(
+        &self,
+        session: &str,
+        amount: ResizeAmount,
+        direction: Option<PaneDirection>,
+    ) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("resize:{session}:{amount:?}:{direction:?}"));
+        Ok(())
+    }
+
+    fn toggle_zoom(&self, session: &str) -> anyhow::Result<()> {
+        self.calls.borrow_mut().push(format!("zoom:{session}"));
+        Ok(())
+    }
+
+    fn focus_next_pane(&self, session: &str) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("focus-next:{session}"));
+        Ok(())
+    }
+
+    fn focus_previous_pane(&self, session: &str) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("focus-previous:{session}"));
+        Ok(())
+    }
+
+    fn move_focus(&self, session: &str, direction: PaneDirection) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("focus:{session}:{direction:?}"));
         Ok(())
     }
 
@@ -114,6 +152,53 @@ fn close_requires_confirmation() {
         ActionOutcome::Performed
     );
     assert_eq!(backend.calls(), vec!["close:s1".to_string()]);
+}
+
+#[test]
+fn executor_dispatches_resize_zoom_and_focus_actions() {
+    let backend = MockActionBackend::default();
+
+    assert_eq!(
+        execute_action(
+            &backend,
+            "s1",
+            Action::Resize {
+                amount: ResizeAmount::Increase,
+                direction: Some(PaneDirection::Right),
+            },
+            false,
+        )
+        .unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(
+        execute_action(&backend, "s1", Action::ToggleZoom, false).unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(
+        execute_action(&backend, "s1", Action::FocusNextPane, false).unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(
+        execute_action(
+            &backend,
+            "s1",
+            Action::MoveFocus(PaneDirection::Left),
+            false,
+        )
+        .unwrap(),
+        ActionOutcome::Performed
+    );
+
+    assert_eq!(
+        backend.calls(),
+        vec![
+            "resize:s1:Increase:Some(Right)".to_string(),
+            "zoom:s1".to_string(),
+            "focus-next:s1".to_string(),
+            "focus:s1:Left".to_string(),
+        ]
+    );
 }
 
 #[test]

@@ -83,5 +83,7 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
     assert!(config.contains("bind \"F4\" { NewPane \"Down\"; }"));
     assert!(config.contains("bind \"F5\" { SwitchToMode \"RenamePane\"; PaneNameInput 0; }"));
     assert!(config.contains("bind \"F6\" { CloseFocus; }"));
+    assert!(config.contains("bind \"F7\" { FocusNextPane; }"));
+    assert!(config.contains("bind \"F8\" { ToggleFocusFullscreen; }"));
     assert!(config.contains("bind \"F10\" { Detach; }"));
 }

@@ -10,6 +10,9 @@ fn essential_actions_include_safe_core_operations() {
     assert!(labels.contains(&"New shell"));
     assert!(labels.contains(&"Split right"));
     assert!(labels.contains(&"Split down"));
+    assert!(labels.contains(&"Focus next"));
+    assert!(labels.contains(&"Zoom pane"));
+    assert!(labels.contains(&"Resize pane"));
     assert!(labels.contains(&"Close pane"));
     assert!(labels.contains(&"Rename pane"));
     assert!(labels.contains(&"Detach"));

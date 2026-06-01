@@ -8,6 +8,8 @@ pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
         bind "F4" { NewPane "Down"; }
         bind "F5" { SwitchToMode "RenamePane"; PaneNameInput 0; }
         bind "F6" { CloseFocus; }
+        bind "F7" { FocusNextPane; }
+        bind "F8" { ToggleFocusFullscreen; }
         bind "F10" { Detach; }
     }
 }

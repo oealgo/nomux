@@ -1,5 +1,5 @@
 use crate::{
-    backend::{zellij::ZellijBackend, Backend, SplitDirection},
+    backend::{zellij::ZellijBackend, Backend, PaneDirection, ResizeAmount, SplitDirection},
     control::actions::{essential_actions, Action, ActionLabel},
 };
 use anyhow::{bail, Context};
@@ -16,6 +16,16 @@ pub trait ActionBackend {
     fn new_shell(&self, session: &str) -> anyhow::Result<()>;
     fn run_command(&self, session: &str, command: &[String]) -> anyhow::Result<()>;
     fn split(&self, session: &str, direction: SplitDirection) -> anyhow::Result<()>;
+    fn resize_pane(
+        &self,
+        session: &str,
+        amount: ResizeAmount,
+        direction: Option<PaneDirection>,
+    ) -> anyhow::Result<()>;
+    fn toggle_zoom(&self, session: &str) -> anyhow::Result<()>;
+    fn focus_next_pane(&self, session: &str) -> anyhow::Result<()>;
+    fn focus_previous_pane(&self, session: &str) -> anyhow::Result<()>;
+    fn move_focus(&self, session: &str, direction: PaneDirection) -> anyhow::Result<()>;
     fn close_pane(&self, session: &str) -> anyhow::Result<()>;
     fn rename_pane(&self, session: &str, label: &str) -> anyhow::Result<()>;
     fn detach(&self, session: &str) -> anyhow::Result<()>;
@@ -43,6 +53,26 @@ pub fn execute_action<B: ActionBackend>(
         }
         Action::Split(direction) => {
             backend.split(session, direction)?;
+            Ok(ActionOutcome::Performed)
+        }
+        Action::Resize { amount, direction } => {
+            backend.resize_pane(session, amount, direction)?;
+            Ok(ActionOutcome::Performed)
+        }
+        Action::ToggleZoom => {
+            backend.toggle_zoom(session)?;
+            Ok(ActionOutcome::Performed)
+        }
+        Action::FocusNextPane => {
+            backend.focus_next_pane(session)?;
+            Ok(ActionOutcome::Performed)
+        }
+        Action::FocusPreviousPane => {
+            backend.focus_previous_pane(session)?;
+            Ok(ActionOutcome::Performed)
+        }
+        Action::MoveFocus(direction) => {
+            backend.move_focus(session, direction)?;
             Ok(ActionOutcome::Performed)
         }
         Action::ClosePane => {
@@ -77,6 +107,31 @@ impl ActionBackend for ZellijBackend {
 
     fn split(&self, session: &str, direction: SplitDirection) -> anyhow::Result<()> {
         self.split_pane(session, direction)
+    }
+
+    fn resize_pane(
+        &self,
+        session: &str,
+        amount: ResizeAmount,
+        direction: Option<PaneDirection>,
+    ) -> anyhow::Result<()> {
+        self.resize_active_pane(session, amount, direction)
+    }
+
+    fn toggle_zoom(&self, session: &str) -> anyhow::Result<()> {
+        self.toggle_active_pane_zoom(session)
+    }
+
+    fn focus_next_pane(&self, session: &str) -> anyhow::Result<()> {
+        self.focus_next_active_pane(session)
+    }
+
+    fn focus_previous_pane(&self, session: &str) -> anyhow::Result<()> {
+        self.focus_previous_active_pane(session)
+    }
+
+    fn move_focus(&self, session: &str, direction: PaneDirection) -> anyhow::Result<()> {
+        self.move_focus_to_pane(session, direction)
     }
 
     fn close_pane(&self, session: &str) -> anyhow::Result<()> {
