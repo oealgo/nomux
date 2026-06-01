@@ -19,6 +19,7 @@ use nomux::{
     metadata::ReconciledState,
     paths::NomuxPaths,
 };
+use std::io::IsTerminal;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -1223,8 +1224,14 @@ fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
             print_first_run_tip();
         }
         DefaultAction::Attach(name) => {
-            let metadata = manager.attach_workspace(Some(&name))?;
-            println!("Attached workspace {}", metadata.display_name);
+            if std::io::stdin().is_terminal() {
+                let metadata = manager.attach_workspace(Some(&name))?;
+                println!("Attached workspace {}", metadata.display_name);
+            } else {
+                let sessions = manager.sessions()?;
+                print_sessions(&sessions);
+                println!("Attach with: nomux attach {name}");
+            }
         }
         DefaultAction::Lobby(sessions) => {
             print_sessions(&sessions);

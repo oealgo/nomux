@@ -1,5 +1,41 @@
 # Validation Log
 
+## 2026-06-02 Linux PTY Attached Detach Smoke
+
+Environment:
+
+- OS environment: Linux Codex PTY
+- Backend: `zellij 0.43.1`
+- NoMux state: isolated temporary `NOMUX_HOME`
+
+Commands and interaction:
+
+```bash
+NOMUX_HOME=/tmp/tmp.Ou8uWVgNNW target/debug/nomux new --layout simple local-pty
+# dismissed Zellij first-run overlay with Esc
+# sent F10 as ESC [21~
+NOMUX_HOME=/tmp/tmp.Ou8uWVgNNW target/debug/nomux sessions
+NOMUX_HOME=/tmp/tmp.Ou8uWVgNNW target/debug/nomux kill local-pty --yes
+```
+
+Result:
+
+- The attached Zellij client opened in the PTY and displayed the NoMux action
+  bar with `F10 Detach`.
+- Sending F10 detached the client and Zellij printed `Bye from Zellij!`.
+- `nomux sessions` then showed `local-pty` as `running` with the generated
+  `simple.kdl` layout and pane summary `shell, actions`.
+- The test workspace was removed with `nomux kill local-pty --yes`.
+
+Follow-up fix:
+
+- A bare `nomux` run from a non-TTY with one running workspace tried to auto
+  attach and Zellij failed with `ENOTTY`.
+- NoMux now auto-attaches only when stdin is a terminal. In non-TTY contexts it
+  lists the running workspace and prints `Attach with: nomux attach <name>`.
+- Regression coverage:
+  `cargo test --test cli_smoke default_command_lists_single_running_workspace_when_not_a_terminal`.
+
 ## 2026-06-01 Phase 3 Automated Status
 
 Automated verification:

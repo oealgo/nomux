@@ -75,6 +75,33 @@ fn sessions_show_metadata_backed_pane_summary() {
 }
 
 #[test]
+fn default_command_lists_single_running_workspace_when_not_a_terminal() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("running\trunning"))
+        .stdout(contains("Attach with: nomux attach running"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(!log.contains("attach nomux-running"));
+}
+
+#[test]
 fn new_dev_workspace_sessions_show_layout_pane_summary() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(None);
