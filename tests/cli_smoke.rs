@@ -734,6 +734,69 @@ command = "cargo test"
 }
 
 #[test]
+fn pane_preset_list_shows_configured_shell_and_command_presets() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[pane_presets]]
+name = "scratch"
+
+[[pane_presets]]
+name = "logs"
+command = "tail -f app.log"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["pane", "preset", "list"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("scratch\tshell"))
+        .stdout(contains("logs\tcommand\ttail -f app.log"));
+}
+
+#[test]
+fn pane_preset_run_executes_command_preset_without_shell_wrapper() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[pane_presets]]
+name = "logs"
+command = "tail -f app.log"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["pane", "preset", "run", "logs", "--workspace", "running"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Running pane preset logs: tail -f app.log"))
+        .stdout(contains("Action applied to running"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action new-pane -- tail -f app.log"));
+    assert!(!log.contains("sh -lc"));
+}
+
+#[test]
 fn command_run_preserves_quoted_arguments_without_shell_wrapper() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
@@ -936,6 +999,77 @@ command = "cargo test"
         .assert()
         .success()
         .stdout(contains("tests\trunning\tcargo test"));
+}
+
+#[test]
+fn preset_list_shows_shell_and_command_pane_presets() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[pane_presets]]
+name = "scratch"
+
+[[pane_presets]]
+name = "logs"
+command = "tail -f app.log"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["preset", "list"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("scratch\tshell"))
+        .stdout(contains("logs\tcommand\ttail -f app.log"));
+}
+
+#[test]
+fn preset_run_opens_shell_or_command_pane() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[pane_presets]]
+name = "scratch"
+
+[[pane_presets]]
+name = "logs"
+command = "tail -f app.log"
+"#,
+    )
+    .unwrap();
+
+    for args in [
+        vec!["preset", "run", "scratch", "--workspace", "running"],
+        vec!["preset", "run", "logs", "--workspace", "running"],
+    ] {
+        let mut cmd = Command::cargo_bin("nomux").unwrap();
+        cmd.args(args)
+            .env("NOMUX_HOME", home.path())
+            .env("PATH", fake_zellij.path())
+            .env("ZELLIJ", "0")
+            .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+            .assert()
+            .success()
+            .stdout(contains("Preset applied to running"));
+    }
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action new-pane"));
+    assert!(log.contains("action new-pane -- tail -f app.log"));
+    assert!(!log.contains("sh -lc"));
 }
 
 #[test]

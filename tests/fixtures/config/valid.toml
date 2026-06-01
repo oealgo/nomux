@@ -17,3 +17,10 @@ command = "cargo test"
 name = "server"
 command = "npm run dev"
 long_running = true
+
+[[pane_presets]]
+name = "scratch"
+
+[[pane_presets]]
+name = "logs"
+command = "tail -f app.log"

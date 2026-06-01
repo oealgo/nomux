@@ -24,6 +24,14 @@ fn valid_config_parses() {
     assert_eq!(loaded.saved_commands[1].name, "server");
     assert_eq!(loaded.saved_commands[1].command, "npm run dev");
     assert!(loaded.saved_commands[1].long_running);
+    assert_eq!(loaded.pane_presets.len(), 2);
+    assert_eq!(loaded.pane_presets[0].name, "scratch");
+    assert_eq!(loaded.pane_presets[0].command, None);
+    assert_eq!(loaded.pane_presets[1].name, "logs");
+    assert_eq!(
+        loaded.pane_presets[1].command.as_deref(),
+        Some("tail -f app.log")
+    );
 }
 
 #[test]
@@ -140,6 +148,28 @@ fn project_saved_commands_extend_user_saved_commands_by_name() {
         .map(|command| command.name.as_str())
         .collect();
     assert_eq!(names, vec!["user-tests", "project-server"]);
+}
+
+#[test]
+fn project_pane_presets_extend_user_presets_by_name() {
+    let loaded = config::load_config_with_project(
+        Path::new("tests/fixtures/config/user-precedence.toml"),
+        Path::new("tests/fixtures/config/project-precedence.toml"),
+    )
+    .unwrap();
+
+    let presets: Vec<_> = loaded
+        .pane_presets
+        .iter()
+        .map(|preset| (preset.name.as_str(), preset.command.as_deref()))
+        .collect();
+    assert_eq!(
+        presets,
+        vec![
+            ("scratch", Some("cargo test")),
+            ("logs", Some("tail -f app.log"))
+        ]
+    );
 }
 
 #[test]

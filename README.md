@@ -137,6 +137,13 @@ command = "cargo test"
 name = "server"
 command = "npm run dev"
 long_running = true
+
+[[pane_presets]]
+name = "scratch"
+
+[[pane_presets]]
+name = "logs"
+command = "tail -f app.log"
 ```
 
 Supported values:
@@ -182,6 +189,21 @@ special-case any tool or agent brand.
 stores the saved command name, requested workspace, and command text; it does
 not store command output, terminal output, environment variables, or secrets.
 
+## Pane Presets
+
+Pane presets are saved pane-opening shortcuts. A preset with no command opens a
+new shell pane; a preset with `command` opens that command in a new pane using
+direct argv execution.
+
+```bash
+nomux pane preset list
+nomux pane preset run logs --workspace my-workspace
+nomux preset list
+nomux preset run scratch --workspace my-workspace
+```
+
+Project config can add or override presets through `.nomux/config.toml`.
+
 ## In-Session Actions
 
 NoMux-created sessions show an action bar generated from the same action model
@@ -193,6 +215,7 @@ For contextual help:
 nomux help
 nomux help actions
 nomux help commands
+nomux help panes
 nomux help layouts
 nomux help config
 ```

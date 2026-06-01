@@ -70,6 +70,14 @@ pub enum Command {
         #[command(subcommand)]
         command: SavedCommandCommand,
     },
+    Pane {
+        #[command(subcommand)]
+        command: PaneCommand,
+    },
+    Preset {
+        #[command(subcommand)]
+        command: PanePresetCommand,
+    },
     Layout {
         #[command(subcommand)]
         command: LayoutCommand,
@@ -139,6 +147,24 @@ pub enum SavedCommandCommand {
         #[arg(long)]
         workspace: Option<String>,
     },
+    Run {
+        name: String,
+        #[arg(long)]
+        workspace: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PaneCommand {
+    Preset {
+        #[command(subcommand)]
+        command: PanePresetCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PanePresetCommand {
+    List,
     Run {
         name: String,
         #[arg(long)]
@@ -268,6 +294,20 @@ pub fn run(cli: Cli) -> Result<()> {
             &paths,
             command,
         ),
+        Some(Command::Pane { command }) => run_pane_command(
+            &manager,
+            &backend,
+            config.as_ref().expect("config is loaded for pane commands"),
+            command,
+        ),
+        Some(Command::Preset { command }) => run_pane_preset_command(
+            &manager,
+            &backend,
+            config
+                .as_ref()
+                .expect("config is loaded for preset commands"),
+            command,
+        ),
         Some(Command::Layout { command }) => run_layout_command(command),
         Some(Command::Help { topic }) => print_help_topic(topic.as_deref()),
         Some(Command::Version) => {
@@ -307,6 +347,8 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("NoMux help topics");
             println!("  actions   Pane actions, F-keys, and confirmation behavior");
             println!("  commands  Saved/custom command workflows");
+            println!("  panes     Saved pane presets");
+            println!("  presets   Shortcut alias for pane presets");
             println!("  layouts   Built-in layouts and workspace starts");
             println!("  config    User/project config precedence");
             Ok(())
@@ -337,6 +379,15 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux command remove tests");
             Ok(())
         }
+        "panes" => {
+            println!("Panes");
+            println!("  nomux pane preset list");
+            println!("  nomux pane preset run logs --workspace <workspace>");
+            println!("  nomux preset list");
+            println!("  nomux preset run logs --workspace <workspace>");
+            println!("  presets without a command open a shell pane");
+            Ok(())
+        }
         "layouts" => {
             println!("Layouts");
             println!("  nomux new --layout simple --detach");
@@ -356,10 +407,89 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         }
         other => {
             anyhow::bail!(
-                "unknown help topic '{other}'; available topics: actions, commands, layouts, config"
+                "unknown help topic '{other}'; available topics: actions, commands, panes, layouts, config"
             )
         }
     }
+}
+
+fn run_pane_command(
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    config: &Config,
+    command: PaneCommand,
+) -> Result<()> {
+    match command {
+        PaneCommand::Preset { command } => {
+            run_pane_preset_command(manager, backend, config, command)
+        }
+    }
+}
+
+fn run_pane_preset_command(
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    config: &Config,
+    command: PanePresetCommand,
+) -> Result<()> {
+    match command {
+        PanePresetCommand::List => {
+            if config.pane_presets.is_empty() {
+                println!("No pane presets found.");
+                return Ok(());
+            }
+            for preset in &config.pane_presets {
+                if let Some(command) = &preset.command {
+                    println!("{}\tcommand\t{}", preset.name, command);
+                } else {
+                    println!("{}\tshell", preset.name);
+                }
+            }
+            Ok(())
+        }
+        PanePresetCommand::Run { name, workspace } => {
+            run_pane_preset_by_name(manager, backend, config, workspace.as_deref(), &name)
+        }
+    }
+}
+
+fn run_pane_preset_by_name(
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    config: &Config,
+    workspace: Option<&str>,
+    name: &str,
+) -> Result<()> {
+    let preset = config
+        .pane_presets
+        .iter()
+        .find(|preset| preset.name == name)
+        .ok_or_else(|| anyhow::anyhow!("pane preset '{name}' not found"))?;
+
+    if let Some(command) = &preset.command {
+        let argv = parse_saved_command_words(command)
+            .map_err(|err| anyhow::anyhow!("pane preset '{}' is invalid: {err}", preset.name))?;
+        if argv.is_empty() || argv.iter().any(|part| part.trim().is_empty()) {
+            anyhow::bail!("pane preset '{}' has no executable argv", preset.name);
+        }
+        println!("Running pane preset {}: {}", preset.name, command);
+        run_action(
+            manager,
+            backend,
+            config,
+            workspace,
+            ActionCommand::Run { command: argv },
+        )?;
+    } else {
+        println!("Opening pane preset {}: shell", preset.name);
+        run_action(manager, backend, config, workspace, ActionCommand::NewShell)?;
+    }
+    if let Some(workspace) = workspace {
+        println!("Preset applied to {workspace}");
+    } else {
+        println!("Preset applied.");
+    }
+    Ok(())
 }
 
 fn run_saved_command_command(

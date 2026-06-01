@@ -196,6 +196,25 @@ Result:
 - History remains local NoMux metadata and does not store terminal output,
   command output, environment variables, or secrets.
 
+## 2026-06-01 Pane Presets
+
+Automated verification:
+
+```bash
+cargo test --test config_state pane_presets
+cargo test --test cli_smoke preset
+```
+
+Result:
+
+- Config supports `[[pane_presets]]` entries with a name and optional command.
+- Project pane presets override user presets by name and append project-only
+  presets.
+- `nomux pane preset list` and the shorter `nomux preset list` show shell and
+  command presets.
+- `nomux pane preset run <name>` and `nomux preset run <name>` open either a
+  new shell pane or a direct-argv command pane without implicit `sh -lc`.
+
 ## 2026-06-01 Phase 2 Workflow Smoke
 
 Environment:

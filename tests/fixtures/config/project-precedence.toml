@@ -8,3 +8,11 @@ unicode = "ascii"
 name = "project-server"
 command = "npm run dev"
 long_running = true
+
+[[pane_presets]]
+name = "scratch"
+command = "cargo test"
+
+[[pane_presets]]
+name = "logs"
+command = "tail -f app.log"

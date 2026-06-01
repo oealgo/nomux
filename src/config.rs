@@ -12,6 +12,8 @@ pub struct Config {
     pub ui: UiConfig,
     #[serde(default)]
     pub saved_commands: Vec<SavedCommand>,
+    #[serde(default)]
+    pub pane_presets: Vec<PanePreset>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -48,6 +50,14 @@ pub struct SavedCommand {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PanePreset {
+    pub name: String,
+    #[serde(default)]
+    pub command: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ControlEntry {
     Auto,
@@ -80,6 +90,8 @@ struct PartialConfig {
     ui: PartialUiConfig,
     #[serde(default)]
     saved_commands: Vec<SavedCommand>,
+    #[serde(default)]
+    pane_presets: Vec<PanePreset>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -105,6 +117,7 @@ impl Default for Config {
             workspace: WorkspaceConfig::default(),
             ui: UiConfig::default(),
             saved_commands: Vec::new(),
+            pane_presets: Vec::new(),
         }
     }
 }
@@ -198,6 +211,8 @@ fn apply_config_file(config: &mut Config, path: &Path) -> anyhow::Result<()> {
         .with_context(|| format!("failed to parse config at {}", path.display()))?;
     validate_saved_commands(&partial.saved_commands)
         .with_context(|| format!("invalid saved commands at {}", path.display()))?;
+    validate_pane_presets(&partial.pane_presets)
+        .with_context(|| format!("invalid pane presets at {}", path.display()))?;
     apply_partial_config(config, partial);
     validate_config(config).with_context(|| format!("invalid config at {}", path.display()))?;
     Ok(())
@@ -228,6 +243,9 @@ fn apply_partial_config(config: &mut Config, partial: PartialConfig) {
     for saved_command in partial.saved_commands {
         upsert_saved_command(&mut config.saved_commands, saved_command);
     }
+    for pane_preset in partial.pane_presets {
+        upsert_pane_preset(&mut config.pane_presets, pane_preset);
+    }
 }
 
 fn validate_config(config: &Config) -> anyhow::Result<()> {
@@ -236,6 +254,7 @@ fn validate_config(config: &Config) -> anyhow::Result<()> {
         "workspace.default_layout must not be empty"
     );
     validate_saved_commands(&config.saved_commands)?;
+    validate_pane_presets(&config.pane_presets)?;
     Ok(())
 }
 
@@ -265,6 +284,34 @@ fn validate_saved_command(command: &SavedCommand) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn validate_pane_presets(presets: &[PanePreset]) -> anyhow::Result<()> {
+    let mut names = std::collections::HashSet::new();
+    for preset in presets {
+        validate_pane_preset(preset)?;
+        ensure!(
+            names.insert(preset.name.as_str()),
+            "duplicate pane preset name '{}'",
+            preset.name
+        );
+    }
+    Ok(())
+}
+
+fn validate_pane_preset(preset: &PanePreset) -> anyhow::Result<()> {
+    ensure!(
+        !preset.name.trim().is_empty(),
+        "pane preset name must not be empty"
+    );
+    if let Some(command) = &preset.command {
+        ensure!(
+            !command.trim().is_empty(),
+            "pane preset '{}' command must not be empty",
+            preset.name
+        );
+    }
+    Ok(())
+}
+
 fn upsert_saved_command(commands: &mut Vec<SavedCommand>, command: SavedCommand) {
     if let Some(existing) = commands
         .iter_mut()
@@ -273,6 +320,17 @@ fn upsert_saved_command(commands: &mut Vec<SavedCommand>, command: SavedCommand)
         *existing = command;
     } else {
         commands.push(command);
+    }
+}
+
+fn upsert_pane_preset(presets: &mut Vec<PanePreset>, preset: PanePreset) {
+    if let Some(existing) = presets
+        .iter_mut()
+        .find(|existing| existing.name == preset.name)
+    {
+        *existing = preset;
+    } else {
+        presets.push(preset);
     }
 }
 
