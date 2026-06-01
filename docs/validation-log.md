@@ -899,3 +899,42 @@ Result:
   unmanaged backend sessions.
 - `nomux sessions` remains plain tabular output without lobby-only labels, so
   existing script-oriented inspection stays stable.
+
+## 2026-06-02 Narrow Action Bar Detach Cue
+
+Automated verification:
+
+```bash
+cargo test --test control_executor action_bar_shortens_to_fit_width_and_ascii_mode
+cargo test --test cli_smoke action_bar_supports_ascii_and_small_width
+```
+
+Result:
+
+- The compact action bar still fits within the requested width.
+- At narrow ASCII widths, the fallback now preserves a concrete `F10` detach
+  cue instead of collapsing to only generic `Actions` / `Help` text.
+- Release impact: improves small-terminal discoverability, but does not close
+  the real-terminal small-width matrix rows because physical terminal rendering
+  and function-key delivery still require human-attached validation.
+
+## 2026-06-02 Supplemental Smoke Gate Guard
+
+Automated verification:
+
+```bash
+scripts/manual/release_gate.sh --self-test
+scripts/manual/release_gate.sh
+```
+
+Result:
+
+- The release gate self-test now covers the supplemental `Codex Linux PTY
+  smoke` matrix row.
+- Supplemental bounded-smoke cells must remain `Partial pass...` or
+  `N/A: bounded smoke only`; they cannot be promoted to `Pass` or `Scoped:`
+  release cells.
+- Supplemental evidence links must point to existing validation-log anchors.
+- The real release gate still blocks on the required human-attached matrix
+  rows, so bounded smoke evidence cannot accidentally make the MVP look
+  release-ready.

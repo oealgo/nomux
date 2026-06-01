@@ -47,9 +47,14 @@ pub fn render_action_bar(actions: &[ActionLabel], width: usize, glyphs: GlyphMod
         return priority_bar;
     }
 
-    let compact = format!("{prefix}{separator}Actions{separator}Help");
+    let compact = format!("{prefix}{separator}F10{separator}Help");
     if compact.chars().count() <= width {
         return compact;
+    }
+
+    let minimal_detach = "F10";
+    if minimal_detach.chars().count() <= width {
+        return minimal_detach.to_string();
     }
 
     "NoMux".chars().take(width).collect()

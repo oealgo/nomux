@@ -758,6 +758,7 @@ fn action_bar_supports_ascii_and_small_width() {
         .assert()
         .success()
         .stdout(contains("NoMux"))
+        .stdout(contains("F10"))
         .stdout(contains("|"));
 }
 

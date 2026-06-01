@@ -44,6 +44,9 @@ required_environments = [
     "Existing tmux session",
     "Existing Zellij session",
 ]
+supplemental_smoke_environments = {
+    "Codex Linux PTY smoke",
+}
 
 
 def matrix_text(rows: list[str]) -> str:
@@ -136,6 +139,10 @@ def evidence_anchor(value: str) -> str | None:
     return None
 
 
+def evidence_anchors(value: str) -> list[str]:
+    return re.findall(r"\]\(validation-log\.md#([^)]+)\)", value)
+
+
 def section_has_overall_pass(section: str) -> bool:
     return re.search(r"(?im)^-\s*Overall:\s*Pass\b", section) is not None
 
@@ -190,6 +197,22 @@ def validate_matrix_text(text: str, validation_text: str) -> list[str]:
         ]
 
     blocked: list[str] = []
+    for env in sorted(supplemental_smoke_environments & rows.keys()):
+        row = rows[env]
+        for column, value in zip(expected_columns[1:-1], row[1:-1]):
+            if value == "Pass" or value.startswith("Scoped:"):
+                blocked.append(
+                    f"{env} / supplemental row must remain bounded smoke evidence: {column}: {value}"
+                )
+            elif not (value.startswith("Partial pass") or value.startswith("N/A: bounded smoke only")):
+                blocked.append(f"{env} / supplemental bounded-smoke cell is unclear: {column}: {value}")
+        anchors = evidence_anchors(row[-1])
+        if not anchors:
+            blocked.append(f"{env} / Evidence link: {row[-1]}")
+        for anchor in anchors:
+            if anchor not in evidence_sections:
+                blocked.append(f"{env} / Evidence link target missing: {anchor}")
+
     for env in required_environments:
         row = rows[env]
         has_scoped_cell = False
@@ -232,6 +255,10 @@ def valid_required_row(env: str) -> str:
     return f"| {env} | Pass | Pass | {ssh_nested} | Pass | Pass | Pass | [evidence](validation-log.md#{slugify(env)}) |"
 
 
+def valid_supplemental_row() -> str:
+    return "| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: bounded F-key smoke | Partial pass: bounded nested smoke | Partial pass: bounded pane-program smoke | N/A: bounded smoke only | N/A: bounded smoke only | [evidence](validation-log.md#linux-pty-f-key-action-smoke) |"
+
+
 def run_self_test() -> None:
     valid_log = validation_log_text(
         {
@@ -241,6 +268,11 @@ def run_self_test() -> None:
     )
     valid_text = matrix_text([valid_required_row(env) for env in required_environments])
     assert validate_matrix_text(valid_text, valid_log) == []
+
+    supplemental_pass_rows = [valid_supplemental_row(), *[valid_required_row(env) for env in required_environments]]
+    supplemental_pass_rows[0] = "| Codex Linux PTY smoke | Pass | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#linux-pty-f-key-action-smoke) |"
+    supplemental_pass_errors = "\n".join(validate_matrix_text(matrix_text(supplemental_pass_rows), valid_log))
+    assert "Codex Linux PTY smoke / supplemental row must remain bounded smoke evidence" in supplemental_pass_errors
 
     partial_rows = [valid_required_row(env) for env in required_environments]
     partial_rows[0] = "| Linux local terminal | Partial pass: create only | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#linux) |"

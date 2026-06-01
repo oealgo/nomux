@@ -252,4 +252,5 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
     let narrow = render_action_bar(&actions, 20, GlyphMode::Ascii);
     assert!(narrow.chars().count() <= 20);
     assert!(narrow.contains("NoMux"));
+    assert!(narrow.contains("F10"));
 }
