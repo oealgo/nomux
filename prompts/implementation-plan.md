@@ -1270,7 +1270,7 @@ unicode = "ascii"
   2. project config,
   3. user config,
   4. defaults.
-- [ ] Add command picker without promoting AI tools to top-level product identity.
+- [x] Add command picker without promoting AI tools to top-level product identity.
 - [x] Add long-running command flag.
 - [x] Add docs for command safety and stored metadata.
 

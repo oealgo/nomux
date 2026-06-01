@@ -53,12 +53,15 @@ Zellij version, command output, and any confusion found.
 ## Saved Commands
 
 - `nomux command list` with no saved commands.
+- `nomux command pick`
 - `nomux command add tests -- cargo test`
 - `nomux command add server --long-running -- npm run dev`
 - `nomux command add say -- printf 'hello world'`
 - `nomux command list` shows saved commands and long-running labels.
 - `nomux command run tests --workspace <running-workspace>` opens a new pane.
+- `nomux command pick --run tests --workspace <running-workspace>` opens a new pane.
 - Confirm the command text is shown before execution.
+- Confirm the picker remains generic and does not promote any AI/tool brand.
 - Confirm quoted arguments are preserved without `sh -lc`.
 - `nomux command run missing --workspace <running-workspace>` fails before backend action.
 - `nomux command remove tests`

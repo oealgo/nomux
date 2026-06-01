@@ -120,6 +120,12 @@ pub enum SavedCommandCommand {
     Remove {
         name: String,
     },
+    Pick {
+        #[arg(long)]
+        run: Option<String>,
+        #[arg(long)]
+        workspace: Option<String>,
+    },
     Run {
         name: String,
         #[arg(long)]
@@ -302,26 +308,64 @@ fn run_saved_command_command(
             println!("Removed saved command {name}");
             Ok(())
         }
+        SavedCommandCommand::Pick { run, workspace } => {
+            print_command_picker(config);
+            if let Some(name) = run {
+                run_saved_command_by_name(manager, backend, config, workspace.as_deref(), &name)
+            } else {
+                Ok(())
+            }
+        }
         SavedCommandCommand::Run { name, workspace } => {
-            let saved_command = config
-                .saved_commands
-                .iter()
-                .find(|command| command.name == name)
-                .ok_or_else(|| anyhow::anyhow!("saved command '{name}' not found"))?;
-            let argv = saved_command_argv(saved_command)?;
-            println!(
-                "Running saved command {}: {}",
-                saved_command.name, saved_command.command
-            );
-            run_action(
-                manager,
-                backend,
-                config,
-                workspace.as_deref(),
-                ActionCommand::Run { command: argv },
-            )
+            run_saved_command_by_name(manager, backend, config, workspace.as_deref(), &name)
         }
     }
+}
+
+fn print_command_picker(config: &Config) {
+    println!("Saved commands");
+    if config.saved_commands.is_empty() {
+        println!("No saved commands found.");
+    } else {
+        for saved_command in &config.saved_commands {
+            if saved_command.long_running {
+                println!(
+                    "{}\tlong-running\t{}",
+                    saved_command.name, saved_command.command
+                );
+            } else {
+                println!("{}\t{}", saved_command.name, saved_command.command);
+            }
+        }
+    }
+    println!("Custom command");
+    println!("Run a one-off command with: nomux action run -- <command> [args...]");
+}
+
+fn run_saved_command_by_name(
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    config: &Config,
+    workspace: Option<&str>,
+    name: &str,
+) -> Result<()> {
+    let saved_command = config
+        .saved_commands
+        .iter()
+        .find(|command| command.name == name)
+        .ok_or_else(|| anyhow::anyhow!("saved command '{name}' not found"))?;
+    let argv = saved_command_argv(saved_command)?;
+    println!(
+        "Running saved command {}: {}",
+        saved_command.name, saved_command.command
+    );
+    run_action(
+        manager,
+        backend,
+        config,
+        workspace,
+        ActionCommand::Run { command: argv },
+    )
 }
 
 fn saved_command_argv(command: &SavedCommand) -> Result<Vec<String>> {

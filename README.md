@@ -144,6 +144,8 @@ a new pane:
 
 ```bash
 nomux command list
+nomux command pick
+nomux command pick --run tests --workspace my-workspace
 nomux command add tests -- cargo test
 nomux command add server --long-running -- npm run dev
 nomux command run tests --workspace my-workspace
@@ -159,6 +161,9 @@ Quoted arguments are preserved during argv splitting; shell interpolation is
 not performed.
 The `long_running` flag is a label for discoverability; it does not change
 execution semantics yet.
+
+`command pick` is intentionally generic: it shows saved commands plus a custom
+command option, without special-casing any tool or agent brand.
 
 ## In-Session Actions
 

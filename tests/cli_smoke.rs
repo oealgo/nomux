@@ -651,6 +651,73 @@ fn command_run_unknown_saved_command_fails_before_backend_action() {
 }
 
 #[test]
+fn command_pick_lists_generic_saved_and_custom_commands_without_hanging() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[saved_commands]]
+name = "tests"
+command = "cargo test"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["command", "pick"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("Saved commands"))
+        .stdout(contains("tests\tcargo test"))
+        .stdout(contains("Custom command"))
+        .stdout(is_match("(?i)codex|claude|ai agent").unwrap().not());
+}
+
+#[test]
+fn command_pick_run_executes_selected_saved_command() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[saved_commands]]
+name = "tests"
+command = "cargo test"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args([
+        "command",
+        "pick",
+        "--run",
+        "tests",
+        "--workspace",
+        "running",
+    ])
+    .env("NOMUX_HOME", home.path())
+    .env("PATH", fake_zellij.path())
+    .env("ZELLIJ", "0")
+    .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+    .assert()
+    .success()
+    .stdout(contains("Running saved command tests: cargo test"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action new-pane -- cargo test"));
+}
+
+#[test]
 fn cleanup_stale_workspace_cli_removes_metadata() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir(None);
