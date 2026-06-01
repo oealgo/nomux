@@ -1,7 +1,7 @@
 #[path = "../src/metadata.rs"]
 mod metadata;
 
-use metadata::{reconcile, ReconciledState, WorkspaceMetadata, CURRENT_SCHEMA_VERSION};
+use metadata::{reconcile, PaneKind, ReconciledState, WorkspaceMetadata, CURRENT_SCHEMA_VERSION};
 
 #[test]
 fn new_workspace_metadata_has_schema_and_backend_session() {
@@ -11,11 +11,15 @@ fn new_workspace_metadata_has_schema_and_backend_session() {
         "simple".to_string(),
     );
 
+    assert_eq!(CURRENT_SCHEMA_VERSION, 1);
     assert_eq!(meta.schema_version, CURRENT_SCHEMA_VERSION);
     assert_eq!(meta.display_name, "my-app");
     assert_eq!(meta.backend, "zellij");
-    assert!(meta.backend_session.starts_with("nomux-"));
+    assert_eq!(meta.backend_session, format!("nomux-{}", meta.id));
+    assert_eq!(meta.panes[0].id, "pane-shell");
     assert_eq!(meta.panes[0].label, "shell");
+    assert_eq!(meta.panes[0].kind, PaneKind::Shell);
+    assert_eq!(meta.panes[0].command, None);
 }
 
 #[test]
