@@ -47,6 +47,11 @@ pub enum Command {
         #[arg(long)]
         yes: bool,
     },
+    Cleanup {
+        workspace: String,
+        #[arg(long)]
+        yes: bool,
+    },
     Action {
         #[arg(long)]
         workspace: Option<String>,
@@ -123,15 +128,17 @@ pub fn run(cli: Cli) -> Result<()> {
         Some(Command::Sessions) => {
             let sessions = manager.sessions()?;
             print_sessions(&sessions);
+            print_session_guidance(&sessions);
             Ok(())
         }
         Some(Command::Start { template, detach }) => {
-            let layout = config
+            let default_layout = config
                 .as_ref()
                 .expect("config is loaded for workspace commands")
                 .workspace
                 .default_layout
                 .clone();
+            let layout = resolve_start_template(&template, default_layout)?;
             if !detach {
                 println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
             }
@@ -148,6 +155,14 @@ pub fn run(cli: Cli) -> Result<()> {
         Some(Command::Kill { workspace, yes }) => {
             let metadata = manager.kill_workspace(&workspace, yes)?;
             println!("Killed workspace {}", metadata.display_name);
+            Ok(())
+        }
+        Some(Command::Cleanup { workspace, yes }) => {
+            let metadata = manager.cleanup_stale_workspace(&workspace, yes)?;
+            println!(
+                "Removed stale workspace metadata for {}",
+                metadata.display_name
+            );
             Ok(())
         }
         Some(Command::Action { workspace, action }) => {
@@ -225,6 +240,7 @@ fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
         }
         DefaultAction::Lobby(sessions) => {
             print_sessions(&sessions);
+            print_session_guidance(&sessions);
         }
     }
     Ok(())
@@ -247,11 +263,33 @@ fn print_sessions(sessions: &[WorkspaceSummary]) {
     }
 }
 
+fn print_session_guidance(sessions: &[WorkspaceSummary]) {
+    if sessions
+        .iter()
+        .any(|session| session.state == ReconciledState::StaleMetadata)
+    {
+        println!("Stale workspace metadata can be removed with `nomux cleanup <name> --yes`.");
+    }
+    if sessions
+        .iter()
+        .any(|session| session.state == ReconciledState::UnmanagedBackendSession)
+    {
+        println!("Unmanaged sessions are backend sessions without NoMux metadata.");
+    }
+}
+
 fn state_label(state: &ReconciledState) -> &'static str {
     match state {
         ReconciledState::Normal => "running",
         ReconciledState::StaleMetadata => "stale",
         ReconciledState::UnmanagedBackendSession => "unmanaged",
+    }
+}
+
+fn resolve_start_template(template: &str, default_layout: String) -> Result<String> {
+    match template {
+        "monitor" => Ok(default_layout),
+        other => anyhow::bail!("unknown template '{other}'; available template: monitor"),
     }
 }
 
