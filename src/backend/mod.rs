@@ -1,0 +1,23 @@
+pub mod zellij;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackendSession {
+    pub name: String,
+    pub attached: Option<bool>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SplitDirection {
+    Right,
+    Down,
+}
+
+pub trait Backend {
+    fn list_sessions(&self) -> anyhow::Result<Vec<BackendSession>>;
+    fn create_session(&self, name: &str, layout: &str, detached: bool) -> anyhow::Result<()>;
+    fn attach_session(&self, name: &str) -> anyhow::Result<()>;
+    fn kill_session(&self, name: &str) -> anyhow::Result<()>;
+    fn split_pane(&self, session: &str, direction: SplitDirection) -> anyhow::Result<()>;
+    fn close_active_pane(&self, session: &str) -> anyhow::Result<()>;
+    fn rename_active_pane(&self, session: &str, label: &str) -> anyhow::Result<()>;
+}
