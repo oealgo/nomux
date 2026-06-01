@@ -34,7 +34,7 @@ Do not implement behavior that contradicts the spec. If backend limitations forc
 
 ## Current Status
 
-As of 2026-06-01, the Phase 0 through Phase 3 terminal-native code surfaces
+As of 2026-06-02, the Phase 0 through Phase 3 terminal-native code surfaces
 are implemented and covered by automated tests. The detailed scaffold tasks
 below are retained as implementation history; the real open work is:
 
@@ -66,6 +66,8 @@ tests, and source files.
   `scripts/manual/ssh_validation.md`.
 - [x] Record the Phase 4 daemon decision:
   `prompts/daemon-decision.md`.
+- [x] Record bounded Linux Codex PTY attach/F-key smoke evidence in
+  `docs/validation-log.md`.
 - [ ] Run attached interactive validation in a real Linux terminal.
 - [ ] Run SSH validation against a Linux host.
 - [ ] Run nested `tmux` and nested Zellij validation.
