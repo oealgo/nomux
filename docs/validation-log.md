@@ -828,3 +828,53 @@ Result:
 - The release gate now rejects duplicate required matrix rows, duplicate
   validation-log anchors, row/evidence anchor mismatches, `N/A` outside known
   non-applicable cells, and scoped cells without matching `Scoped:` evidence.
+
+## 2026-06-02 Linux Nested Mux Smoke
+
+Environment:
+
+- Host: Codex Linux PTY
+- Helper: `scripts/manual/nested_mux_smoke.py`
+- Available muxes: `tmux 3.4`, `zellij 0.43.1`
+- Scope: bounded automated nested-mux smoke, not human-attached nested-mux
+  validation
+
+Commands:
+
+```bash
+cargo test --test manual_validation_scripts
+scripts/manual/nested_mux_smoke.py --self-test
+scripts/manual/nested_mux_smoke.py --dry-run
+scripts/manual/nested_mux_smoke.py
+```
+
+Observed output summary:
+
+```text
+run tmux: real nested tmux session
+run zellij-env: nested Zellij diagnostic env smoke
+probe tmux: real nested tmux session
+tmux nested smoke passed.
+probe zellij-env: nested Zellij diagnostic env smoke
+zellij-env nested diagnostic smoke passed.
+Nested mux smoke passed.
+```
+
+Result:
+
+- Overall: Partial pass
+- Release impact: does not close the human-attached `Existing tmux session` or
+  `Existing Zellij session` matrix rows, but reduces nested-mux regression risk.
+- Existing tmux behavior: bounded smoke created a tmux session, confirmed
+  `nomux doctor` reports `tmux=true` and `nested-mux`, created a detached NoMux
+  workspace from inside tmux, listed it as running, and killed it cleanly.
+- Existing Zellij behavior: bounded diagnostic smoke confirmed `nomux doctor`
+  reports `zellij=true` and `nested-mux` when `ZELLIJ` is present. Real nested
+  Zellij interaction still requires a human-attached terminal.
+
+Remaining manual validation:
+
+- Physical F-key bytes and behavior inside existing tmux.
+- Physical F-key bytes and behavior inside existing Zellij.
+- Nested mux copy/scrollback, small terminal, full-screen pane-program, and
+  human discoverability behavior.

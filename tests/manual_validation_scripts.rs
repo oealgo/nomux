@@ -26,3 +26,28 @@ fn pty_program_smoke_dry_run_lists_skipped_unavailable_programs() {
     .success()
     .stdout(contains("skip definitely-not-installed-command: not found"));
 }
+
+#[test]
+fn nested_mux_smoke_self_test_documents_mux_classes() {
+    let mut cmd = Command::new("python3");
+    cmd.args(["scripts/manual/nested_mux_smoke.py", "--self-test"])
+        .assert()
+        .success()
+        .stdout(contains("nested_mux_smoke self-test ok"))
+        .stdout(contains("tmux"))
+        .stdout(contains("zellij-env"));
+}
+
+#[test]
+fn nested_mux_smoke_dry_run_lists_skipped_unavailable_muxes() {
+    let mut cmd = Command::new("python3");
+    cmd.args([
+        "scripts/manual/nested_mux_smoke.py",
+        "--dry-run",
+        "--mux",
+        "definitely-not-installed-mux",
+    ])
+    .assert()
+    .success()
+    .stdout(contains("skip definitely-not-installed-mux: not found"));
+}

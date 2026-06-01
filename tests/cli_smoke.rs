@@ -157,6 +157,129 @@ fn default_command_lists_single_running_workspace_when_not_a_terminal() {
 }
 
 #[test]
+fn default_lobby_shows_attach_commands_for_multiple_running_workspaces() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-app\nnomux-monitor\n"));
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut app = WorkspaceMetadata::new("app one".to_string(), None, "simple".to_string());
+    app.backend_session = "nomux-app".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", app.id)), &app).unwrap();
+
+    let mut monitor = WorkspaceMetadata::new("monitor".to_string(), None, "monitor".to_string());
+    monitor.backend_session = "nomux-monitor".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", monitor.id)), &monitor).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("NoMux workspaces"))
+        .stdout(contains("app one"))
+        .stdout(contains("Attach: nomux attach 'app one'"))
+        .stdout(contains("monitor"))
+        .stdout(contains("Attach: nomux attach monitor"))
+        .stdout(contains("New: nomux new [name]"))
+        .stdout(contains("Help: nomux help"));
+}
+
+#[test]
+fn default_lobby_shows_recovery_commands_for_stale_and_exited_workspaces() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(
+        "nomux-exited [Created 0s ago] (EXITED - attach to resurrect)\n",
+    ));
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut exited = WorkspaceMetadata::new("exited".to_string(), None, "simple".to_string());
+    exited.backend_session = "nomux-exited".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", exited.id)), &exited).unwrap();
+
+    let mut stale = WorkspaceMetadata::new("stale".to_string(), None, "simple".to_string());
+    stale.backend_session = "nomux-missing".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", stale.id)), &stale).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("exited"))
+        .stdout(contains("Resurrect: nomux attach exited"))
+        .stdout(contains("Remove backend: nomux kill exited --yes"))
+        .stdout(contains("stale"))
+        .stdout(contains("Clean up: nomux cleanup stale --yes"));
+}
+
+#[test]
+fn default_lobby_orders_attachable_rows_before_recovery_rows() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(
+        "nomux-z-running\nnomux-a-exited [Created 0s ago] (EXITED - attach to resurrect)\nnomux-unmanaged\n",
+    ));
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut running = WorkspaceMetadata::new("z-running".to_string(), None, "simple".to_string());
+    running.backend_session = "nomux-z-running".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", running.id)), &running).unwrap();
+
+    let mut exited = WorkspaceMetadata::new("a-exited".to_string(), None, "simple".to_string());
+    exited.backend_session = "nomux-a-exited".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", exited.id)), &exited).unwrap();
+
+    let mut stale = WorkspaceMetadata::new("b-stale".to_string(), None, "simple".to_string());
+    stale.backend_session = "nomux-missing".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", stale.id)), &stale).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let assert = cmd
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("Inspect backend: zellij attach nomux-unmanaged"));
+    let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
+
+    let running_index = stdout.find("z-running  running").unwrap();
+    let exited_index = stdout.find("a-exited  exited").unwrap();
+    let stale_index = stdout.find("b-stale  stale").unwrap();
+    let unmanaged_index = stdout.find("nomux-unmanaged  unmanaged").unwrap();
+
+    assert!(running_index < exited_index);
+    assert!(exited_index < stale_index);
+    assert!(stale_index < unmanaged_index);
+}
+
+#[test]
+fn sessions_command_remains_plain_tabular_without_lobby_chrome() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-app\nnomux-monitor\n"));
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut app = WorkspaceMetadata::new("app".to_string(), None, "simple".to_string());
+    app.backend_session = "nomux-app".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", app.id)), &app).unwrap();
+
+    let mut monitor = WorkspaceMetadata::new("monitor".to_string(), None, "monitor".to_string());
+    monitor.backend_session = "nomux-monitor".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", monitor.id)), &monitor).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("sessions")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("app\trunning"))
+        .stdout(contains("monitor\trunning"))
+        .stdout(contains("NoMux workspaces").not())
+        .stdout(contains("Attach:").not())
+        .stdout(contains("New:").not())
+        .stdout(contains("Help:").not());
+}
+
+#[test]
 fn new_dev_workspace_sessions_show_layout_pane_summary() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(None);

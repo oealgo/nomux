@@ -344,6 +344,33 @@ fn default_action_shows_lobby_for_stale_or_unmanaged_workspaces() {
 }
 
 #[test]
+fn default_action_shows_lobby_when_running_workspace_has_recovery_rows() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let running = setup_manager
+        .create_workspace("running".to_string(), "simple".to_string(), true)
+        .unwrap();
+    setup_manager
+        .create_workspace("stale".to_string(), "simple".to_string(), true)
+        .unwrap();
+
+    let backend = MockBackend::with_sessions(vec![&running.backend_session]);
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+
+    match manager.default_action().unwrap() {
+        DefaultAction::Lobby(sessions) => {
+            assert!(sessions
+                .iter()
+                .any(|session| session.state == ReconciledState::Normal));
+            assert!(sessions
+                .iter()
+                .any(|session| session.state == ReconciledState::StaleMetadata));
+        }
+        action => panic!("expected lobby, got {action:?}"),
+    }
+}
+
+#[test]
 fn default_action_attaches_single_running_workspace() {
     let temp_dir = tempfile::tempdir().unwrap();
     let backend = MockBackend::default();

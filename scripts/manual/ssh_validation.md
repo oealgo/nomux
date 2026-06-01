@@ -16,13 +16,14 @@ zellij --version
 ```
 
 - Run the bounded automated PTY smokes if `python3` and `pexpect` are available.
-  These catch obvious generated-config, detach, and pane-program regressions
-  before slower human checks, but they are not a substitute for the real
-  terminal matrix:
+  These catch obvious generated-config, detach, pane-program, and nested-mux
+  diagnostic regressions before slower human checks, but they are not a
+  substitute for the real terminal matrix:
 
 ```bash
 scripts/manual/pty_fkey_smoke.py
 scripts/manual/pty_program_smoke.py
+scripts/manual/nested_mux_smoke.py
 ```
 
 - Capture preflight evidence for the generated report. Prefer running this

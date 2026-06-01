@@ -32,6 +32,7 @@ validation path:
 scripts/manual/phase0_validation.sh
 scripts/manual/pty_fkey_smoke.py
 scripts/manual/pty_program_smoke.py
+scripts/manual/nested_mux_smoke.py
 scripts/manual/validation_report.sh --self-test
 scripts/manual/validation_report.sh --list-labels
 scripts/manual/release_gate.sh
@@ -80,7 +81,8 @@ nomux action help
 
 Running `nomux` with no sessions shows the start path. With one running NoMux
 workspace it reconnects. With multiple, stale, exited, or unmanaged workspaces
-it shows a lobby-style list.
+it shows a lobby-style list with exact attach, resurrect, cleanup, or backend
+inspection commands.
 
 ## Workspaces
 

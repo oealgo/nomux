@@ -1238,8 +1238,7 @@ fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
             }
         }
         DefaultAction::Lobby(sessions) => {
-            print_sessions(&sessions);
-            print_session_guidance(&sessions);
+            print_lobby(&sessions);
         }
     }
     Ok(())
@@ -1252,7 +1251,7 @@ fn default_action_for_sessions(sessions: Vec<WorkspaceSummary>) -> DefaultAction
         .cloned()
         .collect();
 
-    if normal.is_empty() && !sessions.is_empty() {
+    if normal.len() != sessions.len() && !sessions.is_empty() {
         return DefaultAction::Lobby(sessions);
     }
 
@@ -1282,6 +1281,83 @@ fn print_start_screen() {
     println!("Inspect:");
     println!("  nomux sessions");
     println!("  nomux doctor");
+}
+
+fn print_lobby(sessions: &[WorkspaceSummary]) {
+    if sessions.is_empty() {
+        print_start_screen();
+        return;
+    }
+
+    println!("NoMux workspaces");
+    println!("Run one of the shown commands to continue.");
+    let mut sorted: Vec<_> = sessions.iter().collect();
+    sorted.sort_by(|left, right| {
+        lobby_state_rank(&left.state)
+            .cmp(&lobby_state_rank(&right.state))
+            .then_with(|| left.display_name.cmp(&right.display_name))
+    });
+    for session in sorted {
+        print_lobby_session(session);
+    }
+    println!("New: nomux new [name]");
+    println!("Help: nomux help");
+    print_session_guidance(sessions);
+}
+
+fn lobby_state_rank(state: &ReconciledState) -> u8 {
+    match state {
+        ReconciledState::Normal => 0,
+        ReconciledState::ExitedBackendSession => 1,
+        ReconciledState::StaleMetadata => 2,
+        ReconciledState::UnmanagedBackendSession => 3,
+    }
+}
+
+fn print_lobby_session(session: &WorkspaceSummary) {
+    let panes = session
+        .pane_count
+        .map(|count| format!("{count} {}", pane_label(count)))
+        .unwrap_or_else(|| "unknown panes".to_string());
+    let pane_summary = session.pane_summary.as_deref().unwrap_or("unknown");
+    println!();
+    println!(
+        "{}  {}  {}  {}",
+        session.display_name,
+        state_label(&session.state),
+        panes,
+        pane_summary
+    );
+    match session.state {
+        ReconciledState::Normal => {
+            println!(
+                "  Attach: nomux attach {}",
+                shell_quote(&session.display_name)
+            );
+        }
+        ReconciledState::ExitedBackendSession => {
+            println!(
+                "  Resurrect: nomux attach {}",
+                shell_quote(&session.display_name)
+            );
+            println!(
+                "  Remove backend: nomux kill {} --yes",
+                shell_quote(&session.display_name)
+            );
+        }
+        ReconciledState::StaleMetadata => {
+            println!(
+                "  Clean up: nomux cleanup {} --yes",
+                shell_quote(&session.display_name)
+            );
+        }
+        ReconciledState::UnmanagedBackendSession => {
+            println!(
+                "  Inspect backend: zellij attach {}",
+                shell_quote(&session.backend_session)
+            );
+        }
+    }
 }
 
 fn print_sessions(sessions: &[WorkspaceSummary]) {

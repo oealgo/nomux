@@ -433,7 +433,7 @@ fn default_action_for(sessions: Vec<WorkspaceSummary>) -> DefaultAction {
         .cloned()
         .collect();
 
-    if normal.is_empty() && !sessions.is_empty() {
+    if normal.len() != sessions.len() && !sessions.is_empty() {
         return DefaultAction::Lobby(sessions);
     }
 

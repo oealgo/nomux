@@ -6,9 +6,11 @@ Zellij version, command output, and any confusion found.
 Run `scripts/manual/phase0_validation.sh` first for repeatable non-interactive
 coverage, then run `scripts/manual/pty_fkey_smoke.py` for a bounded automated
 attached-client F-key check and `scripts/manual/pty_program_smoke.py` for a
-bounded automated full-screen pane-program check. These scripts serialize
-through a shared temporary lock because they create real `nomux-*` Zellij
-backend sessions. For each real terminal, SSH, nested multiplexer,
+bounded automated full-screen pane-program check. Run
+`scripts/manual/nested_mux_smoke.py` for bounded nested-mux diagnostics before
+human nested-mux validation. These scripts serialize through a shared temporary
+lock because they create real `nomux-*` Zellij backend sessions. For each real
+terminal, SSH, nested multiplexer,
 physical F-key, or full-screen pane-program run, set up the target environment
 and then generate one prefilled evidence report before testing. Use
 `scripts/manual/validation_report.sh --list-labels` to see the exact labels that
@@ -46,7 +48,7 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 
 | Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | Evidence link |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: SS3 F2; CSI F3/F4/F6 idle close/F7/F8/F10; SS3 F3 caveat | N/A | Partial pass: bounded `vim`, `less`, `htop`, Python REPL, and Node REPL smoke | N/A: bounded smoke only | N/A: bounded smoke only | [2026-06-02 Linux PTY F-Key Action Smoke](validation-log.md#2026-06-02-linux-pty-f-key-action-smoke), [2026-06-02 Linux PTY Pane Program Smoke](validation-log.md#2026-06-02-linux-pty-pane-program-smoke) |
+| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: SS3 F2; CSI F3/F4/F6 idle close/F7/F8/F10; SS3 F3 caveat | Partial pass: bounded tmux lifecycle and Zellij env diagnostic smoke | Partial pass: bounded `vim`, `less`, `htop`, Python REPL, and Node REPL smoke | N/A: bounded smoke only | N/A: bounded smoke only | [2026-06-02 Linux PTY F-Key Action Smoke](validation-log.md#2026-06-02-linux-pty-f-key-action-smoke), [2026-06-02 Linux PTY Pane Program Smoke](validation-log.md#2026-06-02-linux-pty-pane-program-smoke), [2026-06-02 Linux Nested Mux Smoke](validation-log.md#2026-06-02-linux-nested-mux-smoke) |
 | Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | macOS Terminal.app | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | iTerm2 | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
