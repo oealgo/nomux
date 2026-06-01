@@ -45,6 +45,7 @@ required_environments = [
     "Existing Zellij session",
 ]
 supplemental_smoke_environments = {
+    "Bounded SSH smoke",
     "Codex Linux PTY smoke",
 }
 
@@ -259,6 +260,10 @@ def valid_supplemental_row() -> str:
     return "| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: bounded F-key smoke | Partial pass: bounded nested smoke | Partial pass: bounded pane-program smoke | Partial pass: bounded 40x12 PTY smoke | N/A: bounded smoke only | [evidence](validation-log.md#linux-pty-f-key-action-smoke), [evidence](validation-log.md#linux-pty-small-terminal-smoke) |"
 
 
+def valid_ssh_supplemental_row() -> str:
+    return "| Bounded SSH smoke | Partial pass: detached create/list/cleanup over SSH | N/A: bounded smoke only | Partial pass: SSH diagnostic and second-command list smoke | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [evidence](validation-log.md#bounded-ssh-smoke-helper) |"
+
+
 def run_self_test() -> None:
     valid_log = validation_log_text(
         {
@@ -277,20 +282,42 @@ def run_self_test() -> None:
             },
             "Linux PTY F-Key Action Smoke": "Result:\n\n- Overall: Partial pass\n- Release impact: bounded smoke evidence",
             "Linux PTY Small Terminal Smoke": "Result:\n\n- Overall: Partial pass\n- Release impact: bounded smoke evidence",
+            "Bounded SSH Smoke Helper": "Result:\n\n- Overall: Partial pass\n- Release impact: bounded smoke evidence",
         }
     )
     assert (
         validate_matrix_text(
-            matrix_text([valid_supplemental_row(), *[valid_required_row(env) for env in required_environments]]),
+            matrix_text(
+                [
+                    valid_supplemental_row(),
+                    valid_ssh_supplemental_row(),
+                    *[valid_required_row(env) for env in required_environments],
+                ]
+            ),
             supplemental_valid_log,
         )
         == []
     )
 
-    supplemental_pass_rows = [valid_supplemental_row(), *[valid_required_row(env) for env in required_environments]]
+    supplemental_pass_rows = [
+        valid_supplemental_row(),
+        valid_ssh_supplemental_row(),
+        *[valid_required_row(env) for env in required_environments],
+    ]
     supplemental_pass_rows[0] = "| Codex Linux PTY smoke | Pass | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#linux-pty-f-key-action-smoke) |"
     supplemental_pass_errors = "\n".join(validate_matrix_text(matrix_text(supplemental_pass_rows), valid_log))
     assert "Codex Linux PTY smoke / supplemental row must remain bounded smoke evidence" in supplemental_pass_errors
+
+    ssh_supplemental_pass_rows = [
+        valid_supplemental_row(),
+        valid_ssh_supplemental_row(),
+        *[valid_required_row(env) for env in required_environments],
+    ]
+    ssh_supplemental_pass_rows[1] = "| Bounded SSH smoke | Pass | N/A: bounded smoke only | Pass | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [evidence](validation-log.md#bounded-ssh-smoke-helper) |"
+    ssh_supplemental_pass_errors = "\n".join(
+        validate_matrix_text(matrix_text(ssh_supplemental_pass_rows), supplemental_valid_log)
+    )
+    assert "Bounded SSH smoke / supplemental row must remain bounded smoke evidence" in ssh_supplemental_pass_errors
 
     partial_rows = [valid_required_row(env) for env in required_environments]
     partial_rows[0] = "| Linux local terminal | Partial pass: create only | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#linux) |"

@@ -70,6 +70,8 @@ tests, and source files.
   `scripts/manual/nested_mux_smoke.py`.
 - [x] Add repeatable bounded small-terminal PTY smoke:
   `scripts/manual/pty_small_terminal_smoke.py`.
+- [x] Add repeatable bounded SSH preflight smoke:
+  `scripts/manual/ssh_smoke.py`.
 - [x] Add physical F-key byte capture helper:
   `scripts/manual/function_key_probe.py`.
 - [x] Add release-readiness gate for incomplete dogfood matrix rows:
@@ -1274,6 +1276,8 @@ Tip: Press NoMux for actions. Use NoMux d to detach safely.
 - [x] Add repeatable manual validation artifacts:
   - `scripts/manual/phase0_validation.sh`,
   - `scripts/manual/ssh_validation.md`.
+- [x] Add bounded automated SSH preflight:
+  - `scripts/manual/ssh_smoke.py`.
 - [x] Run the non-interactive validation matrix on Linux local terminal.
 - [ ] Run the attached-interactive validation matrix on Linux local terminal.
 - [ ] Run the full validation matrix on macOS Terminal.app.

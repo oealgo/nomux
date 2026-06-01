@@ -6,7 +6,26 @@ cd "$repo_root"
 
 nomux_bin="${NOMUX_BIN:-target/debug/nomux}"
 run_label="${NOMUX_VALIDATION_LABEL:-manual validation}"
-run_timestamp="$(date '+%Y-%m-%d %H%M%S %Z')"
+allow_custom_label="${NOMUX_VALIDATION_ALLOW_CUSTOM_LABEL:-0}"
+append_log=0
+self_test=0
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/manual/validation_report.sh [options]
+
+Generate a dogfood validation report skeleton for one required matrix row.
+
+Options:
+  --label <name>        Required-row label to generate. See --list-labels.
+  --nomux-bin <path>   NoMux binary to exercise. Default: NOMUX_BIN or target/debug/nomux.
+  --append-log         Append the generated report to docs/validation-log.md.
+  --allow-custom-label Allow exploratory labels outside the required matrix.
+  --list-labels        Print required dogfood matrix labels.
+  --self-test          Run script self-tests.
+  -h, --help           Show this help.
+USAGE
+}
 
 known_validation_labels() {
   cat <<'LABELS'
@@ -29,10 +48,55 @@ is_known_validation_label() {
   return 1
 }
 
-if [[ "${1:-}" == "--list-labels" ]]; then
-  known_validation_labels
-  exit 0
-fi
+parse_args() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --label)
+        if [[ -z "${2:-}" ]]; then
+          echo "ERROR: --label requires a value" >&2
+          exit 2
+        fi
+        run_label="$2"
+        shift 2
+        ;;
+      --nomux-bin)
+        if [[ -z "${2:-}" ]]; then
+          echo "ERROR: --nomux-bin requires a value" >&2
+          exit 2
+        fi
+        nomux_bin="$2"
+        shift 2
+        ;;
+      --append-log)
+        append_log=1
+        shift
+        ;;
+      --allow-custom-label)
+        allow_custom_label=1
+        shift
+        ;;
+      --list-labels)
+        known_validation_labels
+        exit 0
+        ;;
+      --self-test)
+        self_test=1
+        shift
+        ;;
+      -h | --help)
+        usage
+        exit 0
+        ;;
+      *)
+        echo "ERROR: unknown option: $1" >&2
+        usage >&2
+        exit 2
+        ;;
+    esac
+  done
+}
+
+parse_args "$@"
 
 slugify() {
   printf '%s' "$1" \
@@ -45,10 +109,6 @@ matrix_cell_text() {
     | tr '\r\n' '  ' \
     | sed -E 's/[[:space:]]+/ /g; s/ *\| */ \/ /g; s/^ +//; s/ +$//'
 }
-
-report_heading="${run_timestamp} ${run_label}"
-report_anchor="$(slugify "$report_heading")"
-matrix_environment_cell="$(matrix_cell_text "$run_label")"
 
 matrix_result_cells() {
   case "$run_label" in
@@ -72,7 +132,18 @@ scope_note() {
   esac
 }
 
-if [[ "${1:-}" == "--self-test" ]]; then
+append_report() {
+  local report_text="$1"
+  local validation_log="${NOMUX_VALIDATION_LOG:-docs/validation-log.md}"
+  if [[ -s "$validation_log" ]]; then
+    printf '\n%s\n' "$report_text" >> "$validation_log"
+  else
+    printf '%s\n' "$report_text" >> "$validation_log"
+  fi
+  printf 'Appended validation report to %s\n' "$validation_log" >&2
+}
+
+run_self_test() {
   is_known_validation_label "Linux local terminal"
   is_known_validation_label "iTerm2"
   ! is_known_validation_label "Mac terminal"
@@ -90,16 +161,26 @@ if [[ "${1:-}" == "--self-test" ]]; then
   run_label="Linux local terminal"
   [[ "$(scope_note)" == *"separate required rows"* ]]
 
+  local tmp_log
+  tmp_log="$(mktemp)"
+  NOMUX_VALIDATION_LOG="$tmp_log" append_report "self-test body" 2>/dev/null
+  [[ "$(cat "$tmp_log")" == "self-test body" ]]
+  rm -f "$tmp_log"
+
   printf 'validation_report self-test ok\n'
+}
+
+if [[ "$self_test" == "1" ]]; then
+  run_self_test
   exit 0
 fi
 
-if ! is_known_validation_label "$run_label" && [[ "${NOMUX_VALIDATION_ALLOW_CUSTOM_LABEL:-}" != "1" ]]; then
+if ! is_known_validation_label "$run_label" && [[ "$allow_custom_label" != "1" ]]; then
   {
     echo "ERROR: unknown validation label: $run_label"
     echo "Use one of:"
     known_validation_labels | sed 's/^/  - /'
-    echo "For exploratory non-matrix evidence, set NOMUX_VALIDATION_ALLOW_CUSTOM_LABEL=1."
+    echo "For exploratory non-matrix evidence, pass --allow-custom-label or set NOMUX_VALIDATION_ALLOW_CUSTOM_LABEL=1."
   } >&2
   exit 2
 fi
@@ -126,6 +207,16 @@ print_env_value() {
     printf -- '- `%s`: unset\n' "$name"
   fi
 }
+
+generate_report() {
+local run_timestamp
+local report_heading
+local report_anchor
+local matrix_environment_cell
+run_timestamp="$(date '+%Y-%m-%d %H%M%S %Z')"
+report_heading="${run_timestamp} ${run_label}"
+report_anchor="$(slugify "$report_heading")"
+matrix_environment_cell="$(matrix_cell_text "$run_label")"
 
 cat <<REPORT
 ## ${report_heading}
@@ -249,3 +340,11 @@ leave \`Fail\`, \`Blocked\`, \`Partial\`, \`Evidence only\`, \`TODO\`, or
 \`\`\`
 
 REPORT
+}
+
+report_text="$(generate_report)"
+if [[ "$append_log" == "1" ]]; then
+  append_report "$report_text"
+else
+  printf '%s\n' "$report_text"
+fi

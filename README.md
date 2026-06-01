@@ -34,19 +34,21 @@ scripts/manual/pty_fkey_smoke.py
 scripts/manual/pty_program_smoke.py
 scripts/manual/nested_mux_smoke.py
 scripts/manual/pty_small_terminal_smoke.py
+scripts/manual/ssh_smoke.py --host user@example.com --remote-dir /path/to/nomux
 scripts/manual/validation_report.sh --self-test
 scripts/manual/validation_report.sh --list-labels
 scripts/manual/release_gate.sh
-NOMUX_VALIDATION_LABEL="<environment name>" \
-  scripts/manual/validation_report.sh >> docs/validation-log.md
+scripts/manual/validation_report.sh --label "<environment name>" --append-log
 ```
 
 Validators that create real Zellij sessions serialize through a shared
 temporary lock so their global backend state cannot contaminate each other.
 
-The PTY smokes are bounded automated attached-client checks; they do not replace
-real terminal, SSH, nested mux, physical F-key, copy/scrollback, and human
-discoverability checks. Complete `scripts/manual/ssh_validation.md` for those
+The PTY and SSH smokes are bounded automated checks; they do not replace real
+terminal, SSH, nested mux, physical F-key, copy/scrollback, and human
+discoverability checks. The SSH smoke is a preflight for remote diagnostics and
+detached workspace lifecycle only; it does not satisfy the required `SSH to
+Linux host` matrix row. Complete `scripts/manual/ssh_validation.md` for those
 environments.
 Track coverage in `docs/dogfood-matrix.md` and record results in
 `docs/validation-log.md`. `scripts/manual/release_gate.sh` must fail until
@@ -55,6 +57,8 @@ marked `Scoped:` with a matching validation-log decision, and the linked
 evidence section must exist with no remaining `TODO`s. Use
 `scripts/manual/validation_report.sh --self-test` and
 `scripts/manual/release_gate.sh --self-test` to verify the report and gate logic.
+Use `scripts/manual/validation_report.sh --help` for the explicit label,
+custom-label, binary, and append options.
 Use `scripts/manual/function_key_probe.py` during manual runs to capture the
 actual F-key byte sequences sent by the terminal.
 

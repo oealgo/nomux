@@ -91,6 +91,58 @@ Observed:
 - The supplemental Codex PTY smoke row is marked `N/A` for out-of-scope cells
   so it does not block the release gate by itself.
 
+## 2026-06-02 Bounded SSH Smoke Helper
+
+Result:
+
+- Overall: Partial pass for helper self-test and dry-run coverage only; live
+  SSH host execution was not run in this environment.
+- Release impact: improves repeatability of SSH preflight checks, but does not
+  close the required `SSH to Linux host` validation row.
+
+Environment:
+
+- OS environment: Linux non-interactive test run
+- NoMux commit before helper change: `b2c2d49`
+- Helper: `scripts/manual/ssh_smoke.py`
+- Report generator: `scripts/manual/validation_report.sh`
+
+Commands:
+
+```bash
+python3 -m py_compile scripts/manual/ssh_smoke.py
+cargo test --test manual_validation_scripts ssh_smoke -- --nocapture
+scripts/manual/ssh_smoke.py --self-test
+scripts/manual/ssh_smoke.py --dry-run --host example.invalid --remote-dir /srv/nomux --workspace ssh-doc-smoke
+scripts/manual/validation_report.sh --self-test
+scripts/manual/validation_report.sh --label "Linux local terminal" --nomux-bin target/debug/nomux
+scripts/manual/release_gate.sh --self-test
+```
+
+Observed:
+
+- The helper documents that it is a bounded SSH environment smoke and does not
+  replace human-attached SSH validation.
+- Dry-run output prints the target host, remote repo directory, workspace name,
+  and planned checks without opening an SSH connection.
+- The live helper path is designed to use a remote temporary `NOMUX_HOME`,
+  assert `nomux doctor` reports `ssh=true`, create a detached workspace, list it
+  from a separate SSH command, and clean it up.
+- `validation_report.sh` supports explicit `--label`, `--nomux-bin`,
+  `--allow-custom-label`, and `--append-log` options so validators do not have
+  to rely on environment variables and shell redirection for required row
+  evidence.
+- The release gate self-test now covers `Bounded SSH smoke` as a supplemental
+  row and rejects attempts to promote that row to `Pass`.
+
+Remaining validation:
+
+- Run the helper against a real Linux SSH host that already has the same commit
+  built.
+- Run the human-attached `SSH to Linux host` checklist, including physical
+  function-key bytes, disconnect/reconnect behavior, copy/scrollback,
+  full-screen program behavior, nested mux behavior, and discoverability.
+
 ## 2026-06-02 Linux PTY F-Key Action Smoke
 
 Result:

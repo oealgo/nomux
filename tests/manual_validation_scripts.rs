@@ -1,5 +1,6 @@
 use assert_cmd::Command;
 use predicates::str::contains;
+use std::fs;
 
 #[test]
 fn pty_program_smoke_self_test_documents_required_program_classes() {
@@ -76,4 +77,82 @@ fn pty_small_terminal_smoke_dry_run_prints_requested_dimensions() {
     .assert()
     .success()
     .stdout(contains("small terminal dimensions=36x10"));
+}
+
+#[test]
+fn ssh_smoke_self_test_documents_bounded_scope() {
+    let mut cmd = Command::new("python3");
+    cmd.args(["scripts/manual/ssh_smoke.py", "--self-test"])
+        .assert()
+        .success()
+        .stdout(contains("ssh_smoke self-test ok"))
+        .stdout(contains("bounded SSH environment smoke"))
+        .stdout(contains("does not replace human-attached SSH validation"));
+}
+
+#[test]
+fn ssh_smoke_dry_run_prints_remote_plan_without_connecting() {
+    let mut cmd = Command::new("python3");
+    cmd.args([
+        "scripts/manual/ssh_smoke.py",
+        "--dry-run",
+        "--host",
+        "example.invalid",
+        "--remote-dir",
+        "/srv/nomux",
+        "--workspace",
+        "ssh-doc-smoke",
+    ])
+    .assert()
+    .success()
+    .stdout(contains("host=example.invalid"))
+    .stdout(contains("remote_dir=/srv/nomux"))
+    .stdout(contains("workspace=ssh-doc-smoke"))
+    .stdout(contains(
+        "checks: doctor ssh warning, detached create, second-connection sessions, cleanup",
+    ));
+}
+
+#[test]
+fn validation_report_label_generates_required_row_scope() {
+    let mut cmd = Command::new("scripts/manual/validation_report.sh");
+    cmd.args([
+        "--label",
+        "SSH to Linux host",
+        "--nomux-bin",
+        "target/debug/nomux",
+    ])
+    .assert()
+    .success()
+    .stdout(contains("SSH to Linux host"))
+    .stdout(contains(
+        "This row must record its own SSH/nested reconnect result",
+    ))
+    .stdout(contains(
+        "| SSH to Linux host | TODO | TODO | TODO | TODO | TODO | TODO |",
+    ));
+}
+
+#[test]
+fn validation_report_append_log_writes_requested_file() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let log_path = temp_dir.path().join("validation-log.md");
+
+    let mut cmd = Command::new("scripts/manual/validation_report.sh");
+    cmd.args([
+        "--label",
+        "Linux local terminal",
+        "--nomux-bin",
+        "target/debug/nomux",
+        "--append-log",
+    ])
+    .env("NOMUX_VALIDATION_LOG", &log_path)
+    .assert()
+    .success()
+    .stderr(contains("Appended validation report"))
+    .stdout("");
+
+    let text = fs::read_to_string(log_path).unwrap();
+    assert!(text.contains("Linux local terminal"));
+    assert!(text.contains("| Linux local terminal | TODO | TODO | N/A | TODO | TODO | TODO |"));
 }

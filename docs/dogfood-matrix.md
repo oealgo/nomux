@@ -9,17 +9,18 @@ attached-client F-key check and `scripts/manual/pty_program_smoke.py` for a
 bounded automated full-screen pane-program check. Run
 `scripts/manual/nested_mux_smoke.py` for bounded nested-mux diagnostics, and
 `scripts/manual/pty_small_terminal_smoke.py` for a bounded narrow PTY check
-before human small-terminal validation. These scripts serialize through a
-shared temporary lock because they create real `nomux-*` Zellij backend
-sessions. For each real terminal, SSH, nested multiplexer,
+before human small-terminal validation. If a remote Linux host is available,
+run `scripts/manual/ssh_smoke.py --host <host> --remote-dir <repo>` as a bounded
+SSH preflight for `doctor`, detached create/list, and cleanup behavior. These
+scripts serialize through a shared temporary lock because they create real
+`nomux-*` Zellij backend sessions. For each real terminal, SSH, nested multiplexer,
 physical F-key, or full-screen pane-program run, set up the target environment
 and then generate one prefilled evidence report before testing. Use
 `scripts/manual/validation_report.sh --list-labels` to see the exact labels that
 match required matrix rows:
 
 ```bash
-NOMUX_VALIDATION_LABEL="<environment name>" \
-  scripts/manual/validation_report.sh >> docs/validation-log.md
+scripts/manual/validation_report.sh --label "<environment name>" --append-log
 ```
 
 Then use `scripts/manual/ssh_validation.md` for the interactive checklist and
@@ -50,6 +51,7 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 | Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | Evidence link |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: SS3 F2; CSI F3/F4/F6 idle close/F7/F8/F10; SS3 F3 caveat | Partial pass: bounded tmux lifecycle and Zellij env diagnostic smoke | Partial pass: bounded `vim`, `less`, `htop`, Python REPL, and Node REPL smoke | Partial pass: bounded 40x12 PTY smoke | N/A: bounded smoke only | [2026-06-02 Linux PTY F-Key Action Smoke](validation-log.md#2026-06-02-linux-pty-f-key-action-smoke), [2026-06-02 Linux PTY Pane Program Smoke](validation-log.md#2026-06-02-linux-pty-pane-program-smoke), [2026-06-02 Linux Nested Mux Smoke](validation-log.md#2026-06-02-linux-nested-mux-smoke), [2026-06-02 Linux PTY Small Terminal Smoke](validation-log.md#2026-06-02-linux-pty-small-terminal-smoke) |
+| Bounded SSH smoke | Partial pass: helper self-test/dry-run only; live SSH not run | N/A: bounded smoke only | Partial pass: helper self-test/dry-run only; live SSH not run | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [2026-06-02 Bounded SSH Smoke Helper](validation-log.md#2026-06-02-bounded-ssh-smoke-helper) |
 | Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | macOS Terminal.app | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | iTerm2 | Not run | Not run | N/A | Not run | Not run | Not run | TODO |

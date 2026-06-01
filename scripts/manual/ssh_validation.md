@@ -27,6 +27,18 @@ scripts/manual/nested_mux_smoke.py
 scripts/manual/pty_small_terminal_smoke.py
 ```
 
+- If a remote Linux host is available, run the bounded SSH smoke as a preflight.
+  The remote directory must already contain the same NoMux commit and a built
+  `target/debug/nomux`; the helper does not copy files or build on the remote
+  host. This checks remote `doctor` SSH diagnostics plus detached
+  create/list/cleanup across separate SSH commands. It does not satisfy the
+  required `SSH to Linux host` row, physical F-key bytes, disconnect/reconnect
+  ergonomics, copy/scrollback, or human discoverability:
+
+```bash
+scripts/manual/ssh_smoke.py --host user@example.com --remote-dir /path/to/nomux
+```
+
 - Capture preflight evidence for the generated report. Prefer running this
   inside a terminal transcript such as `script` when available:
 
@@ -65,8 +77,7 @@ target/debug/nomux doctor
   environment labels:
 
 ```bash
-NOMUX_VALIDATION_LABEL="<environment name>" \
-  scripts/manual/validation_report.sh >> docs/validation-log.md
+scripts/manual/validation_report.sh --label "<environment name>" --append-log
 ```
 
 ## Local Interactive Terminal
