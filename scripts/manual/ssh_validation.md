@@ -24,6 +24,7 @@ zellij --version
 scripts/manual/pty_fkey_smoke.py
 scripts/manual/pty_program_smoke.py
 scripts/manual/nested_mux_smoke.py
+scripts/manual/pty_small_terminal_smoke.py
 ```
 
 - Capture preflight evidence for the generated report. Prefer running this

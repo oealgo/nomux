@@ -51,3 +51,29 @@ fn nested_mux_smoke_dry_run_lists_skipped_unavailable_muxes() {
     .success()
     .stdout(contains("skip definitely-not-installed-mux: not found"));
 }
+
+#[test]
+fn pty_small_terminal_smoke_self_test_documents_dimensions() {
+    let mut cmd = Command::new("python3");
+    cmd.args(["scripts/manual/pty_small_terminal_smoke.py", "--self-test"])
+        .assert()
+        .success()
+        .stdout(contains("pty_small_terminal_smoke self-test ok"))
+        .stdout(contains("40x12"));
+}
+
+#[test]
+fn pty_small_terminal_smoke_dry_run_prints_requested_dimensions() {
+    let mut cmd = Command::new("python3");
+    cmd.args([
+        "scripts/manual/pty_small_terminal_smoke.py",
+        "--dry-run",
+        "--cols",
+        "36",
+        "--rows",
+        "10",
+    ])
+    .assert()
+    .success()
+    .stdout(contains("small terminal dimensions=36x10"));
+}

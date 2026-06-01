@@ -174,7 +174,15 @@ def run_tmux_probe(
                 f"{shell_quote(nomux_bin)} doctor > {shell_quote(str(output))} 2>&1",
                 f"{shell_quote(nomux_bin)} new --layout simple --detach nested-tmux >> {shell_quote(str(output))} 2>&1",
                 f"{shell_quote(nomux_bin)} sessions >> {shell_quote(str(output))} 2>&1",
-                f"{shell_quote(nomux_bin)} kill nested-tmux --yes >> {shell_quote(str(output))} 2>&1",
+                "for attempt in 1 2 3 4 5; do",
+                f"  if {shell_quote(nomux_bin)} kill nested-tmux --yes >> {shell_quote(str(output))} 2>&1; then",
+                "    break",
+                "  fi",
+                "  if [ \"$attempt\" = 5 ]; then",
+                "    exit 1",
+                "  fi",
+                "  sleep 1",
+                "done",
                 f"{tmux_bin} wait-for -S {session_name}-done",
             ]
         )

@@ -68,6 +68,8 @@ tests, and source files.
   `scripts/manual/pty_program_smoke.py`.
 - [x] Add repeatable bounded nested-mux smoke:
   `scripts/manual/nested_mux_smoke.py`.
+- [x] Add repeatable bounded small-terminal PTY smoke:
+  `scripts/manual/pty_small_terminal_smoke.py`.
 - [x] Add physical F-key byte capture helper:
   `scripts/manual/function_key_probe.py`.
 - [x] Add release-readiness gate for incomplete dogfood matrix rows:

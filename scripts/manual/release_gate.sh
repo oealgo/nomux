@@ -256,7 +256,7 @@ def valid_required_row(env: str) -> str:
 
 
 def valid_supplemental_row() -> str:
-    return "| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: bounded F-key smoke | Partial pass: bounded nested smoke | Partial pass: bounded pane-program smoke | N/A: bounded smoke only | N/A: bounded smoke only | [evidence](validation-log.md#linux-pty-f-key-action-smoke) |"
+    return "| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: bounded F-key smoke | Partial pass: bounded nested smoke | Partial pass: bounded pane-program smoke | Partial pass: bounded 40x12 PTY smoke | N/A: bounded smoke only | [evidence](validation-log.md#linux-pty-f-key-action-smoke), [evidence](validation-log.md#linux-pty-small-terminal-smoke) |"
 
 
 def run_self_test() -> None:
@@ -268,6 +268,24 @@ def run_self_test() -> None:
     )
     valid_text = matrix_text([valid_required_row(env) for env in required_environments])
     assert validate_matrix_text(valid_text, valid_log) == []
+
+    supplemental_valid_log = validation_log_text(
+        {
+            **{
+                env: "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+                for env in required_environments
+            },
+            "Linux PTY F-Key Action Smoke": "Result:\n\n- Overall: Partial pass\n- Release impact: bounded smoke evidence",
+            "Linux PTY Small Terminal Smoke": "Result:\n\n- Overall: Partial pass\n- Release impact: bounded smoke evidence",
+        }
+    )
+    assert (
+        validate_matrix_text(
+            matrix_text([valid_supplemental_row(), *[valid_required_row(env) for env in required_environments]]),
+            supplemental_valid_log,
+        )
+        == []
+    )
 
     supplemental_pass_rows = [valid_supplemental_row(), *[valid_required_row(env) for env in required_environments]]
     supplemental_pass_rows[0] = "| Codex Linux PTY smoke | Pass | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#linux-pty-f-key-action-smoke) |"

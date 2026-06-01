@@ -938,3 +938,45 @@ Result:
 - The real release gate still blocks on the required human-attached matrix
   rows, so bounded smoke evidence cannot accidentally make the MVP look
   release-ready.
+
+## 2026-06-02 Linux PTY Small Terminal Smoke
+
+Environment:
+
+- Host: Codex Linux PTY
+- Helper: `scripts/manual/pty_small_terminal_smoke.py`
+- PTY dimensions: 40 columns x 12 rows
+- Scope: bounded automated narrow PTY smoke, not human-attached small-terminal
+  validation
+
+Commands:
+
+```bash
+cargo test --test manual_validation_scripts
+scripts/manual/pty_small_terminal_smoke.py --self-test
+scripts/manual/pty_small_terminal_smoke.py --dry-run --cols 36 --rows 10
+scripts/manual/pty_small_terminal_smoke.py
+```
+
+Observed output summary:
+
+```text
+small terminal dimensions=40x12
+send F10 CSI
+pty-small-terminal-smoke	running	...	2 panes	shell, actions
+PTY small-terminal smoke passed.
+```
+
+Result:
+
+- Overall: Partial pass
+- Release impact: reduces small-terminal regression risk, but does not close
+  the real-terminal small-width matrix rows.
+- The 40x12 attached PTY showed a NoMux/action cue, accepted the `F10` detach
+  sequence, and left the workspace listed as running before cleanup.
+
+Remaining manual validation:
+
+- Real terminal resizing and visual legibility.
+- Physical F-key delivery at narrow sizes.
+- Copy/scrollback behavior in real terminal emulators while narrow.

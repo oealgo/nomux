@@ -33,6 +33,7 @@ scripts/manual/phase0_validation.sh
 scripts/manual/pty_fkey_smoke.py
 scripts/manual/pty_program_smoke.py
 scripts/manual/nested_mux_smoke.py
+scripts/manual/pty_small_terminal_smoke.py
 scripts/manual/validation_report.sh --self-test
 scripts/manual/validation_report.sh --list-labels
 scripts/manual/release_gate.sh
@@ -40,7 +41,7 @@ NOMUX_VALIDATION_LABEL="<environment name>" \
   scripts/manual/validation_report.sh >> docs/validation-log.md
 ```
 
-The two validators that create real Zellij sessions serialize through a shared
+Validators that create real Zellij sessions serialize through a shared
 temporary lock so their global backend state cannot contaminate each other.
 
 The PTY smokes are bounded automated attached-client checks; they do not replace
