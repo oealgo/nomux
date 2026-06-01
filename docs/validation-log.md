@@ -44,3 +44,53 @@ Remaining manual validation:
 - Existing tmux session.
 - Existing Zellij session.
 - Full-screen pane programs (`nvim`, `less`, `htop`, REPL).
+
+## 2026-06-01 Diagnostics And Stale Cleanup
+
+Environment:
+
+- OS environment: Linux container/local terminal
+- Backend: `zellij 0.43.1`
+- NoMux state: isolated temporary `NOMUX_HOME`
+
+Diagnostics commands:
+
+```bash
+NO_COLOR=1 TERM=dumb TMUX=/tmp/tmux \
+  SSH_CONNECTION='127.0.0.1 123 127.0.0.1 22' \
+  NOMUX_HOME="$tmp_home" target/debug/nomux doctor
+
+printf '[ui]\nunicode = "ascii"\n' > "$tmp_home/config.toml"
+NOMUX_HOME="$tmp_home" target/debug/nomux doctor
+```
+
+Result:
+
+- `doctor` reported Zellij `0.43.1`.
+- Missing config and metadata were described as defaults/first-run creation.
+- `TERM=dumb`, `NO_COLOR`, SSH, and tmux were reflected in terminal warnings.
+- `unicode = "ascii"` config parsed successfully.
+
+Stale cleanup commands:
+
+```bash
+NOMUX_HOME="$tmp_home" target/debug/nomux start monitor --detach
+zellij kill-session "$backend_session"
+NOMUX_HOME="$tmp_home" target/debug/nomux sessions
+NOMUX_HOME="$tmp_home" target/debug/nomux cleanup monitor --yes
+NOMUX_HOME="$tmp_home" target/debug/nomux sessions
+```
+
+Result:
+
+- After external backend kill, `nomux sessions` showed `monitor` as `stale`.
+- The sessions output printed the cleanup command.
+- `nomux cleanup monitor --yes` removed metadata.
+- A following `nomux sessions` showed no workspaces.
+
+Still not validated in this environment:
+
+- macOS Terminal.app or iTerm2.
+- True remote SSH.
+- Interactive Zellij attach/detach in a human terminal.
+- Full-screen pane programs (`nvim`, `less`, `htop`, REPL).
