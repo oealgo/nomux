@@ -376,6 +376,26 @@ fn action_bar_uses_ascii_when_config_requests_it() {
 }
 
 #[test]
+fn action_bar_remains_keyboard_first_when_mouse_is_disabled() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        "[ui]\nmouse = \"disabled\"\n",
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "bar", "--width", "80"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("F2 New"))
+        .stdout(contains("F10 Detach"))
+        .stdout(contains("click").not());
+}
+
+#[test]
 fn pane_action_requires_attached_zellij_client() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir(Some("nomux-running\n"));

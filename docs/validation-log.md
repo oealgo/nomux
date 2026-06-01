@@ -215,6 +215,22 @@ Result:
 - `nomux pane preset run <name>` and `nomux preset run <name>` open either a
   new shell pane or a direct-argv command pane without implicit `sh -lc`.
 
+## 2026-06-01 Mouse Action Bar Decision
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke action_bar_remains_keyboard_first_when_mouse_is_disabled
+```
+
+Result:
+
+- With `ui.mouse = "disabled"`, `nomux action bar` still exposes keyboard-first
+  labels such as `F2 New` and `F10 Detach`.
+- The current CLI-rendered action bar does not claim clickable behavior.
+- True mouse-click dispatch requires an in-session Zellij plugin or equivalent
+  event receiver; it is deferred until that plugin is justified and scoped.
+
 ## 2026-06-01 Phase 2 Workflow Smoke
 
 Environment:

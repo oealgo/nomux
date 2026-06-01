@@ -1300,18 +1300,23 @@ unicode = "ascii"
 **Checklist:**
 
 - [x] Add fuzzy command palette.
-- [ ] Add mouse-clickable action bar where reliable.
+- [x] Evaluate mouse-clickable action bar where reliable: current CLI-rendered
+  action bar cannot receive mouse events, so true clickable actions require a
+  future in-session plugin. Keyboard-first controls remain the supported Phase
+  3 path.
 - [x] Add layout switching previews.
 - [x] Add command history.
 - [x] Add saved pane presets.
 - [x] Add richer session info.
 - [x] Add better contextual help pages.
-- [ ] If a plugin is required, keep it small and documented.
+- [x] If a plugin is required, keep it small and documented: no plugin is
+  required for the current Phase 3 CLI surfaces; a future mouse plugin must be
+  limited to rendering/click dispatch and must not become a daemon substitute.
 
 **Tests:**
 
 - [x] Fuzzy search ranking tests.
-- [ ] Mouse disabled fallback tests.
+- [x] Mouse disabled fallback tests.
 - [x] Help content snapshot tests.
 - [ ] Manual tests in SSH and small terminals.
 

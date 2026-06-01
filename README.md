@@ -231,6 +231,9 @@ Default in-session keys:
 - `F8`: zoom/unzoom focused pane,
 - `F10`: detach.
 
+Mouse support is optional. The current action bar is keyboard-first; it does
+not expose clickable actions until a reliable in-session event receiver exists.
+
 Use:
 
 ```bash
