@@ -92,6 +92,13 @@ print_plan() {
   echo "After this preflight, run scripts/manual/ssh_validation.md in real target terminals."
 }
 
+run_step() {
+  local printable="$1"
+  shift
+  printf '\n$ %s\n' "$printable"
+  "$@"
+}
+
 if [[ "$self_test" == "1" ]]; then
   plan="$(print_plan)"
   grep -Fq "scripts/manual/phase0_validation.sh" <<<"$plan"
@@ -112,11 +119,18 @@ if [[ "$dry_run" == "1" ]]; then
 fi
 
 print_plan
-for command in "${commands[@]}"; do
-  printf '\n$ %s\n' "$command"
-  # shellcheck disable=SC2086
-  eval "$command"
-done
+run_step "scripts/manual/phase0_validation.sh" scripts/manual/phase0_validation.sh
+run_step "scripts/manual/pty_fkey_smoke.py" scripts/manual/pty_fkey_smoke.py
+run_step "scripts/manual/pty_program_smoke.py" scripts/manual/pty_program_smoke.py
+run_step "scripts/manual/nested_mux_smoke.py" scripts/manual/nested_mux_smoke.py
+run_step "scripts/manual/pty_small_terminal_smoke.py" scripts/manual/pty_small_terminal_smoke.py
+run_step "scripts/manual/validation_report.sh --self-test" scripts/manual/validation_report.sh --self-test
+run_step "scripts/manual/release_gate.sh --self-test" scripts/manual/release_gate.sh --self-test
+if [[ -n "$ssh_host" ]]; then
+  run_step \
+    "scripts/manual/ssh_smoke.py --host $(printf '%q' "$ssh_host") --remote-dir $(printf '%q' "$ssh_remote_dir")" \
+    scripts/manual/ssh_smoke.py --host "$ssh_host" --remote-dir "$ssh_remote_dir"
+fi
 
 cat <<'NEXT'
 
