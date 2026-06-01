@@ -1223,6 +1223,7 @@ Tip: Press NoMux for actions. Use NoMux d to detach safely.
 - [ ] Run the attached-interactive validation matrix on Linux local terminal.
 - [ ] Run the full validation matrix on macOS terminal.
 - [ ] Run SSH validation against a Linux host.
+  - Checklist: `scripts/manual/ssh_validation.md`.
 - [ ] Test terminals:
   - GNOME Terminal or equivalent,
   - iTerm2 or Terminal.app on macOS,
