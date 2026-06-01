@@ -36,6 +36,45 @@ Result:
 - Future daemon triggers, privacy boundaries, lifecycle behavior, and graceful
   degradation requirements are documented before any daemon work begins.
 
+## 2026-06-01 Manual Validation Artifacts
+
+Created:
+
+```text
+scripts/manual/phase0_validation.sh
+scripts/manual/ssh_validation.md
+```
+
+Executed:
+
+```bash
+scripts/manual/phase0_validation.sh
+```
+
+Environment:
+
+- OS environment: Linux container/local terminal
+- Backend: `zellij 0.43.1`
+- NoMux state: isolated temporary `NOMUX_HOME`
+
+Result:
+
+- Built the binary with `cargo build`.
+- Verified `nomux version`, default no-session start path, `doctor`, `NO_COLOR`
+  plus `TERM=dumb`, layout list/preview, saved command listing/picker, pane
+  preset listing, palette queries, and compact ASCII action bar output.
+- Created detached `phase0-dev` and `monitor` workspaces with the real backend.
+- `nomux sessions` showed both workspaces as running with pane summaries.
+- `nomux kill ... --yes` cleaned up both workspaces and the final session list
+  was empty.
+
+Still requires human-attached validation:
+
+- physical F2/F3/F4/F5/F6/F7/F8/F10 behavior,
+- SSH reconnect after disconnect,
+- nested tmux/Zellij behavior,
+- full-screen pane programs such as `nvim`, `less`, `htop`, and REPLs.
+
 ## 2026-06-01 Linux Local Backend Smoke
 
 Environment:

@@ -41,6 +41,8 @@ below are retained as implementation history; the real open work is:
 - complete manual terminal validation from Phase 1.5,
 - validate SSH, small terminals, and nested mux behavior with a human-attached
   session,
+- use `scripts/manual/phase0_validation.sh` and
+  `scripts/manual/ssh_validation.md` as the repeatable validation path,
 - keep Phase 4 closed as "no daemon now" unless the criteria in
   `prompts/daemon-decision.md` become true,
 - avoid starting sync/team/commercial work until the local terminal core has
@@ -1214,7 +1216,11 @@ Tip: Press NoMux for actions. Use NoMux d to detach safely.
 
 **Checklist:**
 
-- [ ] Run the full validation matrix on Linux local terminal.
+- [x] Add repeatable manual validation artifacts:
+  - `scripts/manual/phase0_validation.sh`,
+  - `scripts/manual/ssh_validation.md`.
+- [x] Run the non-interactive validation matrix on Linux local terminal.
+- [ ] Run the attached-interactive validation matrix on Linux local terminal.
 - [ ] Run the full validation matrix on macOS terminal.
 - [ ] Run SSH validation against a Linux host.
 - [ ] Test terminals:
