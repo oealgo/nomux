@@ -73,14 +73,15 @@ Manual Checklist:
 - [ ] Running `nomux` reconnects or shows running workspaces clearly.
 - [ ] Action help/bar is visible inside the workspace.
 - [ ] Printable keys are delivered to pane programs and not captured globally.
-- [ ] `F2` opens a new shell pane.
-- [ ] `F3` splits right.
-- [ ] `F4` splits down.
-- [ ] `F5` rename flow is understandable.
-- [ ] `F6` close behavior is clear and does not confuse close with detach.
-- [ ] `F7` focuses the next pane.
-- [ ] `F8` toggles zoom.
-- [ ] `F10` detaches without killing the workspace.
+- [ ] Physical F-key byte evidence is recorded for F2/F3/F4/F5/F6/F7/F8/F10.
+- [ ] `F2` bytes and behavior: opens a new shell pane.
+- [ ] `F3` bytes and behavior: splits right.
+- [ ] `F4` bytes and behavior: splits down.
+- [ ] `F5` bytes and behavior: rename flow is understandable.
+- [ ] `F6` bytes and behavior: close behavior is clear and does not confuse close with detach.
+- [ ] `F7` bytes and behavior: focuses the next pane.
+- [ ] `F8` bytes and behavior: toggles zoom.
+- [ ] `F10` bytes and behavior: detaches without killing the workspace.
 - [ ] Reconnect after detach works.
 - [ ] SSH reconnect after disconnect works.
 - [ ] Existing tmux behavior is usable or clearly degraded.
@@ -95,6 +96,18 @@ Manual Checklist:
 - [ ] Saved command pane opens from an attached workspace.
 - [ ] Pane preset opens from an attached workspace.
 - [ ] Destructive operations explain confirmation and consequences.
+
+Physical Key Sequence Evidence:
+
+```text
+TODO run scripts/manual/function_key_probe.py in the target terminal and paste the table here.
+Capture location: outside NoMux / inside NoMux pane / SSH / tmux / nested Zellij
+Terminal app/version: TODO
+Transport path: local / SSH / tmux / Zellij / nested
+stty -a: TODO
+terminfo: TODO paste `infocmp "$TERM"` or `tput kf2 kf3 kf4 kf5 kf6 kf7 kf8 kf10 | od -An -tx1 -c`
+Note: byte evidence alone is not a pass; record matching NoMux/Zellij behavior too.
+```
 
 Observed Confusion:
 

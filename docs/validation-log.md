@@ -12,6 +12,9 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 - Versions: NoMux commit, NoMux version, Zellij version
 - Transcript: path or pasted command output
 - Reproduction commands: exact commands and keys used
+- Physical key bytes: output from `scripts/manual/function_key_probe.py`,
+  plus where it was captured: outside NoMux, inside NoMux, SSH, tmux, or nested
+  Zellij
 - Confusion observed: user-visible ambiguity or surprise
 - Release impact: none / blocks MVP / narrows supported scope
 - Follow-up: issue, commit, or explicit no-action decision
@@ -82,6 +85,58 @@ Remaining manual validation:
   available.
 - macOS Terminal.app or iTerm2.
 - Terminal copy and scrollback fallback.
+
+## 2026-06-02 Repeatable PTY F-Key Smoke Helper
+
+Result:
+
+- Overall: Pass for the repeatable helper in the Codex Linux PTY environment.
+- Release impact: improves repeatability of bounded attached-client smoke
+  coverage, but does not close the real terminal, SSH, nested mux, macOS, or
+  full-screen pane-program release gates.
+
+Environment:
+
+- OS environment: Linux Codex PTY
+- Backend: `zellij 0.43.1`
+- NoMux binary: `target/debug/nomux`
+- NoMux version: `0.1.0`
+- NoMux commit before script-only change: `4d514c2`
+- Helper: `scripts/manual/pty_fkey_smoke.py`
+
+Commands and interaction:
+
+```bash
+scripts/manual/pty_fkey_smoke.py --help
+scripts/manual/pty_fkey_smoke.py
+```
+
+Observed helper output:
+
+```text
+NOMUX_HOME=/tmp/nomux-pty-smoke.wqy2qsgs
+NoMux binary=/home/os/Dropbox/projects/nomux/target/debug/nomux
+send F2 SS3
+send F3 CSI
+send F4 CSI
+send F7 CSI
+send F8 CSI
+send F10 CSI
+pty-fkey-smoke	running	/tmp/nomux-pty-smoke.wqy2qsgs/layouts/simple.kdl	nomux-3ee1ce80-4e9a-445d-bcf5-00c3732de188	2 panes	shell, actions
+PTY F-key smoke passed.
+```
+
+What the helper asserts:
+
+- NoMux action bar appears in an attached PTY.
+- `F2` sent as `ESC O Q` creates a visible new pane.
+- `F3` sent as `ESC [13~` creates a visible split.
+- `F4` sent as `ESC [14~` creates a visible split.
+- `F7` triggers a screen repaint after focus movement.
+- `F8` zooms a pane with the NoMux action/help content visible.
+- `F10` detaches cleanly and leaves the workspace listed as running.
+- Cleanup kills the temporary workspace and removes the temporary
+  `NOMUX_HOME`.
 
 ## 2026-06-02 Linux PTY Attached Detach Smoke
 

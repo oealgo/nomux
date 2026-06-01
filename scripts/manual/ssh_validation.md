@@ -20,6 +20,14 @@ target/debug/nomux version
 zellij --version
 ```
 
+- Run the bounded automated PTY smoke if `python3` and `pexpect` are available.
+  This catches obvious generated-config and detach regressions before slower
+  human checks, but it is not a substitute for the real terminal matrix:
+
+```bash
+scripts/manual/pty_fkey_smoke.py
+```
+
 - Capture preflight evidence for the generated report. Prefer running this
   inside a terminal transcript such as `script` when available:
 
@@ -33,6 +41,10 @@ printf 'TERM=%s COLORTERM=%s SHELL=%s TMUX=%s ZELLIJ=%s SSH_TTY=%s\n' \
 tput cols lines
 target/debug/nomux version
 zellij --version
+stty -a
+infocmp "$TERM" > "nomux-validation-terminfo-${TERM:-unknown}.txt" || true
+tput kf2 kf3 kf4 kf5 kf6 kf7 kf8 kf10 | od -An -tx1 -c || true
+scripts/manual/function_key_probe.py
 ```
 
 - Use an isolated state directory:
@@ -67,17 +79,17 @@ target/debug/nomux new --layout dev local-dev
 2. Confirm the NoMux action pane/bar is visible.
 3. Type normal shell text, including `f2`, `f3`, `?`, and printable punctuation,
    and confirm it is sent to the shell instead of captured by NoMux.
-4. Press `F2`; confirm a new shell pane opens.
-5. Press `F3`; confirm the active pane splits right.
-6. Press `F4`; confirm the active pane splits down.
-7. Press `F5`; confirm pane rename flow is understandable.
-8. Press `F7`; confirm focus moves to the next pane.
-9. Press `F8`; confirm zoom toggles.
-10. Press `F6` on an idle pane; record whether Zellij asks for confirmation and
+4. Press `F2`; record the physical bytes and confirm a new shell pane opens.
+5. Press `F3`; record the physical bytes and confirm the active pane splits right.
+6. Press `F4`; record the physical bytes and confirm the active pane splits down.
+7. Press `F5`; record the physical bytes and confirm pane rename flow is understandable.
+8. Press `F7`; record the physical bytes and confirm focus moves to the next pane.
+9. Press `F8`; record the physical bytes and confirm zoom toggles.
+10. Press `F6` on an idle pane; record the physical bytes, whether Zellij asks for confirmation, and
     whether the behavior is clear. Afterward, confirm only the intended pane
     closed, the workspace still exists, and `target/debug/nomux sessions` shows
     the expected running workspace.
-11. Press `F10`; confirm the client detaches and the workspace remains running.
+11. Press `F10`; record the physical bytes and confirm the client detaches and the workspace remains running.
     Then run `target/debug/nomux sessions`, confirm the workspace is still
     listed as running, and reattach successfully.
 12. Run `target/debug/nomux`; confirm it reconnects or shows the running

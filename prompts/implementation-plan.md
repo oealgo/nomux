@@ -62,6 +62,10 @@ tests, and source files.
   contextual help.
 - [x] Add repeatable non-interactive validation:
   `scripts/manual/phase0_validation.sh`.
+- [x] Add repeatable bounded attached PTY F-key smoke:
+  `scripts/manual/pty_fkey_smoke.py`.
+- [x] Add physical F-key byte capture helper:
+  `scripts/manual/function_key_probe.py`.
 - [x] Add human-attached SSH/terminal validation checklist:
   `scripts/manual/ssh_validation.md`.
 - [x] Record the Phase 4 daemon decision:

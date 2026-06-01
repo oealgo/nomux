@@ -4,9 +4,10 @@ Use this matrix before calling an MVP release usable. Record terminal, OS,
 Zellij version, command output, and any confusion found.
 
 Run `scripts/manual/phase0_validation.sh` first for repeatable non-interactive
-coverage. For each real terminal, SSH, nested multiplexer, physical F-key, or
-full-screen pane-program run, generate a prefilled evidence report before
-testing:
+coverage, then run `scripts/manual/pty_fkey_smoke.py` for a bounded automated
+attached-client PTY check. For each real terminal, SSH, nested multiplexer,
+physical F-key, or full-screen pane-program run, generate a prefilled evidence
+report before testing:
 
 ```bash
 NOMUX_VALIDATION_LABEL="<environment name>" \
@@ -16,6 +17,11 @@ NOMUX_VALIDATION_LABEL="<environment name>" \
 Then use `scripts/manual/ssh_validation.md` for the interactive checklist and
 replace every generated `TODO` in `docs/validation-log.md` with pass/fail,
 exact output, confusion found, and release impact.
+
+For `F-key actions`, a row is not `Pass` unless the validation log records both
+the physical key bytes for F2/F3/F4/F5/F6/F7/F8/F10 and the matching observed
+NoMux/Zellij behavior. Byte evidence without behavior is `Partial` or
+`Evidence only`, not a pass.
 
 ## Coverage Matrix
 
