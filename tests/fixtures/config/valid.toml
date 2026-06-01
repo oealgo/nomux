@@ -4,7 +4,7 @@ show_help_bar = true
 resume_last_session = false
 
 [ui]
-control_entry = "auto"
+control_entry = "prefix"
 show_action_bar = true
-mouse = "auto"
-unicode = "auto"
+mouse = "enabled"
+unicode = "ascii"
