@@ -183,9 +183,13 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 
 ## Destructive Copy Review
 
-- `nomux kill <workspace>` explains `--yes`.
-- `nomux cleanup <workspace>` explains `--yes`.
-- `nomux action close-pane` explains `--yes`.
+- `nomux kill <workspace>` names the workspace, shows project path if known,
+  warns that running commands will terminate, and prints the exact `--yes`
+  command.
+- `nomux cleanup <workspace>` names the workspace, shows project path if known,
+  says it only removes stale metadata, and prints the exact `--yes` command.
+- `nomux action close-pane` warns that the focused pane command may terminate
+  and prints the exact `--yes` command.
 - Running workspace cleanup refuses and points to `nomux kill`.
 
 ## Known MVP Limitation To Re-Test

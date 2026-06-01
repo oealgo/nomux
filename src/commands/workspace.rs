@@ -118,11 +118,17 @@ impl<B: Backend> WorkspaceManager<B> {
         selector: &str,
         confirmed: bool,
     ) -> anyhow::Result<WorkspaceMetadata> {
+        let metadata = self.select_workspace(Some(selector))?;
         if !confirmed {
-            bail!("refusing to kill workspace {selector}; rerun with --yes to confirm");
+            let project = metadata.project_path.as_deref().unwrap_or("unknown");
+            bail!(
+                "refusing to kill workspace {}\nProject: {}\nThis will terminate running commands in the workspace.\nConfirm with: nomux kill {} --yes",
+                metadata.display_name,
+                project,
+                metadata.display_name
+            );
         }
 
-        let metadata = self.select_workspace(Some(selector))?;
         self.backend
             .kill_session(&metadata.backend_session)
             .with_context(|| format!("failed to kill workspace {}", metadata.display_name))?;
@@ -141,11 +147,17 @@ impl<B: Backend> WorkspaceManager<B> {
         selector: &str,
         confirmed: bool,
     ) -> anyhow::Result<WorkspaceMetadata> {
+        let metadata = self.select_workspace(Some(selector))?;
         if !confirmed {
-            bail!("refusing to clean up workspace {selector}; rerun with --yes to confirm");
+            let project = metadata.project_path.as_deref().unwrap_or("unknown");
+            bail!(
+                "refusing to clean up workspace {}\nProject: {}\nThis only removes stale NoMux metadata; it does not kill running commands.\nConfirm with: nomux cleanup {} --yes",
+                metadata.display_name,
+                project,
+                metadata.display_name
+            );
         }
 
-        let metadata = self.select_workspace(Some(selector))?;
         let backend_sessions = self.backend.list_sessions()?;
         if backend_sessions
             .iter()

@@ -667,3 +667,21 @@ Still not validated in this environment:
 - True remote SSH.
 - Interactive Zellij attach/detach in a human terminal.
 - Full-screen pane programs (`nvim`, `less`, `htop`, REPL).
+
+## 2026-06-02 Kill Workspace Safety Copy
+
+Automated verification:
+
+```bash
+cargo test --test workspace_commands kill_requires_confirmation_and_removes_metadata
+cargo test --test cli_smoke kill_without_yes_explains_workspace_project_and_consequences
+```
+
+Result:
+
+- Unconfirmed `nomux kill <workspace>` refuses before calling the backend.
+- The refusal names the workspace, shows the project path when known, warns
+  that running commands will terminate, and prints the exact
+  `nomux kill <workspace> --yes` confirmation command.
+- Confirmed `nomux kill <workspace> --yes` still kills the backend session and
+  removes NoMux metadata.

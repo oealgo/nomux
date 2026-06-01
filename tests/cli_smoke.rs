@@ -75,6 +75,35 @@ fn sessions_show_metadata_backed_pane_summary() {
 }
 
 #[test]
+fn kill_without_yes_explains_workspace_project_and_consequences() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new(
+        "running".to_string(),
+        Some("/tmp/nomux-project".to_string()),
+        "simple".to_string(),
+    );
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["kill", "running"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .failure()
+        .stderr(contains("refusing to kill workspace running"))
+        .stderr(contains("Project: /tmp/nomux-project"))
+        .stderr(contains("This will terminate running commands"))
+        .stderr(contains("nomux kill running --yes"));
+}
+
+#[test]
 fn default_command_lists_single_running_workspace_when_not_a_terminal() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));

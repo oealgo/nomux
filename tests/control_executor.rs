@@ -144,8 +144,10 @@ fn close_requires_confirmation() {
 
     let error = execute_action(&backend, "s1", Action::ClosePane, false)
         .expect_err("close must require confirmation");
-    assert!(error.to_string().contains("requires confirmation"));
-    assert!(error.to_string().contains("--yes"));
+    let message = error.to_string();
+    assert!(message.contains("refusing to close the focused pane"));
+    assert!(message.contains("may terminate the command"));
+    assert!(message.contains("nomux action close-pane --yes"));
 
     assert_eq!(
         execute_action(&backend, "s1", Action::ClosePane, true).unwrap(),

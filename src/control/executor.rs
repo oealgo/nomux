@@ -77,7 +77,9 @@ pub fn execute_action<B: ActionBackend>(
         }
         Action::ClosePane => {
             if !confirmed {
-                bail!("close pane requires confirmation; rerun with --yes");
+                bail!(
+                    "refusing to close the focused pane\nThis may terminate the command running in that pane.\nConfirm with: nomux action close-pane --yes"
+                );
             }
             backend.close_pane(session)?;
             Ok(ActionOutcome::Performed)

@@ -102,7 +102,11 @@ Stop a running workspace and remove its metadata:
 nomux kill <workspace> --yes
 ```
 
-Without `--yes`, destructive commands fail with confirmation guidance.
+Without `--yes`, destructive commands refuse and print the exact confirmation
+command. `nomux kill <workspace>` names the workspace, shows the project path
+when known, and warns that running commands will terminate. `nomux cleanup
+<workspace>` says it only removes stale metadata. `nomux action close-pane`
+warns that the focused pane command may terminate.
 
 ## Layouts
 

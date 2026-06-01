@@ -375,7 +375,12 @@ fn kill_requires_confirmation_and_removes_metadata() {
     let error = manager
         .kill_workspace("app", false)
         .expect_err("unconfirmed kill must fail");
-    assert!(error.to_string().contains("rerun with --yes"));
+    let message = error.to_string();
+    assert!(message.contains("refusing to kill workspace app"));
+    assert!(message.contains("Project:"));
+    assert!(message.contains(metadata.project_path.as_deref().unwrap()));
+    assert!(message.contains("This will terminate running commands"));
+    assert!(message.contains("nomux kill app --yes"));
     assert!(path.exists());
 
     manager.kill_workspace("app", true).unwrap();
@@ -396,7 +401,13 @@ fn cleanup_requires_confirmation_and_removes_only_stale_metadata() {
     let error = manager
         .cleanup_stale_workspace("stale", false)
         .expect_err("cleanup without confirmation must fail");
-    assert!(error.to_string().contains("--yes"));
+    let message = error.to_string();
+    assert!(message.contains("refusing to clean up workspace stale"));
+    assert!(message.contains("Project:"));
+    assert!(message.contains(stale.project_path.as_deref().unwrap()));
+    assert!(message.contains("only removes stale NoMux metadata"));
+    assert!(message.contains("does not kill running commands"));
+    assert!(message.contains("nomux cleanup stale --yes"));
     assert!(path.exists());
 
     manager.cleanup_stale_workspace("stale", true).unwrap();
