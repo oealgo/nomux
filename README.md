@@ -40,6 +40,7 @@ scripts/manual/validation_report.sh --self-test
 scripts/manual/validation_report.sh --list-labels
 scripts/manual/release_gate.sh
 scripts/manual/validation_report.sh --label "<environment name>" --append-log
+scripts/manual/apply_validation_result.py --label "<environment name>" --anchor "<validation-log-anchor>"
 ```
 
 Use `scripts/manual/preflight_validation.sh --dry-run` to inspect the local

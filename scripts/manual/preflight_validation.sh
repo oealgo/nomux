@@ -76,6 +76,7 @@ commands=(
   "scripts/manual/nested_mux_smoke.py"
   "scripts/manual/pty_small_terminal_smoke.py"
   "scripts/manual/validation_report.sh --self-test"
+  "scripts/manual/apply_validation_result.py --self-test"
   "scripts/manual/release_gate.sh --self-test"
 )
 
@@ -107,6 +108,7 @@ if [[ "$self_test" == "1" ]]; then
   grep -Fq "scripts/manual/nested_mux_smoke.py" <<<"$plan"
   grep -Fq "scripts/manual/pty_small_terminal_smoke.py" <<<"$plan"
   grep -Fq "scripts/manual/validation_report.sh --self-test" <<<"$plan"
+  grep -Fq "scripts/manual/apply_validation_result.py --self-test" <<<"$plan"
   grep -Fq "scripts/manual/release_gate.sh --self-test" <<<"$plan"
   grep -Fq "human-attached validation" <<<"$plan"
   printf 'preflight_validation self-test ok\n'
@@ -125,6 +127,7 @@ run_step "scripts/manual/pty_program_smoke.py" scripts/manual/pty_program_smoke.
 run_step "scripts/manual/nested_mux_smoke.py" scripts/manual/nested_mux_smoke.py
 run_step "scripts/manual/pty_small_terminal_smoke.py" scripts/manual/pty_small_terminal_smoke.py
 run_step "scripts/manual/validation_report.sh --self-test" scripts/manual/validation_report.sh --self-test
+run_step "scripts/manual/apply_validation_result.py --self-test" scripts/manual/apply_validation_result.py --self-test
 run_step "scripts/manual/release_gate.sh --self-test" scripts/manual/release_gate.sh --self-test
 if [[ -n "$ssh_host" ]]; then
   run_step \

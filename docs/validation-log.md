@@ -296,6 +296,43 @@ Remaining validation:
 - During real dogfood runs, replace every generated checklist item with checked
   evidence or a scoped decision before marking the matching row releaseable.
 
+## 2026-06-02 Matrix Update Helper
+
+Result:
+
+- Overall: Pass for helper self-test and focused integration tests.
+- Release impact: reduces manual row-copying errors after a real dogfood
+  evidence section is completed.
+
+Environment:
+
+- OS environment: Linux non-interactive test run
+- Helper: `scripts/manual/apply_validation_result.py`
+- Scope: validation tooling only; not human-attached validation
+
+Commands:
+
+```bash
+python3 scripts/manual/apply_validation_result.py --self-test
+cargo test --test manual_validation_scripts apply_validation_result -- --nocapture
+```
+
+Observed:
+
+- The helper reads a completed validation-log section by anchor, extracts the
+  generated `Matrix Cell Evidence` table, and builds the matching dogfood
+  matrix row.
+- It updates required human matrix rows only, and refuses unknown labels.
+- It refuses evidence sections that still contain `TODO` or unchecked checklist
+  items, so it cannot apply incomplete generated reports.
+- `--dry-run` prints the replacement row without modifying
+  `docs/dogfood-matrix.md`.
+
+Remaining validation:
+
+- Use the helper after each real terminal/SSH/nested dogfood run, then run
+  `scripts/manual/release_gate.sh`.
+
 ## 2026-06-02 Linux PTY F-Key Action Smoke
 
 Result:

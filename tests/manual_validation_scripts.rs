@@ -197,9 +197,93 @@ fn preflight_validation_dry_run_lists_local_and_optional_ssh_checks() {
     .stdout(contains("scripts/manual/nested_mux_smoke.py"))
     .stdout(contains("scripts/manual/pty_small_terminal_smoke.py"))
     .stdout(contains("scripts/manual/validation_report.sh --self-test"))
+    .stdout(contains(
+        "scripts/manual/apply_validation_result.py --self-test",
+    ))
     .stdout(contains("scripts/manual/release_gate.sh --self-test"))
     .stdout(contains(
         "scripts/manual/ssh_smoke.py --host example.invalid --remote-dir /srv/nomux\\ repo",
     ))
     .stdout(contains("human-attached validation"));
+}
+
+#[test]
+fn apply_validation_result_self_test_documents_matrix_update() {
+    let mut cmd = Command::new("python3");
+    cmd.args(["scripts/manual/apply_validation_result.py", "--self-test"])
+        .assert()
+        .success()
+        .stdout(contains("apply_validation_result self-test ok"));
+}
+
+#[test]
+fn apply_validation_result_dry_run_uses_completed_matrix_cell_evidence() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let matrix_path = temp_dir.path().join("dogfood-matrix.md");
+    let log_path = temp_dir.path().join("validation-log.md");
+
+    fs::write(
+        &matrix_path,
+        "# Dogfood Matrix\n\n| Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | Evidence link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |\n",
+    )
+    .unwrap();
+    fs::write(
+        &log_path,
+        "# Validation Log\n\n## 2026-06-02 Linux Local Terminal\n\nResult:\n\n- Overall: Pass\n\nMatrix Cell Evidence:\n\n| Matrix cell | Result | Evidence summary |\n| --- | --- | --- |\n| Core create/reconnect | Pass | created and reattached |\n| F-key actions | Scoped: F5 unsupported in this terminal | scoped |\n| SSH/nested reconnect | N/A | local row |\n| Full-screen programs | Pass | tested |\n| Small terminal | Pass | tested |\n| Copy/scrollback | Pass | tested |\n",
+    )
+    .unwrap();
+
+    let mut cmd = Command::new("python3");
+    cmd.args([
+        "scripts/manual/apply_validation_result.py",
+        "--label",
+        "Linux local terminal",
+        "--anchor",
+        "2026-06-02-linux-local-terminal",
+        "--matrix",
+        matrix_path.to_str().unwrap(),
+        "--validation-log",
+        log_path.to_str().unwrap(),
+        "--dry-run",
+    ])
+    .assert()
+    .success()
+    .stdout(contains(
+        "| Linux local terminal | Pass | Scoped: F5 unsupported in this terminal | N/A | Pass | Pass | Pass | [validation evidence](validation-log.md#2026-06-02-linux-local-terminal) |",
+    ));
+}
+
+#[test]
+fn apply_validation_result_refuses_todo_evidence() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let matrix_path = temp_dir.path().join("dogfood-matrix.md");
+    let log_path = temp_dir.path().join("validation-log.md");
+
+    fs::write(
+        &matrix_path,
+        "# Dogfood Matrix\n\n| Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | Evidence link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |\n",
+    )
+    .unwrap();
+    fs::write(
+        &log_path,
+        "# Validation Log\n\n## 2026-06-02 Linux Local Terminal\n\nResult:\n\n- Overall: Pass\n\nMatrix Cell Evidence:\n\n| Matrix cell | Result | Evidence summary |\n| --- | --- | --- |\n| Core create/reconnect | TODO | TODO |\n",
+    )
+    .unwrap();
+
+    let mut cmd = Command::new("python3");
+    cmd.args([
+        "scripts/manual/apply_validation_result.py",
+        "--label",
+        "Linux local terminal",
+        "--anchor",
+        "2026-06-02-linux-local-terminal",
+        "--matrix",
+        matrix_path.to_str().unwrap(),
+        "--validation-log",
+        log_path.to_str().unwrap(),
+        "--dry-run",
+    ])
+    .assert()
+    .failure()
+    .stderr(contains("validation section still contains TODO"));
 }

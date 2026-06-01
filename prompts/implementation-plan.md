@@ -78,6 +78,8 @@ tests, and source files.
   `scripts/manual/function_key_probe.py`.
 - [x] Add release-readiness gate for incomplete dogfood matrix rows:
   `scripts/manual/release_gate.sh`.
+- [x] Add safe matrix-row updater for completed validation evidence:
+  `scripts/manual/apply_validation_result.py`.
 - [x] Add human-attached SSH/terminal validation checklist:
   `scripts/manual/ssh_validation.md`.
 - [x] Record the Phase 4 daemon decision:

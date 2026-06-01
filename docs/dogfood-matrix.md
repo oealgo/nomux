@@ -25,8 +25,18 @@ scripts/manual/validation_report.sh --label "<environment name>" --append-log
 Then use `scripts/manual/ssh_validation.md` for the interactive checklist and
 replace every generated `TODO` in `docs/validation-log.md` with pass/fail,
 exact output, confusion found, and release impact. The generated report includes
-the validation-log anchor and a dogfood matrix row skeleton; copy that row shape
-back into this matrix after replacing each `TODO` cell with the observed result.
+the validation-log anchor and a dogfood matrix row skeleton. After the evidence
+section is complete, use:
+
+```bash
+scripts/manual/apply_validation_result.py \
+  --label "<environment name>" \
+  --anchor "<validation-log-anchor>"
+```
+
+The helper updates the matching required row from the completed `Matrix Cell
+Evidence` table and refuses sections that still contain `TODO` or unchecked
+checklist items.
 
 Use `scripts/manual/release_gate.sh` before any release-ready claim. It exits
 non-zero while any required matrix row is missing, lacks a validation-log
