@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 
+use anyhow::{ensure, Context};
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
@@ -110,8 +112,20 @@ pub fn load_config(path: &Path) -> anyhow::Result<Config> {
     if !path.exists() {
         return Ok(Config::default());
     }
-    let text = fs::read_to_string(path)?;
-    Ok(toml::from_str(&text)?)
+    let text = fs::read_to_string(path)
+        .with_context(|| format!("failed to read config at {}", path.display()))?;
+    let config = toml::from_str(&text)
+        .with_context(|| format!("failed to parse config at {}", path.display()))?;
+    validate_config(&config).with_context(|| format!("invalid config at {}", path.display()))?;
+    Ok(config)
+}
+
+fn validate_config(config: &Config) -> anyhow::Result<()> {
+    ensure!(
+        !config.workspace.default_layout.trim().is_empty(),
+        "workspace.default_layout must not be empty"
+    );
+    Ok(())
 }
 
 fn default_layout() -> String {

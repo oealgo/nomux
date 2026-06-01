@@ -77,3 +77,26 @@ Zellij action support discovered:
 Open question:
 
 - Zellij `action` commands appear designed for the current session/client context. Phase 0B must still prove how NoMux will invoke these actions from a visible in-session control layer without relying on hidden backend shortcuts.
+
+## Pane action wiring
+
+- `Backend::split_pane` is now wired to `zellij action new-pane --direction right|down`.
+- `Backend::close_active_pane` is now wired to `zellij action close-pane`.
+- `Backend::rename_active_pane` is now wired to `zellij action rename-pane <label>`.
+- These commands are expected to work from inside an active Zellij session/client context.
+- They are not fully proven from the current non-interactive Codex environment because there is no active attached Zellij client.
+- Phase 0B still must prove a visible NoMux control layer can invoke these actions from inside a workspace without stealing normal typing.
+
+## Backend ownership
+
+- MVP backend option: use `zellij` found on `PATH`.
+- Supported platforms for MVP: Linux and macOS-like Unix environments where a compatible `zellij` binary can be installed by the user or package manager.
+- Minimum validated backend: Zellij `0.43.1`, checked with `zellij --version`.
+- How version is checked: `nomux doctor` calls the backend adapter's `version()` method and reports either `found <version>` or an actionable failure.
+- How checksums are verified: not applicable for MVP because NoMux does not download or install Zellij yet.
+- Where managed backend files live: no NoMux-managed backend files in MVP.
+- How user-owned Zellij config is avoided: NoMux passes its own generated layouts explicitly with `zellij --layout <layout> ...` and should avoid writing to the user's Zellij config directory.
+- Uninstall behavior: uninstalling NoMux removes only NoMux files and metadata; user-installed Zellij remains untouched.
+- Deferred option: a later installer/release phase may download a pinned Zellij build into a NoMux-managed directory after platform packaging, checksums, update policy, and uninstall behavior are specified.
+- Rejected for MVP: bundling Zellij in release tarballs. It raises release size, platform matrix, update, checksum, and security-response obligations before the product has proven the simplified UI layer.
+- Reason: using `PATH` keeps Phase 1 focused on the core NoMux promise: easy session discovery, attach/resume, split/open/close actions, and visible controls. The user-facing `doctor` command makes the dependency explicit instead of hiding a fragile installation step.
