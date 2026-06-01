@@ -8,12 +8,26 @@ fn install_script_dry_run_documents_one_command_install_path() {
     cmd.args(["install.sh", "--dry-run"])
         .assert()
         .success()
-        .stdout(contains("Installing NoMux from https://github.com/oldrichsmejkal/nomux.git"))
+        .stdout(contains("Installing NoMux release binary for"))
         .stdout(contains(
-            "+ cargo install --git https://github.com/oldrichsmejkal/nomux.git --locked --force nomux",
+            "https://github.com/oldrichsmejkal/nomux/releases/latest/download/nomux-",
         ))
+        .stdout(contains("+ mkdir -p"))
+        .stdout(contains("+ install -m 755"))
         .stdout(contains("nomux doctor"))
         .stdout(contains("nomux"));
+}
+
+#[test]
+fn install_script_source_mode_is_explicit_fallback() {
+    let mut cmd = Command::new("sh");
+    cmd.args(["install.sh", "--dry-run", "--from-source"])
+        .assert()
+        .success()
+        .stdout(contains("Building and installing NoMux from source."))
+        .stdout(contains(
+            "+ cargo install --git https://github.com/oldrichsmejkal/nomux.git --locked --force nomux",
+        ));
 }
 
 #[test]

@@ -18,23 +18,30 @@ memory.
 
 ## Install
 
-If you already have Rust/Cargo and Git installed, install NoMux with one
-command:
+Install NoMux with one command:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh
 ```
 
-That installs the `nomux` binary with Cargo:
+The installer downloads a prebuilt `nomux` binary from GitHub Releases and
+places it in `~/.local/bin`. You do not need Rust, Cargo, Git, or build tools
+for the normal install path.
+
+Supported release binaries:
+
+- Linux x86_64,
+- macOS Intel,
+- macOS Apple Silicon.
+
+If you intentionally want to build from source:
 
 ```bash
-cargo install --git https://github.com/oldrichsmejkal/nomux.git --locked --force nomux
+curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh -s -- --from-source
 ```
 
 NoMux uses `zellij` as its backend. The installer checks whether `zellij` is on
-your `PATH` and points you to the next step if it is missing. Today the install
-path is intentionally simple and source-based; packaged binary installers are a
-later release task.
+your `PATH` and points you to the next step if it is missing.
 
 After install:
 
