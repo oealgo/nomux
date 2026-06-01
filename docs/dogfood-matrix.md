@@ -22,7 +22,8 @@ Use `scripts/manual/release_gate.sh` before any release-ready claim. It exits
 non-zero while any required matrix row is missing, lacks a validation-log
 evidence link, or contains a cell other than `Pass`, `N/A`, or
 `Scoped: <decision>`. Only use `Scoped:` after recording the reason and release
-impact in `docs/validation-log.md`.
+impact in `docs/validation-log.md`. Run `scripts/manual/release_gate.sh
+--self-test` after editing the gate.
 
 For `F-key actions`, a row is not `Pass` unless the validation log records both
 the physical key bytes for F2/F3/F4/F5/F6/F7/F8/F10 and the matching observed

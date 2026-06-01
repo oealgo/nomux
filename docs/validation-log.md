@@ -66,11 +66,15 @@ Result:
 Command:
 
 ```bash
+scripts/manual/release_gate.sh --self-test
 scripts/manual/release_gate.sh
 ```
 
 Observed:
 
+- The gate self-test passed, covering a fully releasable matrix, missing
+  required rows, incomplete evidence links, and `Partial pass`/`Evidence only`
+  cells.
 - The gate exited `1` and listed the still-unvalidated real environment rows:
   Linux local terminal, macOS terminal, VS Code integrated terminal, basic
   xterm-compatible terminal, SSH to Linux host, existing tmux session, and
@@ -265,6 +269,9 @@ Result:
   attached client guards, duplicate workspace rejection, running-workspace
   cleanup refusal, palette session discovery, terminal fallback help,
   unsupported CLI detach, and stale cleanup after an external backend kill.
+- The timeout wrapper now falls back from GNU `timeout` to `gtimeout` or
+  Python `subprocess.run(..., timeout=...)`; the Python path was verified with
+  `NOMUX_VALIDATION_FORCE_PYTHON_TIMEOUT=1 scripts/manual/phase0_validation.sh`.
 - `scripts/manual/phase0_validation.sh` rejects pre-existing `nomux-*` Zellij
   backend sessions unless `NOMUX_VALIDATION_ALLOW_EXISTING_NOMUX_SESSIONS=1`
   is set, because global Zellij state can otherwise appear as unmanaged

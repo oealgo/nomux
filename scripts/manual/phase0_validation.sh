@@ -23,6 +23,33 @@ if [[ -n "$preexisting_sessions" && "${NOMUX_VALIDATION_ALLOW_EXISTING_NOMUX_SES
   exit 1
 fi
 
+run_with_timeout() {
+  local seconds="$1"
+  shift
+  if [[ "${NOMUX_VALIDATION_FORCE_PYTHON_TIMEOUT:-}" != "1" ]] && command -v timeout >/dev/null 2>&1; then
+    timeout "$seconds" "$@"
+  elif [[ "${NOMUX_VALIDATION_FORCE_PYTHON_TIMEOUT:-}" != "1" ]] && command -v gtimeout >/dev/null 2>&1; then
+    gtimeout "$seconds" "$@"
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 - "$seconds" "$@" <<'PY'
+import subprocess
+import sys
+
+seconds = float(sys.argv[1])
+command = sys.argv[2:]
+try:
+    completed = subprocess.run(command, timeout=seconds)
+except subprocess.TimeoutExpired:
+    print(f"timeout: command exceeded {seconds:g}s: {' '.join(command)}", file=sys.stderr)
+    sys.exit(124)
+sys.exit(completed.returncode)
+PY
+  else
+    echo "ERROR: install GNU timeout, gtimeout, or python3 to run bounded validation commands." >&2
+    return 127
+  fi
+}
+
 cleanup() {
   NOMUX_HOME="$tmp_home" target/debug/nomux sessions >/tmp/nomux-validation-sessions.$$ 2>/dev/null || true
   if grep -q '^phase0-dev[[:space:]]' /tmp/nomux-validation-sessions.$$ 2>/dev/null; then
@@ -38,7 +65,7 @@ trap cleanup EXIT
 
 run() {
   printf '\n$ %s\n' "$*"
-  timeout "$validation_timeout" "$@"
+  run_with_timeout "$validation_timeout" "$@"
 }
 
 expect_success_contains() {
@@ -46,7 +73,7 @@ expect_success_contains() {
   shift
   printf '\n$ %s\n' "$*"
   local output
-  output="$(timeout "$validation_timeout" "$@" 2>&1)"
+  output="$(run_with_timeout "$validation_timeout" "$@" 2>&1)"
   printf '%s\n' "$output"
   if ! grep -Fq "$expected" <<<"$output"; then
     echo "ERROR: expected output to contain: $expected" >&2
@@ -61,7 +88,7 @@ expect_failure_contains() {
   local output
   local status
   set +e
-  output="$(timeout "$validation_timeout" "$@" 2>&1)"
+  output="$(run_with_timeout "$validation_timeout" "$@" 2>&1)"
   status=$?
   set -e
   printf '%s\n' "$output"

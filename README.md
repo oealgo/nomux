@@ -42,7 +42,8 @@ checks. Complete `scripts/manual/ssh_validation.md` for those environments.
 Track coverage in `docs/dogfood-matrix.md` and record results in
 `docs/validation-log.md`. `scripts/manual/release_gate.sh` must fail until
 required rows are passed or explicitly marked `Scoped:` with a validation-log
-decision. Use `scripts/manual/function_key_probe.py` during manual runs to
+decision; use `scripts/manual/release_gate.sh --self-test` to verify the gate
+logic itself. Use `scripts/manual/function_key_probe.py` during manual runs to
 capture the actual F-key byte sequences sent by the terminal.
 
 `nomux doctor` checks:
