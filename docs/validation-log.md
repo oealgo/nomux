@@ -219,6 +219,23 @@ Still requires an interactive attached terminal:
   an attached NoMux workspace.
 - Physical F-key validation for F2/F3/F4/F5/F6/F7/F8/F10.
 
+## 2026-06-01 Richer Session Info
+
+Automated verification:
+
+```bash
+cargo test --test workspace_commands sessions_include_metadata_backed_pane_summary
+cargo test --test cli_smoke sessions_show_metadata_backed_pane_summary
+```
+
+Result:
+
+- `WorkspaceSummary` includes metadata-backed pane count and pane label/command
+  summaries for managed workspaces.
+- `nomux sessions` prints those details for NoMux-managed workspaces.
+- Unmanaged backend-only sessions remain explicit as unknown instead of
+  inventing pane details.
+
 Still not validated in this environment:
 
 - macOS Terminal.app or iTerm2.
