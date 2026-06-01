@@ -54,3 +54,17 @@ fn metadata_persistence_round_trips_and_uses_snake_case_pane_kind() {
     assert!(json.contains(r#""kind": "command""#));
     assert_eq!(read_metadata(&path).expect("read metadata"), meta);
 }
+
+#[test]
+fn schema_zero_metadata_is_migrated_on_read() {
+    let metadata =
+        read_metadata(std::path::Path::new("tests/fixtures/metadata/schema0.json")).unwrap();
+
+    assert_eq!(metadata.schema_version, CURRENT_SCHEMA_VERSION);
+    assert_eq!(metadata.display_name, "legacy");
+    assert_eq!(metadata.backend, "zellij");
+    assert_eq!(metadata.backend_session, "nomux-legacy");
+    assert_eq!(metadata.layout, "simple");
+    assert_eq!(metadata.panes.len(), 1);
+    assert_eq!(metadata.panes[0].kind, PaneKind::Shell);
+}

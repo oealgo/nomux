@@ -1,0 +1,7 @@
+{
+  "schema_version": 0,
+  "id": "00000000-0000-0000-0000-000000000001",
+  "display_name": "legacy",
+  "backend_session": "nomux-legacy",
+  "layout": "simple"
+}

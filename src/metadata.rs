@@ -76,7 +76,17 @@ pub fn write_metadata(path: &Path, metadata: &WorkspaceMetadata) -> anyhow::Resu
 
 pub fn read_metadata(path: &Path) -> anyhow::Result<WorkspaceMetadata> {
     let bytes = fs::read(path)?;
-    Ok(serde_json::from_slice(&bytes)?)
+    let value: serde_json::Value = serde_json::from_slice(&bytes)?;
+    let schema_version = value
+        .get("schema_version")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(0);
+
+    match schema_version {
+        version if version == CURRENT_SCHEMA_VERSION as u64 => Ok(serde_json::from_value(value)?),
+        0 => migrate_schema_zero(value),
+        other => anyhow::bail!("unsupported metadata schema version {other}"),
+    }
 }
 
 pub fn reconcile(metadata_exists: bool, backend_exists: bool) -> ReconciledState {
@@ -86,4 +96,34 @@ pub fn reconcile(metadata_exists: bool, backend_exists: bool) -> ReconciledState
         (false, true) => ReconciledState::UnmanagedBackendSession,
         (false, false) => ReconciledState::StaleMetadata,
     }
+}
+
+fn migrate_schema_zero(value: serde_json::Value) -> anyhow::Result<WorkspaceMetadata> {
+    #[derive(Deserialize)]
+    struct SchemaZeroMetadata {
+        id: Uuid,
+        display_name: String,
+        backend_session: String,
+        layout: String,
+    }
+
+    let legacy: SchemaZeroMetadata = serde_json::from_value(value)?;
+    Ok(WorkspaceMetadata {
+        schema_version: CURRENT_SCHEMA_VERSION,
+        id: legacy.id,
+        display_name: legacy.display_name,
+        backend: "zellij".to_string(),
+        backend_session: legacy.backend_session,
+        project_path: None,
+        branch: None,
+        layout: legacy.layout,
+        created_at: "1970-01-01T00:00:00Z".to_string(),
+        updated_at: "1970-01-01T00:00:00Z".to_string(),
+        panes: vec![PaneMetadata {
+            id: "pane-shell".to_string(),
+            label: "shell".to_string(),
+            kind: PaneKind::Shell,
+            command: None,
+        }],
+    })
 }
