@@ -362,6 +362,39 @@ fn default_action_attaches_single_running_workspace() {
 }
 
 #[test]
+fn attach_allows_exited_backend_session_to_resurrect_workspace() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let metadata = setup_manager
+        .create_workspace("exited".to_string(), "simple".to_string(), true)
+        .unwrap();
+    let backend = MockBackend::with_exited_sessions(vec![&metadata.backend_session]);
+    let manager = WorkspaceManager::new(backend.clone(), temp_dir.path());
+
+    manager.attach_workspace(Some("exited")).unwrap();
+
+    assert_eq!(backend.attached(), vec![metadata.backend_session]);
+}
+
+#[test]
+fn attach_without_selector_uses_only_attachable_metadata() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let app = setup_manager
+        .create_workspace("app".to_string(), "simple".to_string(), true)
+        .unwrap();
+    setup_manager
+        .create_workspace("stale".to_string(), "simple".to_string(), true)
+        .unwrap();
+    let backend = MockBackend::with_sessions(vec![&app.backend_session]);
+    let manager = WorkspaceManager::new(backend.clone(), temp_dir.path());
+
+    manager.attach_workspace(None).unwrap();
+
+    assert_eq!(backend.attached(), vec![app.backend_session]);
+}
+
+#[test]
 fn attach_rejects_stale_workspace_before_backend_attach() {
     let temp_dir = tempfile::tempdir().unwrap();
     let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());

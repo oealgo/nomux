@@ -64,6 +64,8 @@ tests, and source files.
   `scripts/manual/phase0_validation.sh`.
 - [x] Add repeatable bounded attached PTY F-key smoke:
   `scripts/manual/pty_fkey_smoke.py`.
+- [x] Add repeatable bounded attached PTY pane-program smoke:
+  `scripts/manual/pty_program_smoke.py`.
 - [x] Add physical F-key byte capture helper:
   `scripts/manual/function_key_probe.py`.
 - [x] Add release-readiness gate for incomplete dogfood matrix rows:

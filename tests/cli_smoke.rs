@@ -299,6 +299,29 @@ command = "tail -f app.log"
 }
 
 #[test]
+fn palette_run_detach_points_to_f10_instead_of_unsupported_action_api() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["palette", "--run", "detach", "--workspace", "running"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .assert()
+        .failure()
+        .stderr(contains("press F10 in a NoMux-created session to detach"));
+}
+
+#[test]
 fn invalid_config_fails_and_names_path() {
     let home = tempfile::tempdir().unwrap();
     let config_path = home.path().join("config.toml");

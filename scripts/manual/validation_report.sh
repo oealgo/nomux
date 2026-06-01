@@ -6,7 +6,7 @@ cd "$repo_root"
 
 nomux_bin="${NOMUX_BIN:-target/debug/nomux}"
 run_label="${NOMUX_VALIDATION_LABEL:-manual validation}"
-run_date="$(date +%F)"
+run_timestamp="$(date '+%Y-%m-%d %H%M%S %Z')"
 
 known_validation_labels() {
   cat <<'LABELS'
@@ -46,7 +46,7 @@ matrix_cell_text() {
     | sed -E 's/[[:space:]]+/ /g; s/ *\| */ \/ /g; s/^ +//; s/ +$//'
 }
 
-report_heading="${run_date} ${run_label}"
+report_heading="${run_timestamp} ${run_label}"
 report_anchor="$(slugify "$report_heading")"
 matrix_environment_cell="$(matrix_cell_text "$run_label")"
 
@@ -57,6 +57,17 @@ matrix_result_cells() {
       ;;
     *)
       printf 'TODO | TODO | TODO | TODO | TODO | TODO'
+      ;;
+  esac
+}
+
+scope_note() {
+  case "$run_label" in
+    "Linux local terminal" | "macOS Terminal.app" | "iTerm2" | "VS Code integrated terminal" | "Basic xterm-compatible terminal")
+      printf 'This local terminal row uses `N/A` for `SSH/nested reconnect`; record SSH, tmux, and nested Zellij behavior in their separate required rows.\n'
+      ;;
+    *)
+      printf 'This row must record its own SSH/nested reconnect result unless a matching `Scoped:` decision is documented below.\n'
       ;;
   esac
 }
@@ -75,6 +86,9 @@ if [[ "${1:-}" == "--self-test" ]]; then
   [[ "$(matrix_result_cells)" == "TODO | TODO | N/A | TODO | TODO | TODO" ]]
   run_label="SSH to Linux host"
   [[ "$(matrix_result_cells)" == "TODO | TODO | TODO | TODO | TODO | TODO" ]]
+  [[ "$(scope_note)" == *"must record its own SSH/nested reconnect result"* ]]
+  run_label="Linux local terminal"
+  [[ "$(scope_note)" == *"separate required rows"* ]]
 
   printf 'validation_report self-test ok\n'
   exit 0
@@ -149,6 +163,13 @@ command_output "NoMux version" "$nomux_bin" version
 command_output "Zellij version" zellij --version
 command_output "NoMux doctor" "$nomux_bin" doctor
 command_output "NoMux sessions before cleanup" "$nomux_bin" sessions
+
+cat <<REPORT
+Row Scope:
+
+$(scope_note)
+
+REPORT
 
 cat <<'REPORT'
 Manual Checklist:

@@ -78,11 +78,14 @@ def slugify(value: str) -> str:
 
 def validation_sections(text: str) -> dict[str, str]:
     sections: dict[str, str] = {}
+    duplicate_anchors: set[str] = set()
     current_anchor: str | None = None
     current_lines: list[str] = []
 
     def flush() -> None:
         if current_anchor is not None:
+            if current_anchor in sections:
+                duplicate_anchors.add(current_anchor)
             sections[current_anchor] = "\n".join(current_lines).strip()
 
     for line in text.splitlines():
@@ -93,6 +96,7 @@ def validation_sections(text: str) -> dict[str, str]:
         elif current_anchor is not None:
             current_lines.append(line)
     flush()
+    sections["__duplicate_anchors__"] = "\n".join(sorted(duplicate_anchors))
     return sections
 
 
@@ -101,11 +105,22 @@ def is_separator(line: str) -> bool:
     return bool(parts) and all(re.fullmatch(r":?-{3,}:?", part) for part in parts)
 
 
-def is_releasable_cell(value: str) -> bool:
+def n_a_allowed(env: str, column: str) -> bool:
+    local_terminal_rows = {
+        "Linux local terminal",
+        "macOS Terminal.app",
+        "iTerm2",
+        "VS Code integrated terminal",
+        "Basic xterm-compatible terminal",
+    }
+    return env in local_terminal_rows and column == "SSH/nested reconnect"
+
+
+def is_releasable_cell(env: str, column: str, value: str) -> bool:
     lowered = value.lower()
     if value == "Pass":
         return True
-    if value.startswith("N/A"):
+    if value.startswith("N/A") and n_a_allowed(env, column):
         return True
     if value.startswith("Scoped:"):
         return True
@@ -125,12 +140,13 @@ def section_has_overall_pass(section: str) -> bool:
     return re.search(r"(?im)^-\s*Overall:\s*Pass\b", section) is not None
 
 
-def section_has_scope_decision(section: str) -> bool:
-    return "Scoped:" in section
+def section_has_scope_decisions(section: str, decisions: list[str]) -> bool:
+    return all(decision in section for decision in decisions)
 
 
 def validate_matrix_text(text: str, validation_text: str) -> list[str]:
     evidence_sections = validation_sections(validation_text)
+    duplicate_anchors = evidence_sections.pop("__duplicate_anchors__", "")
     lines = text.splitlines()
     header_index = next((i for i, line in enumerate(lines) if cells(line) == expected_columns), None)
     if header_index is None:
@@ -143,13 +159,28 @@ def validate_matrix_text(text: str, validation_text: str) -> list[str]:
         return ["Release gate: coverage matrix separator row is missing."]
 
     rows: dict[str, list[str]] = {}
+    duplicate_rows: list[str] = []
     for line in lines[header_index + 2 :]:
         if not line.startswith("|"):
             break
         row = cells(line)
         if len(row) != len(expected_columns):
             return [f"Release gate: malformed matrix row: {line}"]
+        if row[0] in rows:
+            duplicate_rows.append(row[0])
         rows[row[0]] = row
+
+    if duplicate_rows:
+        return [
+            "Release gate: duplicate required dogfood matrix rows are not allowed.",
+            *[f"- {env}" for env in sorted(set(duplicate_rows))],
+        ]
+
+    if duplicate_anchors:
+        return [
+            "Release gate: duplicate validation-log anchors are not allowed.",
+            *[f"- {anchor}" for anchor in duplicate_anchors.splitlines()],
+        ]
 
     missing = [env for env in required_environments if env not in rows]
     if missing:
@@ -162,23 +193,27 @@ def validate_matrix_text(text: str, validation_text: str) -> list[str]:
     for env in required_environments:
         row = rows[env]
         has_scoped_cell = False
+        scoped_decisions: list[str] = []
         for column, value in zip(expected_columns[1:-1], row[1:-1]):
-            if not is_releasable_cell(value):
+            if not is_releasable_cell(env, column, value):
                 blocked.append(f"{env} / {column}: {value}")
             if value.startswith("Scoped:"):
                 has_scoped_cell = True
+                scoped_decisions.append(value)
         evidence = row[-1]
         anchor = evidence_anchor(evidence)
         if "TODO" in evidence or anchor is None:
             blocked.append(f"{env} / Evidence link: {evidence}")
+        elif slugify(env) not in anchor:
+            blocked.append(f"{env} / Evidence link target does not match row: {anchor}")
         elif anchor not in evidence_sections:
             blocked.append(f"{env} / Evidence link target missing: {anchor}")
         else:
             section = evidence_sections[anchor]
             if "TODO" in section:
                 blocked.append(f"{env} / Evidence section still contains TODO: {anchor}")
-            if has_scoped_cell and not section_has_scope_decision(section):
-                blocked.append(f"{env} / Scoped cell lacks validation-log Scoped: decision: {anchor}")
+            if has_scoped_cell and not section_has_scope_decisions(section, scoped_decisions):
+                blocked.append(f"{env} / Scoped cell lacks matching validation-log decision: {anchor}")
             if not has_scoped_cell and not section_has_overall_pass(section):
                 blocked.append(f"{env} / Evidence section does not record Overall: Pass: {anchor}")
 
@@ -193,7 +228,8 @@ def validate_matrix_text(text: str, validation_text: str) -> list[str]:
 
 
 def valid_required_row(env: str) -> str:
-    return f"| {env} | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#{slugify(env)}) |"
+    ssh_nested = "N/A" if n_a_allowed(env, "SSH/nested reconnect") else "Pass"
+    return f"| {env} | Pass | Pass | {ssh_nested} | Pass | Pass | Pass | [evidence](validation-log.md#{slugify(env)}) |"
 
 
 def run_self_test() -> None:
@@ -213,18 +249,42 @@ def run_self_test() -> None:
     assert "Partial pass: create only" in partial_errors
     assert "Evidence only: bytes captured" in partial_errors
 
+    invalid_na_rows = [valid_required_row(env) for env in required_environments]
+    invalid_na_rows[-1] = "| Existing Zellij session | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#existing-zellij-session) |"
+    invalid_na_errors = "\n".join(validate_matrix_text(matrix_text(invalid_na_rows), valid_log))
+    assert "Existing Zellij session / SSH/nested reconnect: N/A" in invalid_na_errors
+
     missing_errors = "\n".join(validate_matrix_text(matrix_text([valid_required_row(required_environments[0])]), valid_log))
     assert "required dogfood matrix rows are missing" in missing_errors
+
+    duplicate_rows = [valid_required_row(env) for env in required_environments]
+    duplicate_rows.append(valid_required_row("Linux local terminal"))
+    duplicate_row_errors = "\n".join(validate_matrix_text(matrix_text(duplicate_rows), valid_log))
+    assert "duplicate required dogfood matrix rows" in duplicate_row_errors
 
     todo_rows = [valid_required_row(env) for env in required_environments]
     todo_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | TODO |"
     todo_errors = "\n".join(validate_matrix_text(matrix_text(todo_rows), valid_log))
     assert "Evidence link: TODO" in todo_errors
 
+    wrong_link_rows = [valid_required_row(env) for env in required_environments]
+    wrong_link_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#default-width-action-bar-discoverability) |"
+    wrong_link_errors = "\n".join(validate_matrix_text(matrix_text(wrong_link_rows), valid_log))
+    assert "Evidence link target does not match row" in wrong_link_errors
+
     missing_link_rows = [valid_required_row(env) for env in required_environments]
-    missing_link_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#missing-target) |"
+    missing_link_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#linux-local-terminal-missing-target) |"
     missing_link_errors = "\n".join(validate_matrix_text(matrix_text(missing_link_rows), valid_log))
-    assert "Evidence link target missing: missing-target" in missing_link_errors
+    assert "Evidence link target missing: linux-local-terminal-missing-target" in missing_link_errors
+
+    duplicate_log = validation_log_text(
+        {
+            "Linux local terminal": "Result:\n\n- Overall: Pass\n- Release impact: none",
+            "linux local terminal": "Result:\n\n- Overall: Pass\n- Release impact: none",
+        }
+    )
+    duplicate_log_errors = "\n".join(validate_matrix_text(valid_text, duplicate_log))
+    assert "duplicate validation-log anchors" in duplicate_log_errors
 
     todo_log = validation_log_text(
         {
@@ -255,12 +315,12 @@ def run_self_test() -> None:
     scoped_rows = [valid_required_row(env) for env in required_environments]
     scoped_rows[0] = "| Linux local terminal | Pass | Scoped: F5 unsupported in this terminal | N/A | Pass | Pass | Pass | [evidence](validation-log.md#linux-local-terminal) |"
     scoped_missing_errors = "\n".join(validate_matrix_text(matrix_text(scoped_rows), valid_log))
-    assert "Scoped cell lacks validation-log Scoped: decision: linux-local-terminal" in scoped_missing_errors
+    assert "Scoped cell lacks matching validation-log decision: linux-local-terminal" in scoped_missing_errors
 
     scoped_log = validation_log_text(
         {
             env: (
-                "Result:\n\n- Overall: Blocked\n- Release impact: narrows scope\n\nDecision:\n\n- Scoped: F5 unsupported in this terminal for MVP."
+                "Result:\n\n- Overall: Blocked\n- Release impact: narrows scope\n\nDecision:\n\n- Scoped: F5 unsupported in this terminal"
                 if env == "Linux local terminal"
                 else "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
             )

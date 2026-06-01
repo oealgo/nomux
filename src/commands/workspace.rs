@@ -102,7 +102,7 @@ impl<B: Backend> WorkspaceManager<B> {
     }
 
     pub fn attach_workspace(&self, selector: Option<&str>) -> anyhow::Result<WorkspaceMetadata> {
-        let metadata = self.select_running_workspace(selector)?;
+        let metadata = self.select_attachable_workspace(selector)?;
         self.backend
             .attach_session(&metadata.backend_session)
             .with_context(|| format!("failed to attach workspace {}", metadata.display_name))?;
@@ -288,6 +288,70 @@ impl<B: Backend> WorkspaceManager<B> {
         }
 
         Ok(metadata)
+    }
+
+    fn select_attachable_workspace(
+        &self,
+        selector: Option<&str>,
+    ) -> anyhow::Result<WorkspaceMetadata> {
+        match selector {
+            Some(_) => {
+                let metadata = self.select_workspace(selector)?;
+                let sessions = self.sessions()?;
+                let summary = sessions
+                    .iter()
+                    .find(|summary| summary.backend_session == metadata.backend_session)
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("workspace {} is not running", metadata.display_name)
+                    })?;
+
+                if !matches!(
+                    summary.state,
+                    ReconciledState::Normal | ReconciledState::ExitedBackendSession
+                ) {
+                    bail!(
+                        "workspace {} is {}; run `nomux sessions` and clean up stale metadata",
+                        metadata.display_name,
+                        state_label(&summary.state)
+                    );
+                }
+
+                Ok(metadata)
+            }
+            None => {
+                let metadata_entries = self.metadata_entries()?;
+                let metadata_backend_names: HashSet<_> = metadata_entries
+                    .iter()
+                    .map(|entry| entry.metadata.backend_session.as_str())
+                    .collect();
+                let summaries: Vec<_> = self
+                    .sessions()?
+                    .into_iter()
+                    .filter(|summary| {
+                        metadata_backend_names.contains(summary.backend_session.as_str())
+                            && matches!(
+                                summary.state,
+                                ReconciledState::Normal | ReconciledState::ExitedBackendSession
+                            )
+                    })
+                    .collect();
+
+                match summaries.as_slice() {
+                    [summary] => metadata_entries
+                        .into_iter()
+                        .find(|entry| entry.metadata.backend_session == summary.backend_session)
+                        .map(|entry| entry.metadata)
+                        .ok_or_else(|| {
+                            anyhow::anyhow!("workspace {} not found", summary.display_name)
+                        }),
+                    [] if metadata_entries.is_empty() => {
+                        bail!("no workspaces found; run nomux new <name>")
+                    }
+                    [] => bail!("no attachable workspaces found; run `nomux sessions`"),
+                    _ => bail!("multiple workspaces found; pass a workspace name"),
+                }
+            }
+        }
     }
 
     fn metadata_entries(&self) -> anyhow::Result<Vec<MetadataEntry>> {

@@ -749,3 +749,82 @@ Result:
   backend sessions.
 - The PTY smoke prints the lock path in its evidence output.
 - Both validators release the lock during cleanup.
+
+## 2026-06-02 Linux PTY Pane Program Smoke
+
+Environment:
+
+- Host: Codex Linux PTY
+- Base commit: `5fb9d91`; change set under validation adds the pane-program
+  smoke helper and related docs/tests.
+- Helper: `scripts/manual/pty_program_smoke.py`
+- Scope: bounded automated PTY smoke, not human-attached terminal validation
+
+Commands:
+
+```bash
+cargo test --test manual_validation_scripts
+scripts/manual/pty_program_smoke.py --self-test
+scripts/manual/pty_program_smoke.py --dry-run
+scripts/manual/pty_program_smoke.py
+```
+
+Observed output summary:
+
+```text
+run vim: full-screen editor
+run less: full-screen pager
+run htop: full-screen monitor
+run python3: REPL
+run node: REPL
+probe vim: full-screen editor
+probe less: full-screen pager
+probe htop: full-screen monitor
+probe python3: REPL
+probe node: REPL
+PTY pane-program smoke passed.
+```
+
+Result:
+
+- Overall: Partial pass
+- Release impact: does not close the human-attached matrix rows, but reduces
+  risk before manual full-screen pane-program validation.
+- Full-screen pane-program behavior: bounded PTY smoke passed for `vim`,
+  `less`, `htop`, Python REPL, and Node REPL.
+- Detach after pane-program probes: `F10` detached and `nomux sessions` still
+  listed the workspace as running before cleanup.
+
+Remaining manual validation:
+
+- Real terminal copy/scrollback usability while full-screen pane programs are
+  focused.
+- Physical F-key bytes and matching behavior in Linux terminal, macOS
+  Terminal.app, iTerm2, VS Code terminal, xterm-compatible terminals, SSH,
+  nested tmux, and nested Zellij.
+- AI CLI pane-program validation where an interactive AI CLI is available and
+  safe to exercise manually.
+
+## 2026-06-02 Attach And Release Gate Hardening
+
+Automated verification:
+
+```bash
+cargo test --test workspace_commands
+cargo test --test cli_smoke palette_run_detach_points_to_f10_instead_of_unsupported_action_api
+scripts/manual/validation_report.sh --self-test
+scripts/manual/release_gate.sh --self-test
+```
+
+Result:
+
+- `nomux attach <workspace>` now allows metadata-backed exited Zellij sessions
+  to attach/resurrect instead of contradicting the `nomux sessions` guidance.
+- `nomux attach` without a selector chooses the only attachable metadata-backed
+  workspace when stale metadata is also present.
+- The palette still discovers detach, but `nomux palette --run detach` now
+  points users to the working `F10` binding instead of attempting the
+  unsupported Zellij action API.
+- The release gate now rejects duplicate required matrix rows, duplicate
+  validation-log anchors, row/evidence anchor mismatches, `N/A` outside known
+  non-applicable cells, and scoped cells without matching `Scoped:` evidence.

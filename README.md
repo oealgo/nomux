@@ -31,6 +31,7 @@ validation path:
 ```bash
 scripts/manual/phase0_validation.sh
 scripts/manual/pty_fkey_smoke.py
+scripts/manual/pty_program_smoke.py
 scripts/manual/validation_report.sh --self-test
 scripts/manual/validation_report.sh --list-labels
 scripts/manual/release_gate.sh
@@ -41,9 +42,10 @@ NOMUX_VALIDATION_LABEL="<environment name>" \
 The two validators that create real Zellij sessions serialize through a shared
 temporary lock so their global backend state cannot contaminate each other.
 
-The PTY smoke is a bounded automated attached-client check; it does not replace
-real terminal, SSH, nested mux, physical F-key, and full-screen pane-program
-checks. Complete `scripts/manual/ssh_validation.md` for those environments.
+The PTY smokes are bounded automated attached-client checks; they do not replace
+real terminal, SSH, nested mux, physical F-key, copy/scrollback, and human
+discoverability checks. Complete `scripts/manual/ssh_validation.md` for those
+environments.
 Track coverage in `docs/dogfood-matrix.md` and record results in
 `docs/validation-log.md`. `scripts/manual/release_gate.sh` must fail until
 required rows are passed with linked `Overall: Pass` evidence or explicitly
@@ -325,7 +327,6 @@ nomux action focus-previous
 nomux action focus left
 nomux action rename <label>
 nomux action close-pane --yes
-nomux action detach
 ```
 
 `action run` passes argv directly to the backend. It does not implicitly wrap
@@ -335,8 +336,9 @@ commands in `sh -lc`.
 attached client context, so they must be run from inside an attached NoMux
 session.
 
-`action detach` reports unsupported because Zellij 0.43.1 does not expose
-detach through `zellij action`; use `F10` in NoMux-created sessions.
+Detach is available as the visible `F10` binding in NoMux-created sessions.
+`nomux action detach` intentionally reports unsupported because Zellij 0.43.1
+does not expose detach through `zellij action`.
 
 ## Development
 
