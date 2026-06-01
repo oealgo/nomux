@@ -1,7 +1,7 @@
-#[path = "../src/metadata.rs"]
-mod metadata;
-
-use metadata::{reconcile, PaneKind, ReconciledState, WorkspaceMetadata, CURRENT_SCHEMA_VERSION};
+use nomux::metadata::{
+    read_metadata, reconcile, write_metadata, PaneKind, PaneMetadata, ReconciledState,
+    WorkspaceMetadata, CURRENT_SCHEMA_VERSION,
+};
 
 #[test]
 fn new_workspace_metadata_has_schema_and_backend_session() {
@@ -33,4 +33,24 @@ fn reconciliation_names_unmanaged_backend_session() {
         reconcile(false, true),
         ReconciledState::UnmanagedBackendSession
     );
+}
+
+#[test]
+fn metadata_persistence_round_trips_and_uses_snake_case_pane_kind() {
+    let mut meta = WorkspaceMetadata::new("my-app".to_string(), None, "simple".to_string());
+    meta.panes.push(PaneMetadata {
+        id: "pane-command".to_string(),
+        label: "server".to_string(),
+        kind: PaneKind::Command,
+        command: Some("cargo run".to_string()),
+    });
+
+    let temp_dir = tempfile::tempdir().expect("create temp dir");
+    let path = temp_dir.path().join("nested").join("metadata.json");
+
+    write_metadata(&path, &meta).expect("write metadata");
+
+    let json = std::fs::read_to_string(&path).expect("read serialized metadata");
+    assert!(json.contains(r#""kind": "command""#));
+    assert_eq!(read_metadata(&path).expect("read metadata"), meta);
 }
