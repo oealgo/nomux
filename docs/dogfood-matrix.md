@@ -4,9 +4,33 @@ Use this matrix before calling an MVP release usable. Record terminal, OS,
 Zellij version, command output, and any confusion found.
 
 Run `scripts/manual/phase0_validation.sh` first for repeatable non-interactive
-coverage. Use `scripts/manual/ssh_validation.md` for SSH, nested multiplexer,
-physical F-key, and full-screen pane-program checks that require a real
-interactive terminal.
+coverage. For each real terminal, SSH, nested multiplexer, physical F-key, or
+full-screen pane-program run, generate a prefilled evidence report before
+testing:
+
+```bash
+NOMUX_VALIDATION_LABEL="<environment name>" \
+  scripts/manual/validation_report.sh >> docs/validation-log.md
+```
+
+Then use `scripts/manual/ssh_validation.md` for the interactive checklist and
+replace every generated `TODO` in `docs/validation-log.md` with pass/fail,
+exact output, confusion found, and release impact.
+
+## Coverage Matrix
+
+Do not call the MVP release-ready until every required cell is either `Pass` or
+has an explicit scope decision recorded in `docs/validation-log.md`.
+
+| Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | Evidence link |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
+| macOS Terminal.app or iTerm2 | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
+| VS Code integrated terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
+| Basic xterm-compatible terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
+| SSH to Linux host | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
+| Existing tmux session | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
+| Existing Zellij session | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
 
 ## Core Flow
 

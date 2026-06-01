@@ -23,6 +23,21 @@ cargo test
 cargo run -- doctor
 ```
 
+## Release Readiness
+
+Before calling the MVP release-ready, run the automated and human-attached
+validation path:
+
+```bash
+scripts/manual/phase0_validation.sh
+NOMUX_VALIDATION_LABEL="<environment name>" \
+  scripts/manual/validation_report.sh >> docs/validation-log.md
+```
+
+Then complete `scripts/manual/ssh_validation.md` for real terminal, SSH, nested
+mux, physical F-key, and full-screen pane-program checks. Track coverage in
+`docs/dogfood-matrix.md` and record results in `docs/validation-log.md`.
+
 `nomux doctor` checks:
 
 - Zellij availability and version,

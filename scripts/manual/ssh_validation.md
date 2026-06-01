@@ -1,8 +1,14 @@
 # SSH And Terminal Validation
 
 Use this checklist for the validation matrix items that require a real terminal,
-remote host, or interactive pane program. Record the OS, terminal, shell,
-Zellij version, NoMux commit, exact command output, and any confusion.
+remote host, or interactive pane program. Start each run by generating a
+prefilled report, then fill in pass/fail/blocked results, exact output, and any
+confusion found:
+
+```bash
+NOMUX_VALIDATION_LABEL="Linux local terminal" \
+  scripts/manual/validation_report.sh >> docs/validation-log.md
+```
 
 ## Prerequisites
 
@@ -10,6 +16,21 @@ Zellij version, NoMux commit, exact command output, and any confusion.
 
 ```bash
 cargo build
+target/debug/nomux version
+zellij --version
+```
+
+- Capture preflight evidence for the generated report. Prefer running this
+  inside a terminal transcript such as `script` when available:
+
+```bash
+script -q "nomux-validation-$(date +%Y%m%d-%H%M%S).log"
+date -Is
+git rev-parse HEAD
+uname -a
+printf 'TERM=%s COLORTERM=%s SHELL=%s TMUX=%s ZELLIJ=%s SSH_TTY=%s\n' \
+  "${TERM-}" "${COLORTERM-}" "${SHELL-}" "${TMUX-}" "${ZELLIJ-}" "${SSH_TTY-}"
+tput cols lines
 target/debug/nomux version
 zellij --version
 ```
@@ -25,6 +46,14 @@ export NOMUX_HOME="$(mktemp -d)"
 ```bash
 target/debug/nomux
 target/debug/nomux doctor
+```
+
+- Generate an evidence template for the target environment and append it to the
+  validation log:
+
+```bash
+NOMUX_VALIDATION_LABEL="<environment name>" \
+  scripts/manual/validation_report.sh >> docs/validation-log.md
 ```
 
 ## Local Interactive Terminal
@@ -45,8 +74,12 @@ target/debug/nomux new --layout dev local-dev
 8. Press `F7`; confirm focus moves to the next pane.
 9. Press `F8`; confirm zoom toggles.
 10. Press `F6` on an idle pane; record whether Zellij asks for confirmation and
-    whether the behavior is clear.
+    whether the behavior is clear. Afterward, confirm only the intended pane
+    closed, the workspace still exists, and `target/debug/nomux sessions` shows
+    the expected running workspace.
 11. Press `F10`; confirm the client detaches and the workspace remains running.
+    Then run `target/debug/nomux sessions`, confirm the workspace is still
+    listed as running, and reattach successfully.
 12. Run `target/debug/nomux`; confirm it reconnects or shows the running
     workspace clearly.
 
@@ -118,5 +151,6 @@ target/debug/nomux kill <workspace> --yes
 rm -rf "$NOMUX_HOME"
 ```
 
-Record failures in `docs/validation-log.md` with reproduction commands and
-whether they block MVP usability.
+Finish the generated report in `docs/validation-log.md` by replacing every
+`TODO` with the observed pass/fail/blocked result, reproduction commands, and
+whether any failure blocks MVP usability or narrows scope.
