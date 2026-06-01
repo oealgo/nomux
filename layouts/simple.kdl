@@ -1,6 +1,6 @@
 layout {
     pane name="shell"
     pane size=8 borderless=true command="sh" {
-        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action help; else printf '%s\\n' '- New shell    Open a shell in a new pane' '- Split right  Split the active pane to the right' '- Split down   Split the active pane downward' '! Close pane   Close the active pane' '- Rename pane  Change the active pane label' '- Detach       Leave the workspace running in the background' '- Help         Show NoMux actions for this workspace'; fi; printf '\\nTip: use the listed NoMux actions from another NoMux control pane or command. For Zellij detach today: Ctrl-o then d.\\n'; sleep infinity"
+        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action help; else printf '%s\\n' '- New shell    Open a shell in a new pane' '- Split right  Split the active pane to the right' '- Split down   Split the active pane downward' '! Close pane   Close the active pane' '- Rename pane  Change the active pane label' '- Detach       Leave the workspace running in the background' '- Help         Show NoMux actions for this workspace'; fi; printf '\\nTip: use the listed NoMux actions from another NoMux control pane or command. For Zellij detach today: Ctrl-o then d.\\n'; tail -f /dev/null"
     }
 }
