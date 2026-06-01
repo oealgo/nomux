@@ -235,6 +235,7 @@ nomux help actions
 nomux help commands
 nomux help panes
 nomux help palette
+nomux help terminal
 nomux help layouts
 nomux help config
 ```
@@ -252,6 +253,16 @@ Default in-session keys:
 
 Mouse support is optional. The current action bar is keyboard-first; it does
 not expose clickable actions until a reliable in-session event receiver exists.
+
+Copy and scrollback stay with the terminal emulator. If a full-screen pane
+program captures keys, use the terminal emulator's copy mode or scrollback, and
+check fallback rendering with:
+
+```bash
+NO_COLOR=1 nomux doctor
+TERM=dumb nomux doctor
+nomux action bar --width 40 --ascii
+```
 
 Use:
 

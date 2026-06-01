@@ -348,6 +348,21 @@ fn contextual_help_actions_and_commands_are_discoverable() {
 }
 
 #[test]
+fn contextual_help_terminal_fallbacks_are_discoverable() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["help", "terminal"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("copy and scrollback"))
+        .stdout(contains("terminal emulator"))
+        .stdout(contains("NO_COLOR=1 nomux doctor"))
+        .stdout(contains("nomux action bar --width 40 --ascii"));
+}
+
+#[test]
 fn contextual_help_unknown_topic_fails_with_topics() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();

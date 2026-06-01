@@ -20,8 +20,8 @@ Result:
 - `scripts/manual/phase0_validation.sh` now runs every command under a timeout
   and asserts expected success/failure text for invalid config, missing
   attached client guards, duplicate workspace rejection, running-workspace
-  cleanup refusal, palette session discovery, unsupported CLI detach, and
-  stale cleanup after an external backend kill.
+  cleanup refusal, palette session discovery, terminal fallback help,
+  unsupported CLI detach, and stale cleanup after an external backend kill.
 - SSH and physical terminal validation now have a concrete checklist in
   `scripts/manual/ssh_validation.md`.
 - Manual validation remains required for SSH, small terminals, physical F-key

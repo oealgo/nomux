@@ -96,6 +96,7 @@ safe close behavior are still discoverable.
 Run:
 
 ```bash
+target/debug/nomux help terminal
 COLUMNS=40 target/debug/nomux action bar --width 40
 target/debug/nomux action bar --width 40 --ascii
 NO_COLOR=1 target/debug/nomux doctor
@@ -104,6 +105,8 @@ TERM=dumb target/debug/nomux doctor
 
 Then resize the real terminal to a narrow width and confirm the action display
 remains legible and does not hide the detach/reconnect path.
+Confirm terminal-emulator copy and scrollback still work from a shell pane and
+while a full-screen pane program such as `less` or `nvim` is focused.
 
 ## Cleanup
 

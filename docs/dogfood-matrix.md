@@ -128,10 +128,13 @@ interactive terminal.
 
 ## Accessibility And Fallbacks
 
+- `nomux help terminal`
 - `NO_COLOR=1 nomux doctor`
 - Config `unicode = "ascii"`
 - Small terminal width.
 - `TERM=dumb nomux doctor`
+- Confirm terminal-emulator copy and scrollback still work in shell and
+  full-screen pane programs.
 - Config parse error names the exact config path.
 
 ## Destructive Copy Review

@@ -93,6 +93,7 @@ expect_success_contains "action	split-right" env NOMUX_HOME="$tmp_home" target/d
 expect_success_contains "preset	logs" env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query logs
 expect_success_contains "help	commands" env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query commands
 run env NOMUX_HOME="$tmp_home" target/debug/nomux help palette
+expect_success_contains "copy and scrollback" env NOMUX_HOME="$tmp_home" target/debug/nomux help terminal
 run env NOMUX_HOME="$tmp_home" target/debug/nomux action bar --width 40
 run env NOMUX_HOME="$tmp_home" target/debug/nomux action bar --width 40 --ascii
 expect_failure_contains "pane actions must be run inside an attached Zellij client" env NOMUX_HOME="$tmp_home" target/debug/nomux action close-pane

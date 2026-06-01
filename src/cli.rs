@@ -373,6 +373,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  panes     Saved pane presets");
             println!("  presets   Shortcut alias for pane presets");
             println!("  palette   Search actions, sessions, commands, presets, layouts, and help");
+            println!("  terminal  Terminal compatibility and fallback checks");
             println!("  layouts   Built-in layouts and workspace starts");
             println!("  config    User/project config precedence");
             Ok(())
@@ -424,6 +425,16 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  rows show type, label, and the exact command to run");
             Ok(())
         }
+        "terminal" => {
+            println!("Terminal");
+            println!("  Use your terminal emulator copy and scrollback when NoMux does not provide a custom view.");
+            println!("  nomux doctor");
+            println!("  NO_COLOR=1 nomux doctor");
+            println!("  TERM=dumb nomux doctor");
+            println!("  nomux action bar --width 40 --ascii");
+            println!("  If function keys do not arrive over SSH or a nested mux, run nomux help actions.");
+            Ok(())
+        }
         "layouts" => {
             println!("Layouts");
             println!("  nomux new --layout simple --detach");
@@ -443,7 +454,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         }
         other => {
             anyhow::bail!(
-                "unknown help topic '{other}'; available topics: actions, commands, panes, palette, layouts, config"
+                "unknown help topic '{other}'; available topics: actions, commands, panes, palette, terminal, layouts, config"
             )
         }
     }
@@ -819,7 +830,7 @@ fn palette_entries(config: &Config, sessions: &[WorkspaceSummary]) -> Vec<Palett
         executable: PaletteExecutable::LayoutPreview(layout.name.to_string()),
     }));
     for topic in [
-        "actions", "commands", "panes", "palette", "layouts", "config",
+        "actions", "commands", "panes", "palette", "terminal", "layouts", "config",
     ] {
         entries.push(PaletteEntry {
             kind: "help",
