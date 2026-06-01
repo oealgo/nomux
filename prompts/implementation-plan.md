@@ -1305,14 +1305,14 @@ unicode = "ascii"
 - [ ] Add command history.
 - [ ] Add saved pane presets.
 - [ ] Add richer session info.
-- [ ] Add better contextual help pages.
+- [x] Add better contextual help pages.
 - [ ] If a plugin is required, keep it small and documented.
 
 **Tests:**
 
 - [x] Fuzzy search ranking tests.
 - [ ] Mouse disabled fallback tests.
-- [ ] Help content snapshot tests.
+- [x] Help content snapshot tests.
 - [ ] Manual tests in SSH and small terminals.
 
 **Exit gate:** Rich UI improves speed but is not required to understand the product.

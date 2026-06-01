@@ -67,6 +67,9 @@ pub enum Command {
         #[command(subcommand)]
         command: SavedCommandCommand,
     },
+    Help {
+        topic: Option<String>,
+    },
     Version,
     Doctor,
 }
@@ -251,6 +254,7 @@ pub fn run(cli: Cli) -> Result<()> {
             &paths,
             command,
         ),
+        Some(Command::Help { topic }) => print_help_topic(topic.as_deref()),
         Some(Command::Version) => {
             println!("{}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -259,6 +263,66 @@ pub fn run(cli: Cli) -> Result<()> {
             let report = nomux::commands::doctor::build_report();
             nomux::commands::doctor::print_report(&report);
             Ok(())
+        }
+    }
+}
+
+fn print_help_topic(topic: Option<&str>) -> Result<()> {
+    match topic.unwrap_or("topics") {
+        "topics" => {
+            println!("NoMux help topics");
+            println!("  actions   Pane actions, F-keys, and confirmation behavior");
+            println!("  commands  Saved/custom command workflows");
+            println!("  layouts   Built-in layouts and workspace starts");
+            println!("  config    User/project config precedence");
+            Ok(())
+        }
+        "actions" => {
+            println!("Actions");
+            println!("  nomux action help");
+            println!("  nomux action new-shell");
+            println!("  nomux action split-right");
+            println!("  nomux action split-down");
+            println!("  nomux action resize increase right");
+            println!("  nomux action zoom");
+            println!("  nomux action focus-next");
+            println!("  nomux action focus left");
+            println!("  nomux action close-pane --yes");
+            println!("  F2 new, F3 split right, F4 split down, F5 rename, F6 close");
+            println!("  F7 focus next, F8 zoom, F10 detach");
+            Ok(())
+        }
+        "commands" => {
+            println!("Commands");
+            println!("  nomux command list");
+            println!("  nomux command pick");
+            println!("  nomux command pick --query test");
+            println!("  nomux command add tests -- cargo test");
+            println!("  nomux command run tests --workspace <workspace>");
+            println!("  nomux command remove tests");
+            Ok(())
+        }
+        "layouts" => {
+            println!("Layouts");
+            println!("  nomux new --layout simple --detach");
+            println!("  nomux new --layout default --detach");
+            println!("  nomux new --layout dev --detach");
+            println!("  nomux new --layout grid --detach");
+            println!("  nomux start monitor --detach");
+            Ok(())
+        }
+        "config" => {
+            println!("Config");
+            println!("  1. CLI flags");
+            println!("  2. .nomux/config.toml");
+            println!("  3. user config under NOMUX_HOME or platform data directory");
+            println!("  4. built-in defaults");
+            Ok(())
+        }
+        other => {
+            anyhow::bail!(
+                "unknown help topic '{other}'; available topics: actions, commands, layouts, config"
+            )
         }
     }
 }
@@ -330,13 +394,22 @@ fn run_saved_command_command(
 
 fn print_command_picker(config: &Config, query: Option<&str>) {
     println!("Saved commands");
-    if let Some(query) = query.filter(|query| !query.trim().is_empty()) {
+    let query = query.filter(|query| !query.trim().is_empty());
+    if let Some(query) = query {
         println!("Query: {query}");
     }
 
     let commands = picker_commands(&config.saved_commands, query);
     if commands.is_empty() {
-        println!("No saved commands found.");
+        if let Some(query) = query {
+            if config.saved_commands.is_empty() {
+                println!("No saved commands found.");
+            } else {
+                println!("No saved commands matched query {query}.");
+            }
+        } else {
+            println!("No saved commands found.");
+        }
     } else {
         for saved_command in commands {
             if saved_command.long_running {

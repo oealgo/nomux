@@ -170,6 +170,8 @@ Result:
 
 - `nomux command pick` lists saved commands and a generic custom-command path
   without waiting for terminal input.
+- `nomux command pick --query <text>` filters saved commands and clearly
+  distinguishes no matches from empty saved-command config.
 - The picker surface avoids promoting AI-specific tools to top-level product
   identity.
 - `nomux command pick --run <name> --workspace <workspace>` reuses saved command

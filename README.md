@@ -164,13 +164,23 @@ The `long_running` flag is a label for discoverability; it does not change
 execution semantics yet.
 
 `command pick` is intentionally generic: it shows saved commands plus a custom
-command option, supports fuzzy query filtering, and does not special-case any
-tool or agent brand.
+command option, supports fuzzy filtering with `--query`, and does not
+special-case any tool or agent brand.
 
 ## In-Session Actions
 
 NoMux-created sessions show an action bar generated from the same action model
 as `nomux action help`.
+
+For contextual help:
+
+```bash
+nomux help
+nomux help actions
+nomux help commands
+nomux help layouts
+nomux help config
+```
 
 Default in-session keys:
 

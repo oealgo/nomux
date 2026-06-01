@@ -140,6 +140,62 @@ fn help_exposes_cleanup_command() {
 }
 
 #[test]
+fn contextual_help_lists_topics() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("help")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("NoMux help topics"))
+        .stdout(contains("actions"))
+        .stdout(contains("commands"))
+        .stdout(contains("layouts"))
+        .stdout(contains("config"));
+}
+
+#[test]
+fn contextual_help_actions_and_commands_are_discoverable() {
+    let home = tempfile::tempdir().unwrap();
+
+    let mut actions = Command::cargo_bin("nomux").unwrap();
+    actions
+        .args(["help", "actions"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("nomux action split-right"))
+        .stdout(contains("nomux action resize increase right"))
+        .stdout(contains("F10"));
+
+    let mut commands = Command::cargo_bin("nomux").unwrap();
+    commands
+        .args(["help", "commands"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("nomux command pick --query test"))
+        .stdout(contains("nomux command run tests --workspace"));
+}
+
+#[test]
+fn contextual_help_unknown_topic_fails_with_topics() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["help", "missing"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .failure()
+        .stderr(contains("unknown help topic 'missing'"))
+        .stderr(contains("actions"))
+        .stderr(contains("commands"));
+}
+
+#[test]
 fn unknown_start_template_fails_before_backend_launch() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();
@@ -713,6 +769,29 @@ command = "tail -f logs/dev.log"
     let test_index = stdout.find("test-unit").unwrap();
     assert!(tail_index < test_index);
     assert!(!stdout.contains("server\tlong-running\tnpm run dev"));
+}
+
+#[test]
+fn command_pick_query_no_match_distinguishes_empty_results_from_empty_config() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[saved_commands]]
+name = "tests"
+command = "cargo test"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["command", "pick", "--query", "zzz"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("Query: zzz"))
+        .stdout(contains("No saved commands matched query zzz"))
+        .stdout(predicates::str::contains("No saved commands found.").not());
 }
 
 #[test]

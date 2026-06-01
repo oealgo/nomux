@@ -27,6 +27,11 @@ Zellij version, command output, and any confusion found.
 ## In-Session Actions
 
 - Confirm simple layout shows action help.
+- `nomux help`
+- `nomux help actions`
+- `nomux help commands`
+- `nomux help layouts`
+- `nomux help config`
 - Confirm action bar shows F-key actions.
 - `F2` opens a new shell pane.
 - `F3` splits right.
@@ -55,6 +60,7 @@ Zellij version, command output, and any confusion found.
 - `nomux command list` with no saved commands.
 - `nomux command pick`
 - `nomux command pick --query test`
+- `nomux command pick --query zzz` clearly says no commands matched.
 - `nomux command add tests -- cargo test`
 - `nomux command add server --long-running -- npm run dev`
 - `nomux command add say -- printf 'hello world'`
