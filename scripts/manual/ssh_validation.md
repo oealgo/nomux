@@ -56,7 +56,9 @@ target/debug/nomux doctor
 ```
 
 - Generate one evidence template for the target environment after `NOMUX_HOME`
-  and terminal context are set, then append it to the validation log:
+  and terminal context are set, then append it to the validation log. Use
+  `scripts/manual/validation_report.sh --list-labels` for the exact required
+  environment labels:
 
 ```bash
 NOMUX_VALIDATION_LABEL="<environment name>" \

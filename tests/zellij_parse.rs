@@ -19,6 +19,19 @@ fn list_sessions_parser_uses_first_plain_token() {
 }
 
 #[test]
+fn list_sessions_parser_marks_exited_resurrectable_sessions() {
+    let sessions = parse_list_sessions(
+        "dead [Created 0s ago] (EXITED - attach to resurrect)\nlive [Created 0s ago]\n",
+    );
+
+    assert_eq!(sessions.len(), 2);
+    assert_eq!(sessions[0].name, "dead");
+    assert!(sessions[0].exited);
+    assert_eq!(sessions[1].name, "live");
+    assert!(!sessions[1].exited);
+}
+
+#[test]
 fn list_sessions_requests_unformatted_output() {
     let fake_zellij = fake_zellij_dir();
     let log_path = fake_zellij.path().join("zellij.log");

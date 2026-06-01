@@ -184,21 +184,27 @@ impl<B: Backend> WorkspaceManager<B> {
         metadata_entries: &[MetadataEntry],
         backend_sessions: &[BackendSession],
     ) -> Vec<WorkspaceSummary> {
-        let backend_names: HashSet<_> = backend_sessions
+        let backend_sessions_by_name: std::collections::HashMap<_, _> = backend_sessions
             .iter()
-            .map(|session| session.name.as_str())
+            .map(|session| (session.name.as_str(), session))
             .collect();
 
         let mut summaries = Vec::new();
         let mut metadata_backend_sessions = HashSet::new();
         for item in metadata_entries {
             metadata_backend_sessions.insert(item.metadata.backend_session.as_str());
-            let backend_exists = backend_names.contains(item.metadata.backend_session.as_str());
+            let backend_session =
+                backend_sessions_by_name.get(item.metadata.backend_session.as_str());
+            let backend_exists = backend_session.is_some();
             summaries.push(WorkspaceSummary {
                 display_name: item.metadata.display_name.clone(),
                 backend_session: item.metadata.backend_session.clone(),
                 layout: item.metadata.layout.clone(),
-                state: reconcile(true, backend_exists),
+                state: if backend_session.is_some_and(|session| session.exited) {
+                    ReconciledState::ExitedBackendSession
+                } else {
+                    reconcile(true, backend_exists)
+                },
                 pane_count: Some(item.metadata.panes.len()),
                 pane_summary: pane_summary(&item.metadata.panes),
             });
@@ -212,7 +218,11 @@ impl<B: Backend> WorkspaceManager<B> {
                     display_name: session.name.clone(),
                     backend_session: session.name.clone(),
                     layout: "unknown".to_string(),
-                    state: ReconciledState::UnmanagedBackendSession,
+                    state: if session.exited {
+                        ReconciledState::ExitedBackendSession
+                    } else {
+                        ReconciledState::UnmanagedBackendSession
+                    },
                     pane_count: None,
                     pane_summary: None,
                 });
@@ -389,6 +399,7 @@ fn path_to_string(path: &Path) -> Option<String> {
 fn state_label(state: &ReconciledState) -> &'static str {
     match state {
         ReconciledState::Normal => "running",
+        ReconciledState::ExitedBackendSession => "exited",
         ReconciledState::StaleMetadata => "stale",
         ReconciledState::UnmanagedBackendSession => "unmanaged",
     }

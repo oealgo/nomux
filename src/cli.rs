@@ -1330,6 +1330,7 @@ fn print_session_guidance(sessions: &[WorkspaceSummary]) {
 fn state_label(state: &ReconciledState) -> &'static str {
     match state {
         ReconciledState::Normal => "running",
+        ReconciledState::ExitedBackendSession => "exited",
         ReconciledState::StaleMetadata => "stale",
         ReconciledState::UnmanagedBackendSession => "unmanaged",
     }

@@ -37,6 +37,7 @@ pub enum PaneKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReconciledState {
     Normal,
+    ExitedBackendSession,
     StaleMetadata,
     UnmanagedBackendSession,
 }

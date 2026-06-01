@@ -67,6 +67,7 @@ Command:
 
 ```bash
 scripts/manual/validation_report.sh --self-test
+scripts/manual/validation_report.sh --list-labels
 scripts/manual/release_gate.sh --self-test
 scripts/manual/release_gate.sh
 ```
@@ -76,6 +77,9 @@ Observed:
 - The validation report self-test passed, covering GitHub-compatible anchor
   generation, matrix row cell normalization, and local versus SSH matrix
   skeleton defaults.
+- The validation report label list prints the exact required dogfood matrix
+  environment labels and rejects unknown labels unless explicitly overridden for
+  exploratory evidence.
 - The gate self-test passed, covering a fully releasable matrix, missing
   required rows, incomplete evidence links, missing validation-log anchors,
   linked evidence sections with remaining `TODO`s, missing `Overall: Pass`,
@@ -685,3 +689,22 @@ Result:
   `nomux kill <workspace> --yes` confirmation command.
 - Confirmed `nomux kill <workspace> --yes` still kills the backend session and
   removes NoMux metadata.
+
+## 2026-06-02 Exited Backend Session Status
+
+Automated verification:
+
+```bash
+cargo test --test zellij_parse list_sessions_parser_marks_exited_resurrectable_sessions
+cargo test --test workspace_commands sessions_do_not_report_exited_backend_sessions_as_running
+cargo test --test cli_smoke sessions_show_exited_backend_sessions_without_calling_them_running
+```
+
+Result:
+
+- Zellij `list-sessions --no-formatting` rows containing
+  `(EXITED - attach to resurrect)` are parsed as exited backend sessions.
+- Managed NoMux metadata backed by an exited Zellij session is shown as
+  `exited`, not `running`.
+- Plain `nomux` does not treat exited sessions as the single running workspace
+  auto-attach path because only `ReconciledState::Normal` is auto-attached.

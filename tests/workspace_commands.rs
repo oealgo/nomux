@@ -28,6 +28,20 @@ impl MockBackend {
             .map(|name| BackendSession {
                 name: name.to_string(),
                 attached: None,
+                exited: false,
+            })
+            .collect();
+        backend
+    }
+
+    fn with_exited_sessions(sessions: Vec<&str>) -> Self {
+        let backend = Self::default();
+        backend.state.borrow_mut().sessions = sessions
+            .into_iter()
+            .map(|name| BackendSession {
+                name: name.to_string(),
+                attached: None,
+                exited: true,
             })
             .collect();
         backend
@@ -77,6 +91,7 @@ impl Backend for MockBackend {
         self.state.borrow_mut().sessions.push(BackendSession {
             name: name.to_string(),
             attached: None,
+            exited: false,
         });
         Ok(())
     }
@@ -165,6 +180,24 @@ fn sessions_reconcile_metadata_with_backend() {
     assert_eq!(sessions[0].state, ReconciledState::Normal);
     assert_eq!(sessions[1].display_name, "stale");
     assert_eq!(sessions[1].state, ReconciledState::StaleMetadata);
+}
+
+#[test]
+fn sessions_do_not_report_exited_backend_sessions_as_running() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let metadata = setup_manager
+        .create_workspace("exited".to_string(), "simple".to_string(), true)
+        .unwrap();
+
+    let backend = MockBackend::with_exited_sessions(vec![&metadata.backend_session]);
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+    let sessions = manager.sessions().unwrap();
+
+    assert_eq!(sessions.len(), 1);
+    assert_eq!(sessions[0].display_name, "exited");
+    assert_eq!(sessions[0].state, ReconciledState::ExitedBackendSession);
+    assert_ne!(sessions[0].state, ReconciledState::Normal);
 }
 
 #[test]

@@ -8,6 +8,32 @@ nomux_bin="${NOMUX_BIN:-target/debug/nomux}"
 run_label="${NOMUX_VALIDATION_LABEL:-manual validation}"
 run_date="$(date +%F)"
 
+known_validation_labels() {
+  cat <<'LABELS'
+Linux local terminal
+macOS Terminal.app
+iTerm2
+VS Code integrated terminal
+Basic xterm-compatible terminal
+SSH to Linux host
+Existing tmux session
+Existing Zellij session
+LABELS
+}
+
+is_known_validation_label() {
+  local candidate="$1"
+  while IFS= read -r label; do
+    [[ "$candidate" == "$label" ]] && return 0
+  done < <(known_validation_labels)
+  return 1
+}
+
+if [[ "${1:-}" == "--list-labels" ]]; then
+  known_validation_labels
+  exit 0
+fi
+
 slugify() {
   printf '%s' "$1" \
     | tr '[:upper:]' '[:lower:]' \
@@ -36,6 +62,9 @@ matrix_result_cells() {
 }
 
 if [[ "${1:-}" == "--self-test" ]]; then
+  is_known_validation_label "Linux local terminal"
+  is_known_validation_label "iTerm2"
+  ! is_known_validation_label "Mac terminal"
   [[ "$(slugify "2026-06-02 Linux local terminal")" == "2026-06-02-linux-local-terminal" ]]
   [[ "$(slugify "2026-06-02 SSH / tmux + Zellij")" == "2026-06-02-ssh-tmux-zellij" ]]
   [[ "$(matrix_cell_text ' Linux | `tmux` ')" == 'Linux / `tmux`' ]]
@@ -49,6 +78,16 @@ if [[ "${1:-}" == "--self-test" ]]; then
 
   printf 'validation_report self-test ok\n'
   exit 0
+fi
+
+if ! is_known_validation_label "$run_label" && [[ "${NOMUX_VALIDATION_ALLOW_CUSTOM_LABEL:-}" != "1" ]]; then
+  {
+    echo "ERROR: unknown validation label: $run_label"
+    echo "Use one of:"
+    known_validation_labels | sed 's/^/  - /'
+    echo "For exploratory non-matrix evidence, set NOMUX_VALIDATION_ALLOW_CUSTOM_LABEL=1."
+  } >&2
+  exit 2
 fi
 
 command_output() {

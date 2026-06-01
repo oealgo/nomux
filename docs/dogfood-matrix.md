@@ -7,7 +7,9 @@ Run `scripts/manual/phase0_validation.sh` first for repeatable non-interactive
 coverage, then run `scripts/manual/pty_fkey_smoke.py` for a bounded automated
 attached-client PTY check. For each real terminal, SSH, nested multiplexer,
 physical F-key, or full-screen pane-program run, set up the target environment
-and then generate one prefilled evidence report before testing:
+and then generate one prefilled evidence report before testing. Use
+`scripts/manual/validation_report.sh --list-labels` to see the exact labels that
+match required matrix rows:
 
 ```bash
 NOMUX_VALIDATION_LABEL="<environment name>" \
@@ -61,6 +63,8 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 - List workspaces: `nomux sessions`
 - Confirm `nomux sessions` shows known pane count and labels/commands when
   metadata has them.
+- Confirm a Zellij session listed as `(EXITED - attach to resurrect)` appears
+  as `exited`, not `running`.
 - Duplicate name: `nomux new demo`
 - Kill confirmation: `nomux kill demo`
 - Kill confirmed: `nomux kill demo --yes`

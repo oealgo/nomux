@@ -32,6 +32,7 @@ validation path:
 scripts/manual/phase0_validation.sh
 scripts/manual/pty_fkey_smoke.py
 scripts/manual/validation_report.sh --self-test
+scripts/manual/validation_report.sh --list-labels
 scripts/manual/release_gate.sh
 NOMUX_VALIDATION_LABEL="<environment name>" \
   scripts/manual/validation_report.sh >> docs/validation-log.md
@@ -72,8 +73,8 @@ nomux action help
 ```
 
 Running `nomux` with no sessions shows the start path. With one running NoMux
-workspace it reconnects. With multiple or stale/unmanaged workspaces it shows a
-lobby-style list.
+workspace it reconnects. With multiple, stale, exited, or unmanaged workspaces
+it shows a lobby-style list.
 
 ## Workspaces
 
@@ -84,6 +85,7 @@ friendly name shown by `nomux sessions`; the backend session uses a stable
 States shown by `nomux sessions`:
 
 - `running`: metadata and backend session both exist,
+- `exited`: Zellij reports the session as exited/resurrectable rather than live,
 - `stale`: metadata exists but the backend session is gone,
 - `unmanaged`: a `nomux-*` backend session exists without NoMux metadata.
 

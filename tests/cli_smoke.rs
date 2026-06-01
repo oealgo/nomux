@@ -75,6 +75,31 @@ fn sessions_show_metadata_backed_pane_summary() {
 }
 
 #[test]
+fn sessions_show_exited_backend_sessions_without_calling_them_running() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(
+        "nomux-exited [Created 0s ago] (EXITED - attach to resurrect)\n",
+    ));
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("exited".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-exited".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("sessions")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("exited\texited\tsimple\tnomux-exited"))
+        .stdout(contains("exited\trunning").not());
+}
+
+#[test]
 fn kill_without_yes_explains_workspace_project_and_consequences() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));

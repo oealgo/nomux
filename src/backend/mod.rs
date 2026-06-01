@@ -4,6 +4,7 @@ pub mod zellij;
 pub struct BackendSession {
     pub name: String,
     pub attached: Option<bool>,
+    pub exited: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

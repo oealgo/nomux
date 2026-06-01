@@ -237,13 +237,17 @@ pub fn parse_list_sessions(stdout: &str) -> Vec<BackendSession> {
         .lines()
         .map(strip_ansi)
         .filter(|line| !line.trim().is_empty())
-        .map(|line| BackendSession {
-            name: line
-                .split_whitespace()
-                .next()
-                .unwrap_or(line.as_str())
-                .to_string(),
-            attached: None,
+        .map(|line| {
+            let exited = line.contains("(EXITED - attach to resurrect)");
+            BackendSession {
+                name: line
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or(line.as_str())
+                    .to_string(),
+                attached: None,
+                exited,
+            }
         })
         .collect()
 }
