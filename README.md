@@ -1,12 +1,18 @@
 # NoMux
 
-**A friendly terminal workspace for people who want multiplexer power without
-memorizing multiplexer shortcuts.**
+**NoMux is a visible dashboard for your terminal workspaces: the useful power
+of a terminal multiplexer, without the secret-handshake shortcuts.**
 
-NoMux helps you keep long-running terminal work alive, visible, and easy to
-reconnect to. It wraps Zellij with a simpler command surface: running
-workspaces, pane summaries, clear attach commands, visible in-session actions,
-safe cleanup, and discoverable help.
+If you have ever left a dev server, log tail, test run, SSH shell, REPL, or AI
+coding tool running somewhere and then had to remember how to get back to it,
+NoMux is for you. It keeps terminal workspaces alive and makes the important
+operations visible: reconnect, split, open a pane, close a pane, detach, clean
+up, or inspect what is still running.
+
+NoMux runs on top of Zellij, but it adds a simpler command surface with running
+workspace summaries, exact attach commands, visible in-session actions, safer
+destructive operations, and help you can discover from `nomux` instead of from
+memory.
 
 ![NoMux terminal workspace screenshot](docs/assets/nomux-screenshot.svg)
 
