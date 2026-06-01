@@ -290,6 +290,7 @@ fn contextual_help_lists_topics() {
         .stdout(contains("NoMux help topics"))
         .stdout(contains("actions"))
         .stdout(contains("commands"))
+        .stdout(contains("palette"))
         .stdout(contains("layouts"))
         .stdout(contains("config"));
 }
@@ -318,6 +319,16 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .success()
         .stdout(contains("nomux command pick --query test"))
         .stdout(contains("nomux command run tests --workspace"));
+
+    let mut palette = Command::cargo_bin("nomux").unwrap();
+    palette
+        .args(["help", "palette"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("nomux palette --query split"))
+        .stdout(contains("nomux palette --run logs --workspace"));
 }
 
 #[test]

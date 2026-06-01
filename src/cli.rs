@@ -879,7 +879,7 @@ fn action_palette_entries() -> Vec<PaletteEntry> {
             kind: "action",
             label: "close-pane".to_string(),
             command: "nomux action close-pane --yes".to_string(),
-            executable: PaletteExecutable::Action(ActionCommand::ClosePane { yes: false }),
+            executable: PaletteExecutable::None,
         },
         PaletteEntry {
             kind: "action",
