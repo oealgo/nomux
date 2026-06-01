@@ -261,6 +261,41 @@ Remaining validation:
 - Fill the matrix-cell evidence table with observed facts for every real
   target environment before changing any required matrix cell to `Pass`.
 
+## 2026-06-02 Manual Checklist Gate Hardening
+
+Result:
+
+- Overall: Pass for release-gate and report-generator self-tests.
+- Release impact: prevents false release-ready claims where a generated manual
+  checklist is left unchecked in a linked evidence section.
+
+Environment:
+
+- OS environment: Linux non-interactive test run
+- Scope: validation tooling only; not human-attached validation
+
+Commands:
+
+```bash
+scripts/manual/release_gate.sh --self-test
+scripts/manual/validation_report.sh --self-test
+cargo test --test manual_validation_scripts validation_report_label_generates_required_row_scope -- --nocapture
+```
+
+Observed:
+
+- `validation_report.sh` now states that checklist items must be checked,
+  replaced with result notes, or explicitly scoped before a row can be marked
+  releaseable.
+- `release_gate.sh --self-test` proves a required evidence section with an
+  unchecked `- [ ]` item is blocked, even if the section otherwise has
+  `Overall: Pass`, matrix-cell evidence, and F-key evidence.
+
+Remaining validation:
+
+- During real dogfood runs, replace every generated checklist item with checked
+  evidence or a scoped decision before marking the matching row releaseable.
+
 ## 2026-06-02 Linux PTY F-Key Action Smoke
 
 Result:

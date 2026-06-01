@@ -152,6 +152,10 @@ def section_has_scope_decisions(section: str, decisions: list[str]) -> bool:
     return all(decision in section for decision in decisions)
 
 
+def section_has_unchecked_checklist_items(section: str) -> bool:
+    return re.search(r"(?m)^-\s*\[\s\]\s+", section) is not None
+
+
 def is_placeholder_evidence(value: str) -> bool:
     stripped = value.strip()
     lowered = stripped.lower()
@@ -305,6 +309,8 @@ def validate_matrix_text(text: str, validation_text: str) -> list[str]:
             section = evidence_sections[anchor]
             if "TODO" in section:
                 blocked.append(f"{env} / Evidence section still contains TODO: {anchor}")
+            if section_has_unchecked_checklist_items(section):
+                blocked.append(f"{env} / Evidence section still has unchecked checklist items: {anchor}")
             if has_scoped_cell and not section_has_scope_decisions(section, scoped_decisions):
                 blocked.append(f"{env} / Scoped cell lacks matching validation-log decision: {anchor}")
             if not has_scoped_cell and not section_has_overall_pass(section):
@@ -484,6 +490,20 @@ def run_self_test() -> None:
     )
     missing_matrix_cell_errors = "\n".join(validate_matrix_text(valid_text, missing_matrix_cell_log))
     assert "Core create/reconnect Pass lacks matching Matrix Cell Evidence" in missing_matrix_cell_errors
+
+    unchecked_checklist_log = validation_log_text(
+        {
+            env: (
+                required_pass_body(env)
+                + "\n\nManual Checklist:\n\n- [ ] Reconnect after detach works.\n"
+                if env == "Linux local terminal"
+                else required_pass_body(env)
+            )
+            for env in required_environments
+        }
+    )
+    unchecked_checklist_errors = "\n".join(validate_matrix_text(valid_text, unchecked_checklist_log))
+    assert "Evidence section still has unchecked checklist items: linux-local-terminal" in unchecked_checklist_errors
 
     incomplete_fkey_log = validation_log_text(
         {

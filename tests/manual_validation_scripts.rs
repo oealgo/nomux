@@ -128,6 +128,7 @@ fn validation_report_label_generates_required_row_scope() {
     .stdout(contains(
         "This row must record its own SSH/nested reconnect result",
     ))
+    .stdout(contains("gate blocks evidence sections that still contain unchecked"))
     .stdout(contains(
         "| SSH to Linux host | TODO | TODO | TODO | TODO | TODO | TODO |",
     ))

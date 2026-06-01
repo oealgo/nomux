@@ -265,6 +265,10 @@ REPORT
 cat <<'REPORT'
 Manual Checklist:
 
+Check each item with `[x]`, replace it with a result note, or record why it is
+scoped out before changing the matrix row to `Pass` or `Scoped:`. The release
+gate blocks evidence sections that still contain unchecked `- [ ]` items.
+
 - [ ] Target row scope is clear: local terminal / SSH / tmux / nested Zellij / pane programs / small terminal.
 - [ ] Unguided tester can find create/reconnect, help, new pane, split right/down, safe close, and detach without reading the validation checklist.
 - [ ] Fresh no-session path is understandable.
