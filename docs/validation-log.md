@@ -122,7 +122,9 @@ Finding:
 
 - Initial run falsely showed the new monitor workspace as `stale`.
 - Cause: `zellij list-sessions` colorizes session names with ANSI escape codes.
-- Fix: NoMux now strips ANSI escape sequences before parsing session names.
+- Fix: NoMux now requests `zellij list-sessions --no-formatting` for backend
+  calls and still strips ANSI escape sequences defensively before parsing
+  session names.
 - Regression coverage: `tests/zellij_parse.rs`.
 
 Remaining manual validation:

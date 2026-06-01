@@ -10,7 +10,7 @@
 - Working detached/background create command with layout: `zellij --layout layouts/simple.kdl attach --create-background phase0-nomux-bg-test`.
 - Working detached/background create command without layout: `zellij attach --create-background phase0-nomux-bg-nolayout-test`.
 - Test sessions were removed with `zellij kill-session phase0-nomux-bg-test` and `zellij kill-session phase0-nomux-bg-nolayout-test`.
-- Session list visibility: `zellij list-sessions` prints names and status text, with ANSI color. Current parser takes the first whitespace token and marks `attached: None`.
+- Session list visibility: `zellij list-sessions --no-formatting` prints names and status text without ANSI color. The parser takes the first whitespace token, defensively strips ANSI if present, and marks `attached: None`.
 - Attached/detached state visibility: not reliably parsed yet. Zellij output includes human status text, but the MVP should treat attached state as unknown until a robust parser or API path is proven.
 - Pane count visibility: not proven in Phase 0A.
 - Metadata stale-state approach: metadata/backend existence reconciliation is implemented in `src/metadata.rs`; backend existence will initially be derived from `list_sessions`.

@@ -1,4 +1,5 @@
-use nomux::backend::zellij::parse_list_sessions;
+use nomux::backend::{zellij::parse_list_sessions, zellij::ZellijBackend, Backend};
+use std::path::Path;
 
 #[test]
 fn list_sessions_parser_strips_ansi_from_session_names() {
@@ -15,4 +16,47 @@ fn list_sessions_parser_uses_first_plain_token() {
 
     assert_eq!(sessions.len(), 1);
     assert_eq!(sessions[0].name, "demo");
+}
+
+#[test]
+fn list_sessions_requests_unformatted_output() {
+    let fake_zellij = fake_zellij_dir();
+    let log_path = fake_zellij.path().join("zellij.log");
+    let backend = ZellijBackend::new(fake_zellij.path().join("zellij").display().to_string());
+
+    let sessions = backend.list_sessions().unwrap();
+
+    assert_eq!(sessions.len(), 1);
+    assert_eq!(sessions[0].name, "demo");
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("list-sessions --no-formatting"));
+}
+
+fn fake_zellij_dir() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("zellij");
+    std::fs::write(
+        &binary,
+        r#"#!/bin/sh
+printf '%s\n' "$*" >> "$(dirname "$0")/zellij.log"
+if [ "$1" = "list-sessions" ] && [ "$2" = "--no-formatting" ]; then
+  printf '%s\n' "demo [Created 0s ago]"
+  exit 0
+fi
+exit 2
+"#,
+    )
+    .unwrap();
+    make_executable(&binary);
+    dir
+}
+
+fn make_executable(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(path).unwrap().permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(path, permissions).unwrap();
+    }
 }

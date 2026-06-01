@@ -153,7 +153,10 @@ fn pane_direction_arg(direction: PaneDirection) -> &'static str {
 
 impl Backend for ZellijBackend {
     fn list_sessions(&self) -> anyhow::Result<Vec<BackendSession>> {
-        let output = self.command().arg("list-sessions").output()?;
+        let output = self
+            .command()
+            .args(["list-sessions", "--no-formatting"])
+            .output()?;
         if !output.status.success() {
             anyhow::bail!("zellij list-sessions exited with {}", output.status);
         }
