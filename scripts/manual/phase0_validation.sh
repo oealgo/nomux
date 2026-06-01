@@ -4,6 +4,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
+validation_timeout="${NOMUX_VALIDATION_TIMEOUT:-60}"
 tmp_home="$(mktemp -d)"
 cleanup() {
   NOMUX_HOME="$tmp_home" target/debug/nomux sessions >/tmp/nomux-validation-sessions.$$ 2>/dev/null || true
@@ -20,12 +21,47 @@ trap cleanup EXIT
 
 run() {
   printf '\n$ %s\n' "$*"
-  "$@"
+  timeout "$validation_timeout" "$@"
+}
+
+expect_success_contains() {
+  local expected="$1"
+  shift
+  printf '\n$ %s\n' "$*"
+  local output
+  output="$(timeout "$validation_timeout" "$@" 2>&1)"
+  printf '%s\n' "$output"
+  if ! grep -Fq "$expected" <<<"$output"; then
+    echo "ERROR: expected output to contain: $expected" >&2
+    exit 1
+  fi
+}
+
+expect_failure_contains() {
+  local expected="$1"
+  shift
+  printf '\n$ %s\n' "$*"
+  local output
+  local status
+  set +e
+  output="$(timeout "$validation_timeout" "$@" 2>&1)"
+  status=$?
+  set -e
+  printf '%s\n' "$output"
+  if [[ "$status" -eq 0 ]]; then
+    echo "ERROR: expected command to fail" >&2
+    exit 1
+  fi
+  if ! grep -Fq "$expected" <<<"$output"; then
+    echo "ERROR: expected failure output to contain: $expected" >&2
+    exit 1
+  fi
 }
 
 echo "NoMux non-interactive validation"
 echo "repo: $repo_root"
 echo "NOMUX_HOME: $tmp_home"
+echo "timeout: ${validation_timeout}s"
 
 run cargo build
 run target/debug/nomux version
@@ -50,26 +86,30 @@ run env NOMUX_HOME="$tmp_home" target/debug/nomux
 run env NOMUX_HOME="$tmp_home" target/debug/nomux layout list
 run env NOMUX_HOME="$tmp_home" target/debug/nomux layout preview dev
 run env NOMUX_HOME="$tmp_home" target/debug/nomux command list
-run env NOMUX_HOME="$tmp_home" target/debug/nomux command pick --query test
-run env NOMUX_HOME="$tmp_home" target/debug/nomux command pick --query zzz
+expect_success_contains "tests	cargo test" env NOMUX_HOME="$tmp_home" target/debug/nomux command pick --query test
+expect_success_contains "No saved commands matched query zzz." env NOMUX_HOME="$tmp_home" target/debug/nomux command pick --query zzz
 run env NOMUX_HOME="$tmp_home" target/debug/nomux preset list
-run env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query split
-run env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query logs
-run env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query commands
+expect_success_contains "action	split-right" env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query split
+expect_success_contains "preset	logs" env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query logs
+expect_success_contains "help	commands" env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query commands
 run env NOMUX_HOME="$tmp_home" target/debug/nomux help palette
 run env NOMUX_HOME="$tmp_home" target/debug/nomux action bar --width 40
 run env NOMUX_HOME="$tmp_home" target/debug/nomux action bar --width 40 --ascii
+expect_failure_contains "pane actions must be run inside an attached Zellij client" env NOMUX_HOME="$tmp_home" target/debug/nomux action close-pane
+expect_failure_contains "pane actions must be run inside an attached Zellij client" env NOMUX_HOME="$tmp_home" target/debug/nomux action detach
+
+bad_config_home="$(mktemp -d)"
+printf '[ui\nunicode = "ascii"\n' >"$bad_config_home/config.toml"
+expect_failure_contains "$bad_config_home/config.toml" env NOMUX_HOME="$bad_config_home" target/debug/nomux sessions
+rm -rf "$bad_config_home"
 
 run env NOMUX_HOME="$tmp_home" target/debug/nomux new --layout dev --detach phase0-dev
-if env NOMUX_HOME="$tmp_home" target/debug/nomux new --layout dev --detach phase0-dev; then
-  echo "ERROR: duplicate workspace creation unexpectedly succeeded" >&2
-  exit 1
-else
-  echo "Duplicate workspace rejected as expected."
-fi
+expect_failure_contains "workspace phase0-dev already exists" env NOMUX_HOME="$tmp_home" target/debug/nomux new --layout dev --detach phase0-dev
 run env NOMUX_HOME="$tmp_home" target/debug/nomux start monitor --detach
 run env NOMUX_HOME="$tmp_home" target/debug/nomux sessions
-run env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query phase0-dev
+expect_success_contains "session	phase0-dev" env NOMUX_HOME="$tmp_home" target/debug/nomux palette --query phase0-dev
+expect_failure_contains "still running" env NOMUX_HOME="$tmp_home" target/debug/nomux cleanup phase0-dev --yes
+expect_failure_contains "unsupported action" env ZELLIJ=0 NOMUX_HOME="$tmp_home" target/debug/nomux action --workspace phase0-dev detach
 run env NOMUX_HOME="$tmp_home" target/debug/nomux kill phase0-dev --yes
 monitor_backend="$(
   env NOMUX_HOME="$tmp_home" target/debug/nomux sessions \
@@ -77,7 +117,7 @@ monitor_backend="$(
 )"
 if [[ -n "$monitor_backend" ]] && command -v zellij >/dev/null 2>&1; then
   run zellij kill-session "$monitor_backend"
-  run env NOMUX_HOME="$tmp_home" target/debug/nomux sessions
+  expect_success_contains "monitor	stale" env NOMUX_HOME="$tmp_home" target/debug/nomux sessions
   run env NOMUX_HOME="$tmp_home" target/debug/nomux cleanup monitor --yes
 else
   echo "Skipping external stale-metadata cleanup check; monitor backend session not found or zellij unavailable."
