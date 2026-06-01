@@ -797,13 +797,19 @@ fn palette_entries(config: &Config, sessions: &[WorkspaceSummary]) -> Vec<Palett
     entries.extend(config.saved_commands.iter().map(|command| PaletteEntry {
         kind: "command",
         label: command.name.clone(),
-        command: format!("nomux command run {} --workspace <workspace>", command.name),
+        command: format!(
+            "nomux command run {} --workspace <workspace>",
+            shell_quote(&command.name)
+        ),
         executable: PaletteExecutable::SavedCommand(command.name.clone()),
     }));
     entries.extend(config.pane_presets.iter().map(|preset| PaletteEntry {
         kind: "preset",
         label: preset.name.clone(),
-        command: format!("nomux preset run {} --workspace <workspace>", preset.name),
+        command: format!(
+            "nomux preset run {} --workspace <workspace>",
+            shell_quote(&preset.name)
+        ),
         executable: PaletteExecutable::PanePreset(preset.name.clone()),
     }));
     entries.extend(BUILTIN_LAYOUTS.iter().map(|layout| PaletteEntry {
@@ -829,9 +835,21 @@ fn session_palette_entry(session: &WorkspaceSummary) -> Option<PaletteEntry> {
     (session.state == ReconciledState::Normal).then(|| PaletteEntry {
         kind: "session",
         label: session.display_name.clone(),
-        command: format!("nomux attach {}", session.display_name),
+        command: format!("nomux attach {}", shell_quote(&session.display_name)),
         executable: PaletteExecutable::AttachSession(session.display_name.clone()),
     })
+}
+
+fn shell_quote(value: &str) -> String {
+    if !value.is_empty()
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.' | '/' | ':'))
+    {
+        return value.to_string();
+    }
+
+    format!("'{}'", value.replace('\'', "'\\''"))
 }
 
 fn action_palette_entries() -> Vec<PaletteEntry> {
