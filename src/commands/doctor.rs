@@ -70,9 +70,44 @@ fn metadata_summary(paths: &NomuxPaths) -> String {
 
 fn terminal_summary() -> String {
     let term = std::env::var("TERM").unwrap_or_else(|_| "unknown".to_string());
+    let no_color = std::env::var_os("NO_COLOR").is_some();
     let inside_tmux = std::env::var("TMUX").is_ok();
     let inside_zellij = std::env::var("ZELLIJ").is_ok();
-    format!("TERM={term} tmux={inside_tmux} zellij={inside_zellij}")
+    let inside_ssh = std::env::var("SSH_CONNECTION").is_ok() || std::env::var("SSH_TTY").is_ok();
+    let color = if no_color || term == "dumb" {
+        "disabled"
+    } else {
+        "available"
+    };
+    let unicode = if term == "dumb" {
+        "limited"
+    } else {
+        "available"
+    };
+    let mut warnings = Vec::new();
+
+    if term == "dumb" {
+        warnings.push("dumb-terminal");
+    }
+    if inside_tmux || inside_zellij {
+        warnings.push("nested-mux");
+    }
+    if inside_ssh {
+        warnings.push("ssh");
+    }
+    if no_color {
+        warnings.push("no-color");
+    }
+
+    let warnings = if warnings.is_empty() {
+        "none".to_string()
+    } else {
+        warnings.join(",")
+    };
+
+    format!(
+        "TERM={term} color={color} unicode={unicode} ssh={inside_ssh} tmux={inside_tmux} zellij={inside_zellij} warnings={warnings}"
+    )
 }
 
 pub fn print_report(report: &DoctorReport) {

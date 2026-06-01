@@ -57,6 +57,26 @@ fn doctor_reports_invalid_config_without_failing() {
 }
 
 #[test]
+fn doctor_reports_terminal_capability_warnings() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("doctor")
+        .env("NOMUX_HOME", home.path())
+        .env("TERM", "dumb")
+        .env("NO_COLOR", "1")
+        .env("TMUX", "/tmp/tmux")
+        .env("SSH_CONNECTION", "127.0.0.1 123 127.0.0.1 22")
+        .assert()
+        .success()
+        .stdout(contains("Terminal: TERM=dumb"))
+        .stdout(contains("color=disabled"))
+        .stdout(contains("unicode=limited"))
+        .stdout(contains("ssh=true"))
+        .stdout(contains("tmux=true"))
+        .stdout(contains("warnings=dumb-terminal,nested-mux,ssh,no-color"));
+}
+
+#[test]
 fn help_exposes_cleanup_command() {
     let mut cmd = Command::cargo_bin("nomux").unwrap();
     cmd.arg("--help")
