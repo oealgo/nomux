@@ -1,6 +1,6 @@
 layout {
     pane name="shell"
     pane size=8 borderless=true command="sh" {
-        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\\n' 'NoMux | F2 New | F3 R | F7 Next | F8 Zoom | F6 Close | F10 Detach | Help pane' 'Run nomux action help for details.'; fi; tail -f /dev/null"
+        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\\n' 'NoMux: F2 New | F3 R | F4 D | F5 Ren | F7 Next | F8 Zoom | F6 Close | F10 Detach' 'Run nomux action help for details.'; fi; tail -f /dev/null"
     }
 }

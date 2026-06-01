@@ -49,6 +49,8 @@ Observed:
   allowing the 80-column Unicode and ASCII bars to show:
   `F2 New`, `F3 R`, `F4 D`, `F5 Ren`, `F7 Next`, `F8 Zoom`, `F6 Close`, and
   `F10 Detach`.
+- Built-in layout fallback strings now use the same compact 80-column action
+  bar when `nomux action bar` is unavailable inside the pane.
 - Small-width bars still fall back to compact `Actions`/`Help` output.
 - This does not replace real terminal validation of physical F-key behavior.
 
