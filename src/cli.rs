@@ -2,7 +2,11 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
-#[command(name = "nomux", version, about = "Friendly terminal workspaces without mux pain")]
+#[command(
+    name = "nomux",
+    version,
+    about = "Friendly terminal workspaces without mux pain"
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Command>,
@@ -40,7 +44,11 @@ pub fn run(cli: Cli) -> Result<()> {
             println!("NoMux session lobby spike");
             Ok(())
         }
-        Some(Command::New { layout, detach, name }) => {
+        Some(Command::New {
+            layout,
+            detach,
+            name,
+        }) => {
             println!(
                 "new workspace: name={} layout={} detach={}",
                 name.unwrap_or_else(|| "default".to_string()),
