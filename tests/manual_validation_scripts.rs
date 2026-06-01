@@ -133,7 +133,9 @@ fn validation_report_label_generates_required_row_scope() {
     ))
     .stdout(contains("| Key | Physical bytes | Observed behavior |"))
     .stdout(contains("| F2 | TODO | TODO opens a new shell pane |"))
-    .stdout(contains("| F10 | TODO | TODO detaches without killing the workspace |"));
+    .stdout(contains(
+        "| F10 | TODO | TODO detaches without killing the workspace |",
+    ));
 }
 
 #[test]
@@ -161,7 +163,7 @@ fn validation_report_append_log_writes_requested_file() {
 }
 
 #[test]
-fn preflight_validation_self_test_documents_local_sequence() {
+fn preflight_validation_self_test_documents_required_checks() {
     let mut cmd = Command::new("scripts/manual/preflight_validation.sh");
     cmd.arg("--self-test")
         .assert()
@@ -170,23 +172,26 @@ fn preflight_validation_self_test_documents_local_sequence() {
 }
 
 #[test]
-fn preflight_validation_dry_run_includes_optional_ssh_smoke() {
+fn preflight_validation_dry_run_lists_local_and_optional_ssh_checks() {
     let mut cmd = Command::new("scripts/manual/preflight_validation.sh");
     cmd.args([
         "--dry-run",
         "--ssh-host",
         "example.invalid",
         "--ssh-remote-dir",
-        "/srv/nomux",
+        "/srv/nomux repo",
     ])
     .assert()
     .success()
     .stdout(contains("scripts/manual/phase0_validation.sh"))
     .stdout(contains("scripts/manual/pty_fkey_smoke.py"))
+    .stdout(contains("scripts/manual/pty_program_smoke.py"))
+    .stdout(contains("scripts/manual/nested_mux_smoke.py"))
+    .stdout(contains("scripts/manual/pty_small_terminal_smoke.py"))
     .stdout(contains("scripts/manual/validation_report.sh --self-test"))
     .stdout(contains("scripts/manual/release_gate.sh --self-test"))
     .stdout(contains(
-        "scripts/manual/ssh_smoke.py --host example.invalid --remote-dir /srv/nomux",
+        "scripts/manual/ssh_smoke.py --host example.invalid --remote-dir /srv/nomux\\ repo",
     ))
     .stdout(contains("human-attached validation"));
 }
