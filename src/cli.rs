@@ -65,6 +65,7 @@ pub enum Command {
 pub enum ActionCommand {
     NewShell,
     Run {
+        #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
         command: Vec<String>,
     },
     SplitRight,
@@ -126,9 +127,10 @@ pub fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Some(Command::Sessions) => {
-            let sessions = manager.sessions()?;
-            print_sessions(&sessions);
-            print_session_guidance(&sessions);
+            let report = manager.session_report()?;
+            print_backend_warning(report.backend_warning.as_deref());
+            print_sessions(&report.sessions);
+            print_session_guidance(&report.sessions);
             Ok(())
         }
         Some(Command::Start { template, detach }) => {
@@ -190,7 +192,7 @@ fn run_action(
     let metadata = manager.running_workspace(workspace)?;
     let (action, confirmed) = match command {
         ActionCommand::NewShell => (Action::NewShell, false),
-        ActionCommand::Run { command } => (Action::RunCommand(command.join(" ")), false),
+        ActionCommand::Run { command } => (Action::RunCommand(command), false),
         ActionCommand::SplitRight => (Action::Split(SplitDirection::Right), false),
         ActionCommand::SplitDown => (Action::Split(SplitDirection::Down), false),
         ActionCommand::ClosePane { yes } => (Action::ClosePane, yes),
@@ -228,7 +230,9 @@ fn print_action_labels(actions: &[nomux::control::actions::ActionLabel]) {
 }
 
 fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
-    match manager.default_action()? {
+    let report = manager.session_report()?;
+    print_backend_warning(report.backend_warning.as_deref());
+    match default_action_for_sessions(report.sessions) {
         DefaultAction::Empty => {
             println!("No NoMux workspaces found.");
             println!("Run `nomux new <name>` to create one.");
@@ -244,6 +248,31 @@ fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn default_action_for_sessions(sessions: Vec<WorkspaceSummary>) -> DefaultAction {
+    let normal: Vec<_> = sessions
+        .iter()
+        .filter(|summary| summary.state == ReconciledState::Normal)
+        .cloned()
+        .collect();
+
+    if normal.is_empty() && !sessions.is_empty() {
+        return DefaultAction::Lobby(sessions);
+    }
+
+    match normal.as_slice() {
+        [] => DefaultAction::Empty,
+        [summary] => DefaultAction::Attach(summary.display_name.clone()),
+        _ => DefaultAction::Lobby(sessions),
+    }
+}
+
+fn print_backend_warning(warning: Option<&str>) {
+    if let Some(warning) = warning {
+        eprintln!("Backend warning: {warning}");
+        eprintln!("Run `nomux doctor` for setup details.");
+    }
 }
 
 fn print_sessions(sessions: &[WorkspaceSummary]) {

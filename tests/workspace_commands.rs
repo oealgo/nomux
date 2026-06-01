@@ -176,6 +176,12 @@ fn sessions_are_empty_when_no_metadata_and_backend_is_unavailable() {
     );
 
     assert!(manager.sessions().unwrap().is_empty());
+    let report = manager.session_report().unwrap();
+    assert!(report.sessions.is_empty());
+    assert_eq!(
+        report.backend_warning,
+        Some("backend unavailable: backend unavailable".to_string())
+    );
 }
 
 #[test]

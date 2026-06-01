@@ -25,10 +25,10 @@ impl ActionBackend for MockActionBackend {
         Ok(())
     }
 
-    fn run_command(&self, session: &str, command: &str) -> anyhow::Result<()> {
+    fn run_command(&self, session: &str, command: &[String]) -> anyhow::Result<()> {
         self.calls
             .borrow_mut()
-            .push(format!("run:{session}:{command}"));
+            .push(format!("run:{session}:{}", command.join(",")));
         Ok(())
     }
 
@@ -72,7 +72,7 @@ fn executor_dispatches_safe_actions() {
         execute_action(
             &backend,
             "s1",
-            Action::RunCommand("cargo test".to_string()),
+            Action::RunCommand(vec!["cargo".to_string(), "test".to_string()]),
             false
         )
         .unwrap(),
@@ -84,9 +84,20 @@ fn executor_dispatches_safe_actions() {
         vec![
             "new:s1".to_string(),
             "split:s1:Right".to_string(),
-            "run:s1:cargo test".to_string()
+            "run:s1:cargo,test".to_string()
         ]
     );
+}
+
+#[test]
+fn run_command_rejects_empty_argv() {
+    let backend = MockActionBackend::default();
+
+    let error = execute_action(&backend, "s1", Action::RunCommand(Vec::new()), false)
+        .expect_err("empty argv must fail");
+
+    assert!(error.to_string().contains("command must not be empty"));
+    assert!(backend.calls().is_empty());
 }
 
 #[test]

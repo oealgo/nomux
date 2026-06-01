@@ -31,9 +31,14 @@ impl ZellijBackend {
         Ok(())
     }
 
-    pub fn run_command_pane(&self, _session: &str, command: &str) -> anyhow::Result<()> {
+    pub fn run_command_pane(&self, _session: &str, command: &[String]) -> anyhow::Result<()> {
+        if command.is_empty() {
+            anyhow::bail!("command must not be empty");
+        }
+
         let status = Command::new(&self.binary)
-            .args(["action", "new-pane", "--", "sh", "-lc", command])
+            .args(["action", "new-pane", "--"])
+            .args(command)
             .status()?;
         if !status.success() {
             anyhow::bail!("zellij action new-pane command exited with {status}");

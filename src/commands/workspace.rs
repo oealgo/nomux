@@ -18,6 +18,12 @@ pub struct WorkspaceSummary {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionReport {
+    pub sessions: Vec<WorkspaceSummary>,
+    pub backend_warning: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DefaultAction {
     Empty,
     Attach(String),
@@ -38,22 +44,26 @@ impl<B: Backend> WorkspaceManager<B> {
     }
 
     pub fn default_action(&self) -> anyhow::Result<DefaultAction> {
-        let sessions = self.sessions()?;
-        let normal: Vec<_> = sessions
-            .iter()
-            .filter(|summary| summary.state == ReconciledState::Normal)
-            .cloned()
-            .collect();
+        let report = self.session_report()?;
+        Ok(default_action_for(report.sessions))
+    }
 
-        if normal.is_empty() && !sessions.is_empty() {
-            return Ok(DefaultAction::Lobby(sessions));
+    pub fn session_report(&self) -> anyhow::Result<SessionReport> {
+        let metadata_entries = self.metadata_entries()?;
+        match self.backend.list_sessions() {
+            Ok(backend_sessions) => Ok(SessionReport {
+                sessions: self.summarize_sessions(&metadata_entries, &backend_sessions),
+                backend_warning: None,
+            }),
+            Err(err) => Ok(SessionReport {
+                sessions: self.summarize_sessions(&metadata_entries, &[]),
+                backend_warning: Some(format!("backend unavailable: {err}")),
+            }),
         }
+    }
 
-        match normal.as_slice() {
-            [] => Ok(DefaultAction::Empty),
-            [summary] => Ok(DefaultAction::Attach(summary.display_name.clone())),
-            _ => Ok(DefaultAction::Lobby(sessions)),
-        }
+    pub fn sessions(&self) -> anyhow::Result<Vec<WorkspaceSummary>> {
+        Ok(self.session_report()?.sessions)
     }
 
     pub fn create_workspace(
@@ -95,16 +105,6 @@ impl<B: Backend> WorkspaceManager<B> {
 
     pub fn running_workspace(&self, selector: Option<&str>) -> anyhow::Result<WorkspaceMetadata> {
         self.select_running_workspace(selector)
-    }
-
-    pub fn sessions(&self) -> anyhow::Result<Vec<WorkspaceSummary>> {
-        let metadata_entries = self.metadata_entries()?;
-        let backend_sessions = match self.backend.list_sessions() {
-            Ok(sessions) => sessions,
-            Err(_) if metadata_entries.is_empty() => return Ok(Vec::new()),
-            Err(err) => return Err(err),
-        };
-        Ok(self.summarize_sessions(&metadata_entries, &backend_sessions))
     }
 
     pub fn kill_workspace(
@@ -281,6 +281,24 @@ impl<B: Backend> WorkspaceManager<B> {
 
     fn metadata_path(&self, metadata: &WorkspaceMetadata) -> PathBuf {
         self.metadata_dir.join(format!("{}.json", metadata.id))
+    }
+}
+
+fn default_action_for(sessions: Vec<WorkspaceSummary>) -> DefaultAction {
+    let normal: Vec<_> = sessions
+        .iter()
+        .filter(|summary| summary.state == ReconciledState::Normal)
+        .cloned()
+        .collect();
+
+    if normal.is_empty() && !sessions.is_empty() {
+        return DefaultAction::Lobby(sessions);
+    }
+
+    match normal.as_slice() {
+        [] => DefaultAction::Empty,
+        [summary] => DefaultAction::Attach(summary.display_name.clone()),
+        _ => DefaultAction::Lobby(sessions),
     }
 }
 

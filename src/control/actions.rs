@@ -4,7 +4,7 @@ use crate::backend::SplitDirection;
 pub enum Action {
     OpenActions,
     NewShell,
-    RunCommand(String),
+    RunCommand(Vec<String>),
     Split(SplitDirection),
     ClosePane,
     RenamePane(String),

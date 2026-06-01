@@ -14,7 +14,7 @@ pub enum ActionOutcome {
 
 pub trait ActionBackend {
     fn new_shell(&self, session: &str) -> anyhow::Result<()>;
-    fn run_command(&self, session: &str, command: &str) -> anyhow::Result<()>;
+    fn run_command(&self, session: &str, command: &[String]) -> anyhow::Result<()>;
     fn split(&self, session: &str, direction: SplitDirection) -> anyhow::Result<()>;
     fn close_pane(&self, session: &str) -> anyhow::Result<()>;
     fn rename_pane(&self, session: &str, label: &str) -> anyhow::Result<()>;
@@ -35,7 +35,7 @@ pub fn execute_action<B: ActionBackend>(
             Ok(ActionOutcome::Performed)
         }
         Action::RunCommand(command) => {
-            if command.trim().is_empty() {
+            if command.is_empty() || command.iter().any(|part| part.trim().is_empty()) {
                 bail!("command must not be empty");
             }
             backend.run_command(session, &command)?;
@@ -71,7 +71,7 @@ impl ActionBackend for ZellijBackend {
         self.new_shell_pane(session)
     }
 
-    fn run_command(&self, session: &str, command: &str) -> anyhow::Result<()> {
+    fn run_command(&self, session: &str, command: &[String]) -> anyhow::Result<()> {
         self.run_command_pane(session, command)
     }
 

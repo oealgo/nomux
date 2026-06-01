@@ -24,7 +24,9 @@ fn sessions_succeeds_with_no_metadata_even_when_backend_is_missing() {
         .env("PATH", "")
         .assert()
         .success()
-        .stdout(contains("No NoMux workspaces found."));
+        .stdout(contains("No NoMux workspaces found."))
+        .stderr(contains("Backend warning:"))
+        .stderr(contains("nomux doctor"));
 }
 
 #[test]
