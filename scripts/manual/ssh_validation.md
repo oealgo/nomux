@@ -15,10 +15,16 @@ target/debug/nomux version
 zellij --version
 ```
 
-- Run the bounded automated PTY smokes if `python3` and `pexpect` are available.
-  These catch obvious generated-config, detach, pane-program, and nested-mux
-  diagnostic regressions before slower human checks, but they are not a
+- Run the bounded local preflight if `python3` and `pexpect` are available.
+  This catches obvious generated-config, detach, pane-program, nested-mux, and
+  small-terminal regressions before slower human checks, but it is not a
   substitute for the real terminal matrix:
+
+```bash
+scripts/manual/preflight_validation.sh
+```
+
+- For targeted reruns, the preflight expands to:
 
 ```bash
 scripts/manual/pty_fkey_smoke.py

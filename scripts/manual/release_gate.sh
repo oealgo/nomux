@@ -152,6 +152,48 @@ def section_has_scope_decisions(section: str, decisions: list[str]) -> bool:
     return all(decision in section for decision in decisions)
 
 
+def is_placeholder_evidence(value: str) -> bool:
+    stripped = value.strip()
+    lowered = stripped.lower()
+    return not stripped or any(
+        token in lowered
+        for token in [
+            "todo",
+            "not recorded",
+            "not run",
+            "n/a",
+            "unknown",
+            "placeholder",
+        ]
+    )
+
+
+def section_has_complete_fkey_evidence(section: str) -> bool:
+    required_keys = {"F2", "F3", "F4", "F5", "F6", "F7", "F8", "F10"}
+    evidence: dict[str, tuple[str, str]] = {}
+
+    for line in section.splitlines():
+        if not line.startswith("|"):
+            continue
+        row = cells(line)
+        if len(row) < 3:
+            continue
+        if row[0] in {"Key", "---"} or re.fullmatch(r":?-{3,}:?", row[0]):
+            continue
+        key = row[0].strip("` ")
+        if key in required_keys:
+            evidence[key] = (row[1], row[2])
+
+    if set(evidence) != required_keys:
+        return False
+
+    return all(
+        not is_placeholder_evidence(bytes_value)
+        and not is_placeholder_evidence(behavior_value)
+        for bytes_value, behavior_value in evidence.values()
+    )
+
+
 def validate_matrix_text(text: str, validation_text: str) -> list[str]:
     evidence_sections = validation_sections(validation_text)
     duplicate_anchors = evidence_sections.pop("__duplicate_anchors__", "")
@@ -240,6 +282,11 @@ def validate_matrix_text(text: str, validation_text: str) -> list[str]:
                 blocked.append(f"{env} / Scoped cell lacks matching validation-log decision: {anchor}")
             if not has_scoped_cell and not section_has_overall_pass(section):
                 blocked.append(f"{env} / Evidence section does not record Overall: Pass: {anchor}")
+            fkey_value = row[expected_columns.index("F-key actions")]
+            if fkey_value == "Pass" and not section_has_complete_fkey_evidence(section):
+                blocked.append(
+                    f"{env} / F-key actions Pass lacks complete physical byte and behavior evidence: {anchor}"
+                )
 
     if blocked:
         return [
@@ -264,10 +311,38 @@ def valid_ssh_supplemental_row() -> str:
     return "| Bounded SSH smoke | Partial pass: detached create/list/cleanup over SSH | N/A: bounded smoke only | Partial pass: SSH diagnostic and second-command list smoke | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [evidence](validation-log.md#bounded-ssh-smoke-helper) |"
 
 
+def fkey_evidence_table() -> str:
+    return """
+Physical Key Sequence Evidence:
+
+| Key | Physical bytes | Observed behavior |
+| --- | --- | --- |
+| F2 | ESC O Q | opened a new shell pane |
+| F3 | ESC [13~ | split right |
+| F4 | ESC [14~ | split down |
+| F5 | ESC [15~ | rename flow appeared and was understandable |
+| F6 | ESC [17~ | close behavior was clear |
+| F7 | ESC [18~ | focused next pane |
+| F8 | ESC [19~ | zoom toggled |
+| F10 | ESC [21~ | detached without killing workspace |
+"""
+
+
+def required_pass_body() -> str:
+    return (
+        "Result:\n\n"
+        "- Overall: Pass\n"
+        "- Release impact: none\n\n"
+        "Decision:\n\n"
+        "- pass validation\n\n"
+        f"{fkey_evidence_table()}"
+    )
+
+
 def run_self_test() -> None:
     valid_log = validation_log_text(
         {
-            env: "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+            env: required_pass_body()
             for env in required_environments
         }
     )
@@ -277,7 +352,7 @@ def run_self_test() -> None:
     supplemental_valid_log = validation_log_text(
         {
             **{
-                env: "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+                env: required_pass_body()
                 for env in required_environments
             },
             "Linux PTY F-Key Action Smoke": "Result:\n\n- Overall: Partial pass\n- Release impact: bounded smoke evidence",
@@ -326,6 +401,32 @@ def run_self_test() -> None:
     assert "Partial pass: create only" in partial_errors
     assert "Evidence only: bytes captured" in partial_errors
 
+    missing_fkey_log = validation_log_text(
+        {
+            env: (
+                "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+                if env == "Linux local terminal"
+                else required_pass_body()
+            )
+            for env in required_environments
+        }
+    )
+    missing_fkey_errors = "\n".join(validate_matrix_text(valid_text, missing_fkey_log))
+    assert "F-key actions Pass lacks complete physical byte and behavior evidence" in missing_fkey_errors
+
+    incomplete_fkey_log = validation_log_text(
+        {
+            env: (
+                required_pass_body().replace("| F10 | ESC [21~ | detached without killing workspace |\n", "")
+                if env == "Linux local terminal"
+                else required_pass_body()
+            )
+            for env in required_environments
+        }
+    )
+    incomplete_fkey_errors = "\n".join(validate_matrix_text(valid_text, incomplete_fkey_log))
+    assert "F-key actions Pass lacks complete physical byte and behavior evidence" in incomplete_fkey_errors
+
     invalid_na_rows = [valid_required_row(env) for env in required_environments]
     invalid_na_rows[-1] = "| Existing Zellij session | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#existing-zellij-session) |"
     invalid_na_errors = "\n".join(validate_matrix_text(matrix_text(invalid_na_rows), valid_log))
@@ -368,7 +469,7 @@ def run_self_test() -> None:
             env: (
                 "Result:\n\n- Overall: TODO pass/fail/blocked"
                 if env == "Linux local terminal"
-                else "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+                else required_pass_body()
             )
             for env in required_environments
         }
@@ -381,7 +482,7 @@ def run_self_test() -> None:
             env: (
                 "Result:\n\n- Overall: Blocked\n- Release impact: blocks MVP"
                 if env == "Linux local terminal"
-                else "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+                else required_pass_body()
             )
             for env in required_environments
         }
@@ -399,7 +500,7 @@ def run_self_test() -> None:
             env: (
                 "Result:\n\n- Overall: Blocked\n- Release impact: narrows scope\n\nDecision:\n\n- Scoped: F5 unsupported in this terminal"
                 if env == "Linux local terminal"
-                else "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+                else required_pass_body()
             )
             for env in required_environments
         }

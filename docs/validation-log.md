@@ -143,6 +143,44 @@ Remaining validation:
   function-key bytes, disconnect/reconnect behavior, copy/scrollback,
   full-screen program behavior, nested mux behavior, and discoverability.
 
+## 2026-06-02 Local Preflight Wrapper
+
+Result:
+
+- Overall: Partial pass for command-plan and self-test coverage; the wrapper
+  coordinates bounded checks but does not replace human-attached validation.
+- Release impact: reduces the chance that validators skip or reorder required
+  preflight checks before filling the dogfood matrix.
+
+Environment:
+
+- OS environment: Linux non-interactive test run
+- Helper: `scripts/manual/preflight_validation.sh`
+
+Commands:
+
+```bash
+cargo test --test manual_validation_scripts preflight_validation
+scripts/manual/preflight_validation.sh --self-test
+scripts/manual/preflight_validation.sh --dry-run --ssh-host example.invalid --ssh-remote-dir /srv/nomux
+```
+
+Observed:
+
+- The wrapper documents the bounded local validation sequence in one place:
+  non-interactive validation, PTY F-key smoke, pane-program smoke, nested-mux
+  smoke, small-terminal smoke, validation-report self-test, and release-gate
+  self-test.
+- `--dry-run` prints the command plan without creating sessions.
+- `--ssh-host` and `--ssh-remote-dir` include the bounded SSH smoke in the same
+  plan when a remote host is available.
+
+Remaining validation:
+
+- Run the wrapper in a clean local environment before manual validation.
+- Complete the required human-attached terminal, SSH, nested mux, full-screen
+  program, small-terminal, and copy/scrollback matrix rows.
+
 ## 2026-06-02 Linux PTY F-Key Action Smoke
 
 Result:

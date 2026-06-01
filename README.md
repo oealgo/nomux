@@ -29,6 +29,7 @@ Before calling the MVP release-ready, run the automated and human-attached
 validation path:
 
 ```bash
+scripts/manual/preflight_validation.sh
 scripts/manual/phase0_validation.sh
 scripts/manual/pty_fkey_smoke.py
 scripts/manual/pty_program_smoke.py
@@ -40,6 +41,10 @@ scripts/manual/validation_report.sh --list-labels
 scripts/manual/release_gate.sh
 scripts/manual/validation_report.sh --label "<environment name>" --append-log
 ```
+
+Use `scripts/manual/preflight_validation.sh --dry-run` to inspect the local
+preflight sequence, or pass `--ssh-host <host> --ssh-remote-dir <path>` to add
+the bounded SSH smoke to the same run.
 
 Validators that create real Zellij sessions serialize through a shared
 temporary lock so their global backend state cannot contaminate each other.

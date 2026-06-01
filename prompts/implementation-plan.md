@@ -62,6 +62,8 @@ tests, and source files.
   contextual help.
 - [x] Add repeatable non-interactive validation:
   `scripts/manual/phase0_validation.sh`.
+- [x] Add one-command bounded local validation preflight:
+  `scripts/manual/preflight_validation.sh`.
 - [x] Add repeatable bounded attached PTY F-key smoke:
   `scripts/manual/pty_fkey_smoke.py`.
 - [x] Add repeatable bounded attached PTY pane-program smoke:
@@ -1275,6 +1277,7 @@ Tip: Press NoMux for actions. Use NoMux d to detach safely.
 
 - [x] Add repeatable manual validation artifacts:
   - `scripts/manual/phase0_validation.sh`,
+  - `scripts/manual/preflight_validation.sh`,
   - `scripts/manual/ssh_validation.md`.
 - [x] Add bounded automated SSH preflight:
   - `scripts/manual/ssh_smoke.py`.

@@ -297,15 +297,28 @@ Manual Checklist:
 
 Physical Key Sequence Evidence:
 
-```text
-TODO run scripts/manual/function_key_probe.py in the target terminal and paste the table here.
-Capture location: outside NoMux / inside NoMux pane / SSH / tmux / nested Zellij
-Terminal app/version: TODO
-Transport path: local / SSH / tmux / Zellij / nested
-stty -a: TODO
-terminfo: TODO paste `infocmp "$TERM"` or `tput kf2 kf3 kf4 kf5 kf6 kf7 kf8 kf10 | od -An -tx1 -c`
-Note: byte evidence alone is not a pass; record matching NoMux/Zellij behavior too.
-```
+Run `scripts/manual/function_key_probe.py` in the target terminal and paste the
+captured bytes below. A `Pass` in the `F-key actions` matrix cell requires all
+eight rows to contain non-placeholder physical bytes and matching observed
+NoMux/Zellij behavior.
+
+| Key | Physical bytes | Observed behavior |
+| --- | --- | --- |
+| F2 | TODO | TODO opens a new shell pane |
+| F3 | TODO | TODO splits right |
+| F4 | TODO | TODO splits down |
+| F5 | TODO | TODO rename flow is understandable |
+| F6 | TODO | TODO close behavior is clear and does not confuse close with detach |
+| F7 | TODO | TODO focuses the next pane |
+| F8 | TODO | TODO toggles zoom |
+| F10 | TODO | TODO detaches without killing the workspace |
+
+- Capture location: TODO outside NoMux / inside NoMux pane / SSH / tmux / nested Zellij
+- Terminal app/version: TODO
+- Transport path: TODO local / SSH / tmux / Zellij / nested
+- `stty -a`: TODO
+- Terminfo: TODO paste `infocmp "$TERM"` or `tput kf2 kf3 kf4 kf5 kf6 kf7 kf8 kf10 | od -An -tx1 -c`
+- Note: byte evidence alone is not a pass; record matching NoMux/Zellij behavior too.
 
 Observed Confusion:
 

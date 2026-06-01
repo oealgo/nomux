@@ -3,17 +3,16 @@
 Use this matrix before calling an MVP release usable. Record terminal, OS,
 Zellij version, command output, and any confusion found.
 
-Run `scripts/manual/phase0_validation.sh` first for repeatable non-interactive
-coverage, then run `scripts/manual/pty_fkey_smoke.py` for a bounded automated
-attached-client F-key check and `scripts/manual/pty_program_smoke.py` for a
-bounded automated full-screen pane-program check. Run
-`scripts/manual/nested_mux_smoke.py` for bounded nested-mux diagnostics, and
-`scripts/manual/pty_small_terminal_smoke.py` for a bounded narrow PTY check
-before human small-terminal validation. If a remote Linux host is available,
-run `scripts/manual/ssh_smoke.py --host <host> --remote-dir <repo>` as a bounded
-SSH preflight for `doctor`, detached create/list, and cleanup behavior. These
-scripts serialize through a shared temporary lock because they create real
-`nomux-*` Zellij backend sessions. For each real terminal, SSH, nested multiplexer,
+Run `scripts/manual/preflight_validation.sh` first for repeatable local
+preflight coverage. It runs `scripts/manual/phase0_validation.sh`,
+`scripts/manual/pty_fkey_smoke.py`, `scripts/manual/pty_program_smoke.py`,
+`scripts/manual/nested_mux_smoke.py`,
+`scripts/manual/pty_small_terminal_smoke.py`, and report/gate self-tests in a
+fixed order. If a remote Linux host is available, add
+`--ssh-host <host> --ssh-remote-dir <repo>` to include the bounded SSH preflight
+for `doctor`, detached create/list, and cleanup behavior. These scripts
+serialize through a shared temporary lock because they create real `nomux-*`
+Zellij backend sessions. For each real terminal, SSH, nested multiplexer,
 physical F-key, or full-screen pane-program run, set up the target environment
 and then generate one prefilled evidence report before testing. Use
 `scripts/manual/validation_report.sh --list-labels` to see the exact labels that
