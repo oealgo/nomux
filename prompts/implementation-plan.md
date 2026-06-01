@@ -48,11 +48,42 @@ below are retained as implementation history; the real open work is:
 - avoid starting sync/team/commercial work until the local terminal core has
   passed manual validation.
 
+### Active Implementation Backlog
+
+Use this section as the source of truth for open work. The detailed phase
+checklists below remain useful for auditing what was planned and why, but many
+of their unchecked scaffold items have already been implemented in the current
+codebase and should not be treated as live backlog without checking `git log`,
+tests, and source files.
+
+- [x] Implement terminal-native Phase 0 through Phase 3 code surfaces.
+- [x] Add automated coverage for config, metadata, workspace lifecycle, backend
+  parsing, action dispatch, layouts, saved commands, pane presets, palette, and
+  contextual help.
+- [x] Add repeatable non-interactive validation:
+  `scripts/manual/phase0_validation.sh`.
+- [x] Add human-attached SSH/terminal validation checklist:
+  `scripts/manual/ssh_validation.md`.
+- [x] Record the Phase 4 daemon decision:
+  `prompts/daemon-decision.md`.
+- [ ] Run attached interactive validation in a real Linux terminal.
+- [ ] Run SSH validation against a Linux host.
+- [ ] Run nested `tmux` and nested Zellij validation.
+- [ ] Run full-screen pane program validation for `nvim`, `less`, `htop`, a
+  REPL, and an AI CLI if available.
+- [ ] Run macOS terminal validation.
+- [ ] Update `docs/validation-log.md` with the exact environments, failures,
+  fixes, and release-impact decision for each manual run.
+- [ ] Only after those checks pass or scope is explicitly narrowed, decide
+  whether the MVP can be called release-ready.
+
 ---
 
-## Planned File Structure
+## Historical Planned File Structure
 
-Create these files during Phase 0 unless the implementation discovers a better Rust layout.
+This was the planned Phase 0 file structure. It is kept as design history and
+for responsibility mapping; the active backlog above is authoritative for
+remaining work.
 
 ```text
 Cargo.toml
@@ -116,6 +147,10 @@ All phases must preserve these constraints:
 ---
 
 ## Phase 0A: Backend And Session Spike
+
+Historical checklist: the current implementation has moved beyond this spike.
+Do not treat unchecked boxes in this section as live work without first checking
+the current source tree and test suite.
 
 **Goal:** Prove Zellij can support NoMux session lifecycle and metadata truth model.
 
@@ -1141,6 +1176,11 @@ git commit -m "docs: decide mvp backend ownership"
 
 **Goal:** Ship a small, usable NoMux that validates the core product promise.
 
+Historical checklist: most implementation items in this section are now
+covered by the current code and automated tests. Remaining MVP risk is tracked
+in **Active Implementation Backlog** and Phase 1.5 manual validation, not by
+the unchecked scaffold boxes below.
+
 **Build checklist:**
 
 - [ ] Replace spike printouts with real command orchestration in `src/commands/workspace.rs`.
@@ -1267,6 +1307,9 @@ unicode = "ascii"
 
 **Goal:** Make real workflows smooth without expanding into cloud or agent-specific identity.
 
+Historical checklist: Phase 2 code surfaces are implemented. Remaining manual
+workflow checks are carried by Phase 1.5 and the full validation matrix.
+
 **Checklist:**
 
 - [x] Add resize pane action.
@@ -1317,6 +1360,10 @@ unicode = "ascii"
 ## Phase 3: Rich In-Session UI
 
 **Goal:** Improve speed and polish while keeping zero-memorization usability.
+
+Historical checklist: Phase 3 CLI surfaces are implemented. Remaining risk is
+manual validation in SSH, nested muxes, small terminals, and full-screen pane
+programs.
 
 **Checklist:**
 
@@ -1456,14 +1503,17 @@ Covered:
 
 Known intentional deferrals:
 
-- Rich fuzzy command palette waits until Phase 3.
 - Multiple backend support waits until after MVP.
 - Desktop/web/mobile GUI waits until optional commercial/future phase.
 - Local daemon waits until a concrete need is proven.
 
 ### Open-Item Scan
 
-The plan intentionally avoids unassigned work items. Any implementation uncertainty is framed as a Phase 0 finding or gate with a concrete output file.
+The active backlog intentionally limits open work to validation that cannot be
+completed reliably in a headless/non-attached run. Historical phase checkboxes
+are retained for auditability, but current work should be driven from **Active
+Implementation Backlog**, `docs/validation-log.md`, and
+`scripts/manual/ssh_validation.md`.
 
 ### Consistency Check
 
