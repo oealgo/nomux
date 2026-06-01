@@ -969,7 +969,7 @@ fn invalid_config_errors() {
 - [ ] Run:
 
 ```bash
-cargo test config_state
+cargo test --test config_state
 ```
 
 Expected: config tests pass.
@@ -1168,7 +1168,7 @@ Tip: Press NoMux for actions. Use NoMux d to detach safely.
 **Automated tests:**
 
 - [ ] `cargo test --test metadata_state`
-- [ ] `cargo test config_state`
+- [ ] `cargo test --test config_state`
 - [ ] `cargo test cli_smoke`
 - [ ] CLI test: `nomux sessions` exits successfully with no metadata.
 - [ ] CLI test: invalid config returns non-zero and names the config path.
@@ -1226,7 +1226,7 @@ NO_COLOR=1 nomux doctor
 
 ```toml
 [ui]
-unicode = "never"
+unicode = "ascii"
 ```
 
 - [ ] Test preferred control entry unavailable and verify fallback is visible.
