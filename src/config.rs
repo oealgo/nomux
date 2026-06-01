@@ -151,7 +151,6 @@ impl Default for UnicodeMode {
 pub fn load_config(path: &Path) -> anyhow::Result<Config> {
     let mut config = Config::default();
     apply_config_file(&mut config, path)?;
-    validate_config(&config).with_context(|| format!("invalid config at {}", path.display()))?;
     Ok(config)
 }
 
@@ -186,13 +185,6 @@ pub fn load_config_with_project(user_path: &Path, project_path: &Path) -> anyhow
     let mut config = Config::default();
     apply_config_file(&mut config, user_path)?;
     apply_config_file(&mut config, project_path)?;
-    validate_config(&config).with_context(|| {
-        format!(
-            "invalid config after applying {} and {}",
-            user_path.display(),
-            project_path.display()
-        )
-    })?;
     Ok(config)
 }
 
@@ -207,6 +199,7 @@ fn apply_config_file(config: &mut Config, path: &Path) -> anyhow::Result<()> {
     validate_saved_commands(&partial.saved_commands)
         .with_context(|| format!("invalid saved commands at {}", path.display()))?;
     apply_partial_config(config, partial);
+    validate_config(config).with_context(|| format!("invalid config at {}", path.display()))?;
     Ok(())
 }
 

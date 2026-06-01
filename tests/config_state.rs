@@ -85,6 +85,36 @@ fn project_config_overrides_user_config() {
 }
 
 #[test]
+fn invalid_user_config_is_not_masked_by_project_override() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let user_path = temp_dir.path().join("user.toml");
+    let project_path = temp_dir.path().join("project.toml");
+    std::fs::write(&user_path, "[workspace]\ndefault_layout = \"   \"").unwrap();
+    std::fs::write(&project_path, "[workspace]\ndefault_layout = \"monitor\"").unwrap();
+
+    let error = config::load_config_with_project(&user_path, &project_path)
+        .expect_err("invalid user config must fail even when project overrides it");
+    let message = format!("{error:#}");
+    assert!(message.contains(&user_path.display().to_string()));
+    assert!(message.contains("workspace.default_layout must not be empty"));
+}
+
+#[test]
+fn invalid_project_config_names_project_path() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let user_path = temp_dir.path().join("user.toml");
+    let project_path = temp_dir.path().join("project.toml");
+    std::fs::write(&user_path, "[workspace]\ndefault_layout = \"simple\"").unwrap();
+    std::fs::write(&project_path, "[workspace]\ndefault_layout = \"   \"").unwrap();
+
+    let error = config::load_config_with_project(&user_path, &project_path)
+        .expect_err("invalid project config must fail");
+    let message = format!("{error:#}");
+    assert!(message.contains(&project_path.display().to_string()));
+    assert!(message.contains("workspace.default_layout must not be empty"));
+}
+
+#[test]
 fn missing_project_config_keeps_user_config() {
     let loaded = config::load_config_with_project(
         Path::new("tests/fixtures/config/user-precedence.toml"),

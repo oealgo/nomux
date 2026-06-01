@@ -1,5 +1,5 @@
-use crate::{backend::zellij::ZellijBackend, config::load_config, paths::NomuxPaths};
-use std::fs;
+use crate::{backend::zellij::ZellijBackend, config::load_config_with_project, paths::NomuxPaths};
+use std::{env, fs, path::PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DoctorReport {
@@ -33,14 +33,30 @@ pub fn build_report() -> DoctorReport {
 }
 
 fn config_summary(paths: &NomuxPaths) -> String {
-    if !paths.config_path.exists() {
-        return format!("missing, using defaults at {}", paths.config_path.display());
+    let project_config_path = project_config_path();
+    if !paths.config_path.exists() && !project_config_path.exists() {
+        return format!(
+            "missing, using defaults at {} and {}",
+            paths.config_path.display(),
+            project_config_path.display()
+        );
     }
 
-    match load_config(&paths.config_path) {
-        Ok(_) => format!("ok at {}", paths.config_path.display()),
-        Err(err) => format!("invalid at {}: {err:#}", paths.config_path.display()),
+    match load_config_with_project(&paths.config_path, &project_config_path) {
+        Ok(_) => format!(
+            "ok at {} and {}",
+            paths.config_path.display(),
+            project_config_path.display()
+        ),
+        Err(err) => format!("invalid: {err:#}"),
     }
+}
+
+fn project_config_path() -> PathBuf {
+    env::current_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join(".nomux")
+        .join("config.toml")
 }
 
 fn metadata_summary(paths: &NomuxPaths) -> String {

@@ -395,7 +395,11 @@ fn parse_saved_command_words(input: &str) -> Result<Vec<String>> {
 fn format_command_argv(argv: &[String]) -> String {
     argv.iter()
         .map(|part| {
-            if part.is_empty() || part.chars().any(|ch| ch.is_whitespace() || ch == '"') {
+            if part.is_empty()
+                || part
+                    .chars()
+                    .any(|ch| ch.is_whitespace() || matches!(ch, '\'' | '"' | '\\'))
+            {
                 let escaped = part.replace('\\', "\\\\").replace('"', "\\\"");
                 format!("\"{escaped}\"")
             } else {

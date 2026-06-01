@@ -91,6 +91,26 @@ fn doctor_reports_invalid_config_without_failing() {
 }
 
 #[test]
+fn doctor_reports_invalid_project_config_without_failing() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let project_config_dir = project.path().join(".nomux");
+    std::fs::create_dir(&project_config_dir).unwrap();
+    let config_path = project_config_dir.join("config.toml");
+    std::fs::write(&config_path, "[workspace]\ndefault_layout = \"   \"").unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.current_dir(project.path())
+        .arg("doctor")
+        .env("NOMUX_HOME", home.path())
+        .assert()
+        .success()
+        .stdout(contains("Config: invalid"))
+        .stdout(contains(config_path.display().to_string()))
+        .stdout(contains("workspace.default_layout must not be empty"));
+}
+
+#[test]
 fn doctor_reports_terminal_capability_warnings() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();
@@ -389,6 +409,47 @@ fn command_add_quotes_arguments_with_spaces_for_later_run() {
 
     let loaded = load_config(&home.path().join("config.toml")).unwrap();
     assert_eq!(loaded.saved_commands[0].command, "printf \"hello world\"");
+}
+
+#[test]
+fn command_add_quotes_shell_sensitive_arguments_for_later_run() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut add = Command::cargo_bin("nomux").unwrap();
+    add.args(["command", "add", "say", "--", "printf", "it's", "foo\\bar"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success();
+
+    let loaded = load_config(&home.path().join("config.toml")).unwrap();
+    assert_eq!(
+        loaded.saved_commands[0].command,
+        "printf \"it's\" \"foo\\\\bar\""
+    );
+
+    let mut run = Command::cargo_bin("nomux").unwrap();
+    run.args(["command", "run", "say", "--workspace", "running"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success();
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action new-pane -- printf it's foo\\bar"));
+    assert!(!log.contains("sh -lc"));
 }
 
 #[test]
