@@ -24,6 +24,7 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 
 | Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | Evidence link |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: CSI F3/F4/F7/F8/F10; SS3 F2; SS3 F3 caveat | N/A | Not run | Not run | Not run | [2026-06-02 Linux PTY F-Key Action Smoke](validation-log.md#2026-06-02-linux-pty-f-key-action-smoke) |
 | Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | macOS Terminal.app or iTerm2 | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | VS Code integrated terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |

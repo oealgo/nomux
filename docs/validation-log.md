@@ -16,6 +16,73 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 - Release impact: none / blocks MVP / narrows supported scope
 - Follow-up: issue, commit, or explicit no-action decision
 
+## 2026-06-02 Linux PTY F-Key Action Smoke
+
+Result:
+
+- Overall: Pass for a bounded Codex PTY smoke; this does not replace real
+  terminal, SSH, nested mux, macOS, full-screen program, copy, or scrollback
+  validation.
+- Release impact: reduces risk for generated F-key bindings, but does not
+  close the manual validation backlog.
+
+Environment:
+
+- OS environment: Linux Codex PTY
+- Backend: `zellij 0.43.1`
+- NoMux commit: `afddf8c`
+- NoMux version: `0.1.0`
+- NoMux state: isolated `NOMUX_HOME=/tmp/tmp.fbgQMyRvat`
+
+Commands and interaction:
+
+```bash
+NOMUX_HOME=/tmp/tmp.fbgQMyRvat target/debug/nomux new --layout simple f3-csi-pty
+# dismissed Zellij first-run overlay with Esc
+# sent F3 as ESC [13~
+# sent F4 as ESC [14~
+# sent F7 as ESC [18~
+# sent F8 as ESC [19~
+# sent F10 as ESC [21~
+NOMUX_HOME=/tmp/tmp.fbgQMyRvat target/debug/nomux sessions
+NOMUX_HOME=/tmp/tmp.fbgQMyRvat target/debug/nomux kill f3-csi-pty --yes
+```
+
+Observed:
+
+- The attached Zellij client opened in the PTY and displayed the NoMux action
+  bar with `F2`, `F3`, `F7`, `F8`, `F6`, and `F10`.
+- `F3` split the focused pane right and produced an additional pane shown as
+  `Pane #3`.
+- `F4` split the focused pane down and produced an additional pane shown as
+  `Pane #4`.
+- `F7` moved focus; the highlighted pane frame changed.
+- `F8` zoomed the focused action/help pane to full screen.
+- `F10` detached cleanly and Zellij printed `Bye from Zellij!`.
+- After detach, `nomux sessions` showed `f3-csi-pty` as `running`.
+- Cleanup removed the NoMux workspace.
+
+Additional PTY observation:
+
+- In a prior attached PTY with `NOMUX_HOME=/tmp/tmp.x6zfZvQNCW`, `F2` sent as
+  `ESC O Q` opened a new shell pane shown as `Pane #4`.
+- Sending `ESC O R` immediately detached/ended that PTY client instead of
+  producing a clean F3 split signal. Because `ESC [13~` did split right in the
+  focused rerun, this is recorded as a terminal-sequence caveat for the Codex
+  PTY rather than a confirmed NoMux binding failure.
+
+Remaining manual validation:
+
+- F2/F3/F4/F5/F6/F7/F8/F10 in real terminals with physical keys, including
+  terminals that send SS3 function-key sequences.
+- F6 close-pane confirmation and postconditions in a real attached terminal.
+- SSH reconnect after disconnect.
+- Nested tmux and nested Zellij.
+- Full-screen pane programs: `nvim`, `less`, `htop`, REPL, and AI CLI if
+  available.
+- macOS Terminal.app or iTerm2.
+- Terminal copy and scrollback fallback.
+
 ## 2026-06-02 Linux PTY Attached Detach Smoke
 
 Environment:
@@ -74,6 +141,10 @@ Result:
   attached client guards, duplicate workspace rejection, running-workspace
   cleanup refusal, palette session discovery, terminal fallback help,
   unsupported CLI detach, and stale cleanup after an external backend kill.
+- `scripts/manual/phase0_validation.sh` rejects pre-existing `nomux-*` Zellij
+  backend sessions unless `NOMUX_VALIDATION_ALLOW_EXISTING_NOMUX_SESSIONS=1`
+  is set, because global Zellij state can otherwise appear as unmanaged
+  sessions in an isolated `NOMUX_HOME` run.
 - SSH and physical terminal validation now have a concrete checklist in
   `scripts/manual/ssh_validation.md`.
 - Manual validation remains required for SSH, small terminals, physical F-key

@@ -6,6 +6,23 @@ cd "$repo_root"
 
 validation_timeout="${NOMUX_VALIDATION_TIMEOUT:-60}"
 tmp_home="$(mktemp -d)"
+existing_nomux_sessions() {
+  if command -v zellij >/dev/null 2>&1; then
+    zellij list-sessions --no-formatting 2>/dev/null \
+      | awk '$1 ~ /^nomux-/ { print $1 }'
+  fi
+}
+
+preexisting_sessions="$(existing_nomux_sessions)"
+if [[ -n "$preexisting_sessions" && "${NOMUX_VALIDATION_ALLOW_EXISTING_NOMUX_SESSIONS:-}" != "1" ]]; then
+  echo "ERROR: pre-existing nomux-* Zellij sessions would contaminate validation:" >&2
+  printf '%s\n' "$preexisting_sessions" >&2
+  echo "Kill them first with: zellij kill-session <name>" >&2
+  echo "Or set NOMUX_VALIDATION_ALLOW_EXISTING_NOMUX_SESSIONS=1 to record a contaminated run intentionally." >&2
+  rm -rf "$tmp_home"
+  exit 1
+fi
+
 cleanup() {
   NOMUX_HOME="$tmp_home" target/debug/nomux sessions >/tmp/nomux-validation-sessions.$$ 2>/dev/null || true
   if grep -q '^phase0-dev[[:space:]]' /tmp/nomux-validation-sessions.$$ 2>/dev/null; then
