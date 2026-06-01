@@ -320,8 +320,7 @@ fn state_label(state: &ReconciledState) -> &'static str {
     }
 }
 
-fn resolve_start_template(template: &str, default_layout: String) -> Result<String> {
-    let _ = default_layout;
+fn resolve_start_template(template: &str, _default_layout: String) -> Result<String> {
     match template {
         "monitor" => Ok("monitor".to_string()),
         other => anyhow::bail!("unknown template '{other}'; available template: monitor"),
