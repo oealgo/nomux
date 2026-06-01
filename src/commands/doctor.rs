@@ -1,4 +1,5 @@
-use crate::backend::zellij::ZellijBackend;
+use crate::{backend::zellij::ZellijBackend, config::load_config, paths::NomuxPaths};
+use std::fs;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DoctorReport {
@@ -15,11 +16,55 @@ pub fn build_report() -> DoctorReport {
         Err(err) => format!("not usable: {err}"),
     };
 
+    let (config, metadata) = match NomuxPaths::resolve() {
+        Ok(paths) => (config_summary(&paths), metadata_summary(&paths)),
+        Err(err) => {
+            let message = format!("path resolution failed: {err}");
+            (message.clone(), message)
+        }
+    };
+
     DoctorReport {
         zellij,
-        config: "config parser covered by Phase 0C.1 tests".to_string(),
-        metadata: "metadata directory check is part of Phase 1 MVP".to_string(),
+        config,
+        metadata,
         terminal: terminal_summary(),
+    }
+}
+
+fn config_summary(paths: &NomuxPaths) -> String {
+    if !paths.config_path.exists() {
+        return format!("missing, using defaults at {}", paths.config_path.display());
+    }
+
+    match load_config(&paths.config_path) {
+        Ok(_) => format!("ok at {}", paths.config_path.display()),
+        Err(err) => format!("invalid at {}: {err:#}", paths.config_path.display()),
+    }
+}
+
+fn metadata_summary(paths: &NomuxPaths) -> String {
+    if !paths.metadata_dir.exists() {
+        return format!(
+            "missing, will create on first workspace at {}",
+            paths.metadata_dir.display()
+        );
+    }
+
+    match fs::read_dir(&paths.metadata_dir) {
+        Ok(entries) => {
+            let count = entries
+                .filter_map(Result::ok)
+                .filter(|entry| {
+                    entry.path().extension().and_then(|value| value.to_str()) == Some("json")
+                })
+                .count();
+            format!(
+                "ok at {} ({count} workspace files)",
+                paths.metadata_dir.display()
+            )
+        }
+        Err(err) => format!("not readable at {}: {err}", paths.metadata_dir.display()),
     }
 }
 

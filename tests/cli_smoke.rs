@@ -3,12 +3,55 @@ use predicates::str::contains;
 
 #[test]
 fn doctor_prints_actionable_sections() {
+    let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();
     cmd.arg("doctor")
+        .env("NOMUX_HOME", home.path())
         .assert()
         .success()
         .stdout(contains("Zellij:"))
         .stdout(contains("Config:"))
         .stdout(contains("Metadata:"))
         .stdout(contains("Terminal:"));
+}
+
+#[test]
+fn sessions_succeeds_with_no_metadata_even_when_backend_is_missing() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("sessions")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("No NoMux workspaces found."));
+}
+
+#[test]
+fn invalid_config_fails_and_names_path() {
+    let home = tempfile::tempdir().unwrap();
+    let config_path = home.path().join("config.toml");
+    std::fs::write(&config_path, "[ui\nunicode = \"ascii\"").unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("sessions")
+        .env("NOMUX_HOME", home.path())
+        .assert()
+        .failure()
+        .stderr(contains(config_path.display().to_string()));
+}
+
+#[test]
+fn doctor_reports_invalid_config_without_failing() {
+    let home = tempfile::tempdir().unwrap();
+    let config_path = home.path().join("config.toml");
+    std::fs::write(&config_path, "[ui\nunicode = \"ascii\"").unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("doctor")
+        .env("NOMUX_HOME", home.path())
+        .assert()
+        .success()
+        .stdout(contains("Config: invalid"))
+        .stdout(contains(config_path.display().to_string()));
 }

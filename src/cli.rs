@@ -3,6 +3,7 @@ use clap::{Parser, Subcommand};
 use nomux::{
     backend::zellij::ZellijBackend,
     commands::workspace::{DefaultAction, WorkspaceManager, WorkspaceSummary},
+    config::load_config,
     metadata::ReconciledState,
     paths::NomuxPaths,
 };
@@ -46,9 +47,15 @@ pub enum Command {
 
 pub fn run(cli: Cli) -> Result<()> {
     let paths = NomuxPaths::resolve()?;
+    let command = cli.command;
+    let config = if matches!(command, Some(Command::Doctor)) {
+        None
+    } else {
+        Some(load_config(&paths.config_path)?)
+    };
     let manager = WorkspaceManager::new(ZellijBackend::new("zellij"), paths.metadata_dir);
 
-    match cli.command {
+    match command {
         None => run_default(&manager),
         Some(Command::New {
             layout,
@@ -56,12 +63,20 @@ pub fn run(cli: Cli) -> Result<()> {
             name,
         }) => {
             let name = name.unwrap_or_else(default_workspace_name);
-            let layout = layout.unwrap_or_else(|| "simple".to_string());
+            let layout = layout.unwrap_or_else(|| {
+                config
+                    .as_ref()
+                    .expect("config is loaded for workspace commands")
+                    .workspace
+                    .default_layout
+                    .clone()
+            });
             let metadata = manager.create_workspace(name, layout, detach)?;
             println!(
                 "Created workspace {} ({})",
                 metadata.display_name, metadata.backend_session
             );
+            println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
             Ok(())
         }
         Some(Command::Attach { workspace }) => {
@@ -75,11 +90,18 @@ pub fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Some(Command::Start { template, detach }) => {
-            let metadata = manager.create_workspace(template, "simple".to_string(), detach)?;
+            let layout = config
+                .as_ref()
+                .expect("config is loaded for workspace commands")
+                .workspace
+                .default_layout
+                .clone();
+            let metadata = manager.create_workspace(template, layout, detach)?;
             println!(
                 "Started workspace {} ({})",
                 metadata.display_name, metadata.backend_session
             );
+            println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
             Ok(())
         }
         Some(Command::Kill { workspace, yes }) => {
@@ -100,6 +122,7 @@ fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
         DefaultAction::Empty => {
             println!("No NoMux workspaces found.");
             println!("Run `nomux new <name>` to create one.");
+            println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
         }
         DefaultAction::Attach(name) => {
             let metadata = manager.attach_workspace(Some(&name))?;
