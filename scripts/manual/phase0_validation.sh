@@ -146,3 +146,4 @@ run env NOMUX_HOME="$tmp_home" target/debug/nomux sessions
 echo
 echo "Non-interactive validation complete."
 echo "Still required: attached terminal validation from scripts/manual/ssh_validation.md and docs/dogfood-matrix.md."
+echo "Before release-ready claims, run scripts/manual/release_gate.sh after updating docs/dogfood-matrix.md."
