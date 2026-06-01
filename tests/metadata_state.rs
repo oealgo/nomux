@@ -1,0 +1,32 @@
+#[path = "../src/metadata.rs"]
+mod metadata;
+
+use metadata::{reconcile, ReconciledState, WorkspaceMetadata, CURRENT_SCHEMA_VERSION};
+
+#[test]
+fn new_workspace_metadata_has_schema_and_backend_session() {
+    let meta = WorkspaceMetadata::new(
+        "my-app".to_string(),
+        Some("/tmp/my-app".to_string()),
+        "simple".to_string(),
+    );
+
+    assert_eq!(meta.schema_version, CURRENT_SCHEMA_VERSION);
+    assert_eq!(meta.display_name, "my-app");
+    assert_eq!(meta.backend, "zellij");
+    assert!(meta.backend_session.starts_with("nomux-"));
+    assert_eq!(meta.panes[0].label, "shell");
+}
+
+#[test]
+fn reconciliation_names_stale_metadata() {
+    assert_eq!(reconcile(true, false), ReconciledState::StaleMetadata);
+}
+
+#[test]
+fn reconciliation_names_unmanaged_backend_session() {
+    assert_eq!(
+        reconcile(false, true),
+        ReconciledState::UnmanagedBackendSession
+    );
+}
