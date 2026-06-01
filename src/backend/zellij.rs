@@ -41,10 +41,14 @@ impl Backend for ZellijBackend {
 
     fn create_session(&self, name: &str, layout: &str, detached: bool) -> anyhow::Result<()> {
         let mut command = Command::new(&self.binary);
-        command.args(["--session", name, "--layout", layout]);
+        command.args(["--layout", layout, "attach"]);
         if detached {
-            command.arg("--daemonize");
+            command.arg("--create-background");
+        } else {
+            command.arg("--create");
         }
+        command.arg(name);
+
         let status = command.status()?;
         if !status.success() {
             anyhow::bail!("zellij create session exited with {status}");
