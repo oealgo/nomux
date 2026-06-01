@@ -706,5 +706,7 @@ Result:
   `(EXITED - attach to resurrect)` are parsed as exited backend sessions.
 - Managed NoMux metadata backed by an exited Zellij session is shown as
   `exited`, not `running`.
+- `nomux sessions` explains that exited workspaces are not running and can be
+  attached to resurrect or killed to remove the backend session.
 - Plain `nomux` does not treat exited sessions as the single running workspace
   auto-attach path because only `ReconciledState::Normal` is auto-attached.

@@ -1315,6 +1315,12 @@ fn pane_label(count: usize) -> &'static str {
 fn print_session_guidance(sessions: &[WorkspaceSummary]) {
     if sessions
         .iter()
+        .any(|session| session.state == ReconciledState::ExitedBackendSession)
+    {
+        println!("Exited workspaces are not running; attach to resurrect them or kill them to remove the backend session.");
+    }
+    if sessions
+        .iter()
         .any(|session| session.state == ReconciledState::StaleMetadata)
     {
         println!("Stale workspace metadata can be removed with `nomux cleanup <name> --yes`.");

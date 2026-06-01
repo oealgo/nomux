@@ -96,7 +96,8 @@ fn sessions_show_exited_backend_sessions_without_calling_them_running() {
         .assert()
         .success()
         .stdout(contains("exited\texited\tsimple\tnomux-exited"))
-        .stdout(contains("exited\trunning").not());
+        .stdout(contains("exited\trunning").not())
+        .stdout(contains("Exited workspaces are not running; attach to resurrect them or kill them to remove the backend session."));
 }
 
 #[test]

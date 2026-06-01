@@ -89,6 +89,9 @@ States shown by `nomux sessions`:
 - `stale`: metadata exists but the backend session is gone,
 - `unmanaged`: a `nomux-*` backend session exists without NoMux metadata.
 
+When `exited` workspaces are listed, NoMux explains that they are not running
+and can be attached to resurrect or killed to remove the backend session.
+
 When metadata includes pane labels or commands, `nomux sessions` also shows the
 known pane count and a concise pane summary.
 
