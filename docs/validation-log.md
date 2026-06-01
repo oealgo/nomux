@@ -51,6 +51,8 @@ Generated config validation:
 - `zellij --config <generated-config> setup --check` accepted equivalent
   F-key bindings for `NewPane`, split right/down, rename pane, close focus,
   and `Detach`.
+- A local detached monitor smoke using the generated config showed `monitor`
+  as `running`, then `nomux kill monitor --yes` removed the backend session.
 - Human terminal validation of the physical F-key behavior is still required.
 
 ## 2026-06-01 Diagnostics And Stale Cleanup

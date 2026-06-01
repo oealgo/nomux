@@ -145,7 +145,7 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
     let actions = nomux::control::actions::essential_actions();
 
     let wide = render_action_bar(&actions, 120, GlyphMode::Unicode);
-    assert!(wide.contains("Split"));
+    assert!(wide.contains("F3 R"));
 
     let narrow = render_action_bar(&actions, 20, GlyphMode::Ascii);
     assert!(narrow.chars().count() <= 20);
