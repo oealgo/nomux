@@ -66,6 +66,8 @@ tests, and source files.
   `scripts/manual/pty_fkey_smoke.py`.
 - [x] Add physical F-key byte capture helper:
   `scripts/manual/function_key_probe.py`.
+- [x] Add release-readiness gate for incomplete dogfood matrix rows:
+  `scripts/manual/release_gate.sh`.
 - [x] Add human-attached SSH/terminal validation checklist:
   `scripts/manual/ssh_validation.md`.
 - [x] Record the Phase 4 daemon decision:

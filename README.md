@@ -31,6 +31,7 @@ validation path:
 ```bash
 scripts/manual/phase0_validation.sh
 scripts/manual/pty_fkey_smoke.py
+scripts/manual/release_gate.sh
 NOMUX_VALIDATION_LABEL="<environment name>" \
   scripts/manual/validation_report.sh >> docs/validation-log.md
 ```
@@ -39,8 +40,10 @@ The PTY smoke is a bounded automated attached-client check; it does not replace
 real terminal, SSH, nested mux, physical F-key, and full-screen pane-program
 checks. Complete `scripts/manual/ssh_validation.md` for those environments.
 Track coverage in `docs/dogfood-matrix.md` and record results in
-`docs/validation-log.md`. Use `scripts/manual/function_key_probe.py` during
-manual runs to capture the actual F-key byte sequences sent by the terminal.
+`docs/validation-log.md`. `scripts/manual/release_gate.sh` must fail until the
+matrix is passed or explicitly scoped. Use `scripts/manual/function_key_probe.py`
+during manual runs to capture the actual F-key byte sequences sent by the
+terminal.
 
 `nomux doctor` checks:
 

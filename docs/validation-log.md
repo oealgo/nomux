@@ -54,6 +54,30 @@ Observed:
 - Small-width bars still fall back to compact `Actions`/`Help` output.
 - This does not replace real terminal validation of physical F-key behavior.
 
+## 2026-06-02 Release Gate Script
+
+Result:
+
+- Overall: Pass for expected blocked behavior against the current incomplete
+  dogfood matrix.
+- Release impact: prevents accidental release-ready claims while required
+  validation rows still contain `TODO` or `Not run`.
+
+Command:
+
+```bash
+scripts/manual/release_gate.sh
+```
+
+Observed:
+
+- The gate exited `1` and listed the still-unvalidated real environment rows:
+  Linux local terminal, macOS terminal, VS Code integrated terminal, basic
+  xterm-compatible terminal, SSH to Linux host, existing tmux session, and
+  existing Zellij session.
+- The supplemental Codex PTY smoke row is marked `N/A` for out-of-scope cells
+  so it does not block the release gate by itself.
+
 ## 2026-06-02 Linux PTY F-Key Action Smoke
 
 Result:

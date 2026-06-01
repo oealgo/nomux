@@ -18,6 +18,9 @@ Then use `scripts/manual/ssh_validation.md` for the interactive checklist and
 replace every generated `TODO` in `docs/validation-log.md` with pass/fail,
 exact output, confusion found, and release impact.
 
+Use `scripts/manual/release_gate.sh` before any release-ready claim. It exits
+non-zero while any required matrix row still contains `TODO` or `Not run`.
+
 For `F-key actions`, a row is not `Pass` unless the validation log records both
 the physical key bytes for F2/F3/F4/F5/F6/F7/F8/F10 and the matching observed
 NoMux/Zellij behavior. Byte evidence without behavior is `Partial` or
@@ -30,7 +33,7 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 
 | Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | Evidence link |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: SS3 F2; CSI F3/F4/F6 idle close/F7/F8/F10; SS3 F3 caveat | N/A | Not run | Not run | Not run | [2026-06-02 Linux PTY F-Key Action Smoke](validation-log.md#2026-06-02-linux-pty-f-key-action-smoke) |
+| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: SS3 F2; CSI F3/F4/F6 idle close/F7/F8/F10; SS3 F3 caveat | N/A | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [2026-06-02 Linux PTY F-Key Action Smoke](validation-log.md#2026-06-02-linux-pty-f-key-action-smoke) |
 | Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | macOS Terminal.app or iTerm2 | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | VS Code integrated terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
