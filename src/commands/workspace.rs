@@ -1,0 +1,240 @@
+use crate::{
+    backend::{Backend, BackendSession},
+    metadata::{read_metadata, reconcile, write_metadata, ReconciledState, WorkspaceMetadata},
+};
+use anyhow::{bail, Context};
+use std::{
+    collections::HashSet,
+    fs,
+    path::{Path, PathBuf},
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkspaceSummary {
+    pub display_name: String,
+    pub backend_session: String,
+    pub layout: String,
+    pub state: ReconciledState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DefaultAction {
+    Empty,
+    Attach(String),
+    Lobby(Vec<WorkspaceSummary>),
+}
+
+pub struct WorkspaceManager<B> {
+    backend: B,
+    metadata_dir: PathBuf,
+}
+
+impl<B: Backend> WorkspaceManager<B> {
+    pub fn new(backend: B, metadata_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            backend,
+            metadata_dir: metadata_dir.into(),
+        }
+    }
+
+    pub fn default_action(&self) -> anyhow::Result<DefaultAction> {
+        let sessions = self.sessions()?;
+        let normal: Vec<_> = sessions
+            .iter()
+            .filter(|summary| summary.state == ReconciledState::Normal)
+            .cloned()
+            .collect();
+
+        match normal.as_slice() {
+            [] => Ok(DefaultAction::Empty),
+            [summary] => Ok(DefaultAction::Attach(summary.display_name.clone())),
+            _ => Ok(DefaultAction::Lobby(sessions)),
+        }
+    }
+
+    pub fn create_workspace(
+        &self,
+        name: String,
+        layout: String,
+        detached: bool,
+    ) -> anyhow::Result<WorkspaceMetadata> {
+        self.ensure_unique_name(&name)?;
+
+        let metadata = WorkspaceMetadata::new(name, current_project_path(), layout);
+        let path = self.metadata_path(&metadata);
+        write_metadata(&path, &metadata)
+            .with_context(|| format!("failed to write metadata at {}", path.display()))?;
+
+        if let Err(err) =
+            self.backend
+                .create_session(&metadata.backend_session, &metadata.layout, detached)
+        {
+            let _ = fs::remove_file(&path);
+            return Err(err).with_context(|| {
+                format!(
+                    "failed to create backend session {}",
+                    metadata.backend_session
+                )
+            });
+        }
+
+        Ok(metadata)
+    }
+
+    pub fn attach_workspace(&self, selector: Option<&str>) -> anyhow::Result<WorkspaceMetadata> {
+        let metadata = self.select_workspace(selector)?;
+        self.backend
+            .attach_session(&metadata.backend_session)
+            .with_context(|| format!("failed to attach workspace {}", metadata.display_name))?;
+        Ok(metadata)
+    }
+
+    pub fn sessions(&self) -> anyhow::Result<Vec<WorkspaceSummary>> {
+        let metadata_entries = self.metadata_entries()?;
+        let backend_sessions = match self.backend.list_sessions() {
+            Ok(sessions) => sessions,
+            Err(_) if metadata_entries.is_empty() => return Ok(Vec::new()),
+            Err(err) => return Err(err),
+        };
+        Ok(self.summarize_sessions(&metadata_entries, &backend_sessions))
+    }
+
+    pub fn kill_workspace(
+        &self,
+        selector: &str,
+        confirmed: bool,
+    ) -> anyhow::Result<WorkspaceMetadata> {
+        if !confirmed {
+            bail!("refusing to kill workspace {selector}; rerun with --yes to confirm");
+        }
+
+        let metadata = self.select_workspace(Some(selector))?;
+        self.backend
+            .kill_session(&metadata.backend_session)
+            .with_context(|| format!("failed to kill workspace {}", metadata.display_name))?;
+
+        let path = self.metadata_path(&metadata);
+        if path.exists() {
+            fs::remove_file(&path)
+                .with_context(|| format!("failed to remove metadata at {}", path.display()))?;
+        }
+
+        Ok(metadata)
+    }
+
+    fn summarize_sessions(
+        &self,
+        metadata_entries: &[MetadataEntry],
+        backend_sessions: &[BackendSession],
+    ) -> Vec<WorkspaceSummary> {
+        let backend_names: HashSet<_> = backend_sessions
+            .iter()
+            .map(|session| session.name.as_str())
+            .collect();
+
+        let mut summaries = Vec::new();
+        let mut metadata_backend_sessions = HashSet::new();
+        for item in metadata_entries {
+            metadata_backend_sessions.insert(item.metadata.backend_session.as_str());
+            let backend_exists = backend_names.contains(item.metadata.backend_session.as_str());
+            summaries.push(WorkspaceSummary {
+                display_name: item.metadata.display_name.clone(),
+                backend_session: item.metadata.backend_session.clone(),
+                layout: item.metadata.layout.clone(),
+                state: reconcile(true, backend_exists),
+            });
+        }
+
+        for session in backend_sessions {
+            if session.name.starts_with("nomux-")
+                && !metadata_backend_sessions.contains(session.name.as_str())
+            {
+                summaries.push(WorkspaceSummary {
+                    display_name: session.name.clone(),
+                    backend_session: session.name.clone(),
+                    layout: "unknown".to_string(),
+                    state: ReconciledState::UnmanagedBackendSession,
+                });
+            }
+        }
+
+        summaries.sort_by(|left, right| left.display_name.cmp(&right.display_name));
+        summaries
+    }
+
+    fn ensure_unique_name(&self, name: &str) -> anyhow::Result<()> {
+        if self
+            .metadata_entries()?
+            .iter()
+            .any(|entry| entry.metadata.display_name == name)
+        {
+            bail!("workspace {name} already exists");
+        }
+        Ok(())
+    }
+
+    fn select_workspace(&self, selector: Option<&str>) -> anyhow::Result<WorkspaceMetadata> {
+        let entries = self.metadata_entries()?;
+        match selector {
+            Some(selector) => entries
+                .into_iter()
+                .find(|entry| {
+                    entry.metadata.display_name == selector
+                        || entry.metadata.backend_session == selector
+                        || entry.metadata.id.to_string() == selector
+                })
+                .map(|entry| entry.metadata)
+                .ok_or_else(|| anyhow::anyhow!("workspace {selector} not found")),
+            None => {
+                if entries.len() == 1 {
+                    Ok(entries.into_iter().next().expect("length checked").metadata)
+                } else if entries.is_empty() {
+                    bail!("no workspaces found; run nomux new <name>");
+                } else {
+                    bail!("multiple workspaces found; pass a workspace name");
+                }
+            }
+        }
+    }
+
+    fn metadata_entries(&self) -> anyhow::Result<Vec<MetadataEntry>> {
+        if !self.metadata_dir.exists() {
+            return Ok(Vec::new());
+        }
+
+        let mut entries = Vec::new();
+        for entry in fs::read_dir(&self.metadata_dir)
+            .with_context(|| format!("failed to read {}", self.metadata_dir.display()))?
+        {
+            let path = entry?.path();
+            if path.extension().and_then(|value| value.to_str()) != Some("json") {
+                continue;
+            }
+            let metadata = read_metadata(&path)
+                .with_context(|| format!("failed to read metadata at {}", path.display()))?;
+            entries.push(MetadataEntry { path, metadata });
+        }
+        entries.sort_by(|left, right| left.path.cmp(&right.path));
+        Ok(entries)
+    }
+
+    fn metadata_path(&self, metadata: &WorkspaceMetadata) -> PathBuf {
+        self.metadata_dir.join(format!("{}.json", metadata.id))
+    }
+}
+
+#[derive(Debug, Clone)]
+struct MetadataEntry {
+    path: PathBuf,
+    metadata: WorkspaceMetadata,
+}
+
+fn current_project_path() -> Option<String> {
+    std::env::current_dir()
+        .ok()
+        .and_then(|path| path_to_string(&path))
+}
+
+fn path_to_string(path: &Path) -> Option<String> {
+    path.to_str().map(|value| value.to_string())
+}
