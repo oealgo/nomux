@@ -31,6 +31,7 @@ validation path:
 ```bash
 scripts/manual/phase0_validation.sh
 scripts/manual/pty_fkey_smoke.py
+scripts/manual/validation_report.sh --self-test
 scripts/manual/release_gate.sh
 NOMUX_VALIDATION_LABEL="<environment name>" \
   scripts/manual/validation_report.sh >> docs/validation-log.md
@@ -42,9 +43,10 @@ checks. Complete `scripts/manual/ssh_validation.md` for those environments.
 Track coverage in `docs/dogfood-matrix.md` and record results in
 `docs/validation-log.md`. `scripts/manual/release_gate.sh` must fail until
 required rows are passed or explicitly marked `Scoped:` with a validation-log
-decision; use `scripts/manual/release_gate.sh --self-test` to verify the gate
-logic itself. Use `scripts/manual/function_key_probe.py` during manual runs to
-capture the actual F-key byte sequences sent by the terminal.
+decision; use `scripts/manual/validation_report.sh --self-test` and
+`scripts/manual/release_gate.sh --self-test` to verify the report and gate logic
+itself. Use `scripts/manual/function_key_probe.py` during manual runs to capture
+the actual F-key byte sequences sent by the terminal.
 
 `nomux doctor` checks:
 

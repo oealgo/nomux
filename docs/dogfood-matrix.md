@@ -16,7 +16,9 @@ NOMUX_VALIDATION_LABEL="<environment name>" \
 
 Then use `scripts/manual/ssh_validation.md` for the interactive checklist and
 replace every generated `TODO` in `docs/validation-log.md` with pass/fail,
-exact output, confusion found, and release impact.
+exact output, confusion found, and release impact. The generated report includes
+the validation-log anchor and a dogfood matrix row skeleton; copy that row shape
+back into this matrix after replacing each `TODO` cell with the observed result.
 
 Use `scripts/manual/release_gate.sh` before any release-ready claim. It exits
 non-zero while any required matrix row is missing, lacks a validation-log

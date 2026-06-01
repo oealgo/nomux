@@ -165,4 +165,6 @@ rm -rf "$NOMUX_HOME"
 
 Finish the generated report in `docs/validation-log.md` by replacing every
 `TODO` with the observed pass/fail/blocked result, reproduction commands, and
-whether any failure blocks MVP usability or narrows scope.
+whether any failure blocks MVP usability or narrows scope. Then update the
+matching row in `docs/dogfood-matrix.md` using the dogfood matrix row skeleton
+printed at the end of the generated report.

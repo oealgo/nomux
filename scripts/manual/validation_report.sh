@@ -6,6 +6,48 @@ cd "$repo_root"
 
 nomux_bin="${NOMUX_BIN:-target/debug/nomux}"
 run_label="${NOMUX_VALIDATION_LABEL:-manual validation}"
+run_date="$(date +%F)"
+
+slugify() {
+  printf '%s' "$1" \
+    | tr '[:upper:]' '[:lower:]' \
+    | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
+}
+
+matrix_cell_text() {
+  printf '%s' "$1" \
+    | tr '\r\n' '  ' \
+    | sed -E 's/[[:space:]]+/ /g; s/ *\| */ \/ /g; s/^ +//; s/ +$//'
+}
+
+report_heading="${run_date} ${run_label}"
+report_anchor="$(slugify "$report_heading")"
+matrix_environment_cell="$(matrix_cell_text "$run_label")"
+
+matrix_result_cells() {
+  case "$run_label" in
+    "Linux local terminal" | "macOS Terminal.app or iTerm2" | "VS Code integrated terminal" | "Basic xterm-compatible terminal")
+      printf 'TODO | TODO | N/A | TODO | TODO | TODO'
+      ;;
+    *)
+      printf 'TODO | TODO | TODO | TODO | TODO | TODO'
+      ;;
+  esac
+}
+
+if [[ "${1:-}" == "--self-test" ]]; then
+  [[ "$(slugify "2026-06-02 Linux local terminal")" == "2026-06-02-linux-local-terminal" ]]
+  [[ "$(slugify "2026-06-02 SSH / tmux + Zellij")" == "2026-06-02-ssh-tmux-zellij" ]]
+  [[ "$(matrix_cell_text ' Linux | `tmux` ')" == 'Linux / `tmux`' ]]
+
+  run_label="Linux local terminal"
+  [[ "$(matrix_result_cells)" == "TODO | TODO | N/A | TODO | TODO | TODO" ]]
+  run_label="SSH to Linux host"
+  [[ "$(matrix_result_cells)" == "TODO | TODO | TODO | TODO | TODO | TODO" ]]
+
+  printf 'validation_report self-test ok\n'
+  exit 0
+fi
 
 command_output() {
   local label="$1"
@@ -31,7 +73,7 @@ print_env_value() {
 }
 
 cat <<REPORT
-## $(date +%F) ${run_label}
+## ${report_heading}
 
 Result:
 
@@ -48,6 +90,7 @@ Environment:
 - Working directory: $repo_root
 - NoMux commit: $(git rev-parse --short HEAD 2>/dev/null || printf 'unknown')
 - NoMux binary: $nomux_bin
+- Validation-log anchor: \`docs/validation-log.md#${report_anchor}\`
 $(print_env_value TERM)
 $(print_env_value COLORTERM)
 $(print_env_value NO_COLOR)
@@ -126,5 +169,19 @@ TODO paste final `nomux sessions` output and cleanup commands.
 Decision:
 
 - TODO pass validation / fix before release / explicitly narrow MVP scope.
+
+REPORT
+
+cat <<REPORT
+Dogfood Matrix Update:
+
+Replace the matching row in \`docs/dogfood-matrix.md\` after this report is
+complete. Use \`Pass\`, \`N/A\`, or \`Scoped: <decision>\` for releaseable cells;
+leave \`Fail\`, \`Blocked\`, \`Partial\`, \`Evidence only\`, \`TODO\`, or
+\`Not run\` only when the release gate should keep blocking.
+
+\`\`\`markdown
+| ${matrix_environment_cell} | $(matrix_result_cells) | [validation evidence](validation-log.md#${report_anchor}) |
+\`\`\`
 
 REPORT

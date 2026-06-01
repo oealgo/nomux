@@ -66,12 +66,16 @@ Result:
 Command:
 
 ```bash
+scripts/manual/validation_report.sh --self-test
 scripts/manual/release_gate.sh --self-test
 scripts/manual/release_gate.sh
 ```
 
 Observed:
 
+- The validation report self-test passed, covering GitHub-compatible anchor
+  generation, matrix row cell normalization, and local versus SSH matrix
+  skeleton defaults.
 - The gate self-test passed, covering a fully releasable matrix, missing
   required rows, incomplete evidence links, and `Partial pass`/`Evidence only`
   cells.
