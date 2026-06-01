@@ -1,14 +1,9 @@
 # SSH And Terminal Validation
 
-Use this checklist for the validation matrix items that require a real terminal,
-remote host, or interactive pane program. Start each run by generating a
-prefilled report, then fill in pass/fail/blocked results, exact output, and any
-confusion found:
-
-```bash
-NOMUX_VALIDATION_LABEL="Linux local terminal" \
-  scripts/manual/validation_report.sh >> docs/validation-log.md
-```
+Use this checklist for validation matrix items that require a real terminal,
+remote host, or interactive pane program. Fill in pass/fail/blocked results,
+exact output, and any confusion found. Do not count a row as `Pass` from a
+non-interactive shell or from the bounded PTY smoke alone.
 
 ## Prerequisites
 
@@ -60,8 +55,8 @@ target/debug/nomux
 target/debug/nomux doctor
 ```
 
-- Generate an evidence template for the target environment and append it to the
-  validation log:
+- Generate one evidence template for the target environment after `NOMUX_HOME`
+  and terminal context are set, then append it to the validation log:
 
 ```bash
 NOMUX_VALIDATION_LABEL="<environment name>" \
@@ -70,29 +65,40 @@ NOMUX_VALIDATION_LABEL="<environment name>" \
 
 ## Local Interactive Terminal
 
-1. Create a workspace:
+This section covers local terminal rows such as `Linux local terminal`,
+`macOS Terminal.app`, `iTerm2`, `VS Code integrated terminal`, and
+`Basic xterm-compatible terminal`. Leave the `SSH/nested reconnect` matrix cell
+as `N/A` for these rows; SSH, tmux, and nested Zellij have separate rows.
+
+1. Run an unguided discoverability pass with a tester who has not memorized the
+   key list. Tell them only: "Run `target/debug/nomux`, create or reconnect to a
+   workspace, then find how to open a new pane, split right/down, close a pane,
+   detach without killing the workspace, and get help." Record whether they
+   found each operation from the CLI/lobby/action bar without reading this
+   checklist, and record every hesitation or wrong destructive interpretation.
+2. Create a workspace:
 
 ```bash
 target/debug/nomux new --layout dev local-dev
 ```
 
-2. Confirm the NoMux action pane/bar is visible.
-3. Type normal shell text, including `f2`, `f3`, `?`, and printable punctuation,
+3. Confirm the NoMux action pane/bar is visible.
+4. Type normal shell text, including `f2`, `f3`, `?`, and printable punctuation,
    and confirm it is sent to the shell instead of captured by NoMux.
-4. Press `F2`; record the physical bytes and confirm a new shell pane opens.
-5. Press `F3`; record the physical bytes and confirm the active pane splits right.
-6. Press `F4`; record the physical bytes and confirm the active pane splits down.
-7. Press `F5`; record the physical bytes and confirm pane rename flow is understandable.
-8. Press `F7`; record the physical bytes and confirm focus moves to the next pane.
-9. Press `F8`; record the physical bytes and confirm zoom toggles.
-10. Press `F6` on an idle pane; record the physical bytes, whether Zellij asks for confirmation, and
+5. Press `F2`; record the physical bytes and confirm a new shell pane opens.
+6. Press `F3`; record the physical bytes and confirm the active pane splits right.
+7. Press `F4`; record the physical bytes and confirm the active pane splits down.
+8. Press `F5`; record the physical bytes and confirm pane rename flow is understandable.
+9. Press `F7`; record the physical bytes and confirm focus moves to the next pane.
+10. Press `F8`; record the physical bytes and confirm zoom toggles.
+11. Press `F6` on an idle pane; record the physical bytes, whether Zellij asks for confirmation, and
     whether the behavior is clear. Afterward, confirm only the intended pane
     closed, the workspace still exists, and `target/debug/nomux sessions` shows
     the expected running workspace.
-11. Press `F10`; record the physical bytes and confirm the client detaches and the workspace remains running.
+12. Press `F10`; record the physical bytes and confirm the client detaches and the workspace remains running.
     Then run `target/debug/nomux sessions`, confirm the workspace is still
     listed as running, and reattach successfully.
-12. Run `target/debug/nomux`; confirm it reconnects or shows the running
+13. Run `target/debug/nomux`; confirm it reconnects or shows the running
     workspace clearly.
 
 ## SSH Session

@@ -42,9 +42,10 @@ real terminal, SSH, nested mux, physical F-key, and full-screen pane-program
 checks. Complete `scripts/manual/ssh_validation.md` for those environments.
 Track coverage in `docs/dogfood-matrix.md` and record results in
 `docs/validation-log.md`. `scripts/manual/release_gate.sh` must fail until
-required rows are passed or explicitly marked `Scoped:` with a validation-log
-decision, and the linked evidence section must exist with no remaining `TODO`s.
-Use `scripts/manual/validation_report.sh --self-test` and
+required rows are passed with linked `Overall: Pass` evidence or explicitly
+marked `Scoped:` with a matching validation-log decision, and the linked
+evidence section must exist with no remaining `TODO`s. Use
+`scripts/manual/validation_report.sh --self-test` and
 `scripts/manual/release_gate.sh --self-test` to verify the report and gate logic.
 Use `scripts/manual/function_key_probe.py` during manual runs to capture the
 actual F-key byte sequences sent by the terminal.

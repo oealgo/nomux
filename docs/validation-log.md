@@ -78,12 +78,12 @@ Observed:
   skeleton defaults.
 - The gate self-test passed, covering a fully releasable matrix, missing
   required rows, incomplete evidence links, missing validation-log anchors,
-  linked evidence sections with remaining `TODO`s, and `Partial pass` /
-  `Evidence only` cells.
+  linked evidence sections with remaining `TODO`s, missing `Overall: Pass`,
+  missing `Scoped:` decisions, and `Partial pass` / `Evidence only` cells.
 - The gate exited `1` and listed the still-unvalidated real environment rows:
-  Linux local terminal, macOS terminal, VS Code integrated terminal, basic
-  xterm-compatible terminal, SSH to Linux host, existing tmux session, and
-  existing Zellij session.
+  Linux local terminal, macOS Terminal.app, iTerm2, VS Code integrated
+  terminal, basic xterm-compatible terminal, SSH to Linux host, existing tmux
+  session, and existing Zellij session.
 - The supplemental Codex PTY smoke row is marked `N/A` for out-of-scope cells
   so it does not block the release gate by itself.
 
@@ -151,7 +151,8 @@ Remaining manual validation:
 - Nested tmux and nested Zellij.
 - Full-screen pane programs: `nvim`, `less`, `htop`, REPL, and AI CLI if
   available.
-- macOS Terminal.app or iTerm2.
+- macOS Terminal.app.
+- iTerm2.
 - Terminal copy and scrollback fallback.
 
 ## 2026-06-02 Repeatable PTY F-Key Smoke Helper
@@ -661,7 +662,8 @@ Result:
 
 Still not validated in this environment:
 
-- macOS Terminal.app or iTerm2.
+- macOS Terminal.app.
+- iTerm2.
 - True remote SSH.
 - Interactive Zellij attach/detach in a human terminal.
 - Full-screen pane programs (`nvim`, `less`, `htop`, REPL).

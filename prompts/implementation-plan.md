@@ -79,7 +79,8 @@ tests, and source files.
 - [ ] Run nested `tmux` and nested Zellij validation.
 - [ ] Run full-screen pane program validation for `nvim`, `less`, `htop`, a
   REPL, and an AI CLI if available.
-- [ ] Run macOS terminal validation.
+- [ ] Run macOS Terminal.app validation.
+- [ ] Run iTerm2 validation.
 - [ ] Update `docs/validation-log.md` with the exact environments, failures,
   fixes, and release-impact decision for each manual run.
 - [ ] Only after those checks pass or scope is explicitly narrowed, decide
@@ -1269,12 +1270,14 @@ Tip: Press NoMux for actions. Use NoMux d to detach safely.
   - `scripts/manual/ssh_validation.md`.
 - [x] Run the non-interactive validation matrix on Linux local terminal.
 - [ ] Run the attached-interactive validation matrix on Linux local terminal.
-- [ ] Run the full validation matrix on macOS terminal.
+- [ ] Run the full validation matrix on macOS Terminal.app.
+- [ ] Run the full validation matrix on iTerm2.
 - [ ] Run SSH validation against a Linux host.
   - Checklist: `scripts/manual/ssh_validation.md`.
 - [ ] Test terminals:
   - GNOME Terminal or equivalent,
-  - iTerm2 or Terminal.app on macOS,
+  - Terminal.app on macOS,
+  - iTerm2 on macOS,
   - VS Code integrated terminal,
   - basic `xterm`-compatible terminal.
 - [ ] Test pane programs:

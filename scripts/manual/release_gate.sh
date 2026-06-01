@@ -36,7 +36,8 @@ expected_columns = [
 ]
 required_environments = [
     "Linux local terminal",
-    "macOS Terminal.app or iTerm2",
+    "macOS Terminal.app",
+    "iTerm2",
     "VS Code integrated terminal",
     "Basic xterm-compatible terminal",
     "SSH to Linux host",
@@ -120,6 +121,14 @@ def evidence_anchor(value: str) -> str | None:
     return None
 
 
+def section_has_overall_pass(section: str) -> bool:
+    return re.search(r"(?im)^-\s*Overall:\s*Pass\b", section) is not None
+
+
+def section_has_scope_decision(section: str) -> bool:
+    return "Scoped:" in section
+
+
 def validate_matrix_text(text: str, validation_text: str) -> list[str]:
     evidence_sections = validation_sections(validation_text)
     lines = text.splitlines()
@@ -152,22 +161,31 @@ def validate_matrix_text(text: str, validation_text: str) -> list[str]:
     blocked: list[str] = []
     for env in required_environments:
         row = rows[env]
+        has_scoped_cell = False
         for column, value in zip(expected_columns[1:-1], row[1:-1]):
             if not is_releasable_cell(value):
                 blocked.append(f"{env} / {column}: {value}")
+            if value.startswith("Scoped:"):
+                has_scoped_cell = True
         evidence = row[-1]
         anchor = evidence_anchor(evidence)
         if "TODO" in evidence or anchor is None:
             blocked.append(f"{env} / Evidence link: {evidence}")
         elif anchor not in evidence_sections:
             blocked.append(f"{env} / Evidence link target missing: {anchor}")
-        elif "TODO" in evidence_sections[anchor]:
-            blocked.append(f"{env} / Evidence section still contains TODO: {anchor}")
+        else:
+            section = evidence_sections[anchor]
+            if "TODO" in section:
+                blocked.append(f"{env} / Evidence section still contains TODO: {anchor}")
+            if has_scoped_cell and not section_has_scope_decision(section):
+                blocked.append(f"{env} / Scoped cell lacks validation-log Scoped: decision: {anchor}")
+            if not has_scoped_cell and not section_has_overall_pass(section):
+                blocked.append(f"{env} / Evidence section does not record Overall: Pass: {anchor}")
 
     if blocked:
         return [
             "Release gate: blocked by incomplete dogfood matrix cells.",
-            "Required cells must be Pass, N/A, or Scoped: <decision>; evidence must link to docs/validation-log.md.",
+            "Required cells must be Pass, N/A, or Scoped: <decision>; evidence must link to docs/validation-log.md and record Overall: Pass or a matching Scoped: decision.",
             *[f"- {item}" for item in blocked],
         ]
 
@@ -220,6 +238,36 @@ def run_self_test() -> None:
     )
     todo_log_errors = "\n".join(validate_matrix_text(valid_text, todo_log))
     assert "Evidence section still contains TODO: linux-local-terminal" in todo_log_errors
+
+    no_pass_log = validation_log_text(
+        {
+            env: (
+                "Result:\n\n- Overall: Blocked\n- Release impact: blocks MVP"
+                if env == "Linux local terminal"
+                else "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+            )
+            for env in required_environments
+        }
+    )
+    no_pass_errors = "\n".join(validate_matrix_text(valid_text, no_pass_log))
+    assert "Evidence section does not record Overall: Pass: linux-local-terminal" in no_pass_errors
+
+    scoped_rows = [valid_required_row(env) for env in required_environments]
+    scoped_rows[0] = "| Linux local terminal | Pass | Scoped: F5 unsupported in this terminal | N/A | Pass | Pass | Pass | [evidence](validation-log.md#linux-local-terminal) |"
+    scoped_missing_errors = "\n".join(validate_matrix_text(matrix_text(scoped_rows), valid_log))
+    assert "Scoped cell lacks validation-log Scoped: decision: linux-local-terminal" in scoped_missing_errors
+
+    scoped_log = validation_log_text(
+        {
+            env: (
+                "Result:\n\n- Overall: Blocked\n- Release impact: narrows scope\n\nDecision:\n\n- Scoped: F5 unsupported in this terminal for MVP."
+                if env == "Linux local terminal"
+                else "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
+            )
+            for env in required_environments
+        }
+    )
+    assert validate_matrix_text(matrix_text(scoped_rows), scoped_log) == []
 
     print("release_gate self-test ok")
 

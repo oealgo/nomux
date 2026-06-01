@@ -26,7 +26,7 @@ matrix_environment_cell="$(matrix_cell_text "$run_label")"
 
 matrix_result_cells() {
   case "$run_label" in
-    "Linux local terminal" | "macOS Terminal.app or iTerm2" | "VS Code integrated terminal" | "Basic xterm-compatible terminal")
+    "Linux local terminal" | "macOS Terminal.app" | "iTerm2" | "VS Code integrated terminal" | "Basic xterm-compatible terminal")
       printf 'TODO | TODO | N/A | TODO | TODO | TODO'
       ;;
     *)
@@ -41,6 +41,8 @@ if [[ "${1:-}" == "--self-test" ]]; then
   [[ "$(matrix_cell_text ' Linux | `tmux` ')" == 'Linux / `tmux`' ]]
 
   run_label="Linux local terminal"
+  [[ "$(matrix_result_cells)" == "TODO | TODO | N/A | TODO | TODO | TODO" ]]
+  run_label="iTerm2"
   [[ "$(matrix_result_cells)" == "TODO | TODO | N/A | TODO | TODO | TODO" ]]
   run_label="SSH to Linux host"
   [[ "$(matrix_result_cells)" == "TODO | TODO | TODO | TODO | TODO | TODO" ]]
@@ -112,6 +114,8 @@ command_output "NoMux sessions before cleanup" "$nomux_bin" sessions
 cat <<'REPORT'
 Manual Checklist:
 
+- [ ] Target row scope is clear: local terminal / SSH / tmux / nested Zellij / pane programs / small terminal.
+- [ ] Unguided tester can find create/reconnect, help, new pane, split right/down, safe close, and detach without reading the validation checklist.
 - [ ] Fresh no-session path is understandable.
 - [ ] Running `nomux` reconnects or shows running workspaces clearly.
 - [ ] Action help/bar is visible inside the workspace.
@@ -154,7 +158,7 @@ Note: byte evidence alone is not a pass; record matching NoMux/Zellij behavior t
 
 Observed Confusion:
 
-- TODO
+- TODO include unguided discoverability hesitations, missed operations, and any confusion between close, kill, and detach.
 
 Failures:
 
@@ -168,7 +172,7 @@ TODO paste final `nomux sessions` output and cleanup commands.
 
 Decision:
 
-- TODO pass validation / fix before release / explicitly narrow MVP scope.
+- TODO pass validation / fix before release / explicitly narrow MVP scope. If any dogfood matrix cell is `Scoped: <decision>`, include the same `Scoped:` decision text here with reason and release impact.
 
 REPORT
 

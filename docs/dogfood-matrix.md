@@ -6,8 +6,8 @@ Zellij version, command output, and any confusion found.
 Run `scripts/manual/phase0_validation.sh` first for repeatable non-interactive
 coverage, then run `scripts/manual/pty_fkey_smoke.py` for a bounded automated
 attached-client PTY check. For each real terminal, SSH, nested multiplexer,
-physical F-key, or full-screen pane-program run, generate a prefilled evidence
-report before testing:
+physical F-key, or full-screen pane-program run, set up the target environment
+and then generate one prefilled evidence report before testing:
 
 ```bash
 NOMUX_VALIDATION_LABEL="<environment name>" \
@@ -23,10 +23,11 @@ back into this matrix after replacing each `TODO` cell with the observed result.
 Use `scripts/manual/release_gate.sh` before any release-ready claim. It exits
 non-zero while any required matrix row is missing, lacks a validation-log
 evidence link, points at a missing validation-log section, links to a section
-that still contains `TODO`, or contains a cell other than `Pass`, `N/A`, or
-`Scoped: <decision>`. Only use `Scoped:` after recording the reason and release
-impact in `docs/validation-log.md`. Run `scripts/manual/release_gate.sh
---self-test` after editing the gate.
+that still contains `TODO`, lacks an `Overall: Pass` result for unscoped rows,
+or contains a cell other than `Pass`, `N/A`, or `Scoped: <decision>`. Only use
+`Scoped:` after recording a matching `Scoped:` decision and release impact in
+`docs/validation-log.md`. Run `scripts/manual/release_gate.sh --self-test`
+after editing the gate.
 
 For `F-key actions`, a row is not `Pass` unless the validation log records both
 the physical key bytes for F2/F3/F4/F5/F6/F7/F8/F10 and the matching observed
@@ -42,7 +43,8 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: SS3 F2; CSI F3/F4/F6 idle close/F7/F8/F10; SS3 F3 caveat | N/A | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [2026-06-02 Linux PTY F-Key Action Smoke](validation-log.md#2026-06-02-linux-pty-f-key-action-smoke) |
 | Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
-| macOS Terminal.app or iTerm2 | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
+| macOS Terminal.app | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
+| iTerm2 | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | VS Code integrated terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | Basic xterm-compatible terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
 | SSH to Linux host | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
@@ -150,7 +152,8 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 ## Terminal Environments
 
 - Linux local terminal.
-- macOS Terminal.app or iTerm2.
+- macOS Terminal.app.
+- iTerm2.
 - VS Code integrated terminal.
 - Basic `xterm`-compatible terminal.
 - SSH session.
