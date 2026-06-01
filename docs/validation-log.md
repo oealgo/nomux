@@ -112,8 +112,12 @@ Result:
 - `nomux command add` and `nomux command remove` update user config.
 - `nomux command run` shows the saved command before execution.
 - Saved commands execute as direct argv through `zellij action new-pane --`,
-  including quoted arguments, without implicit `sh -lc`.
+  including quoted arguments, apostrophes, and backslashes, without implicit
+  `sh -lc`.
 - Unknown saved commands fail before backend action.
+- `doctor` reports invalid project config and config validation names the
+  offending file path instead of allowing project overrides to mask invalid
+  user config.
 
 Still not validated in this environment:
 

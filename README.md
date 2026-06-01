@@ -26,7 +26,7 @@ cargo run -- doctor
 `nomux doctor` checks:
 
 - Zellij availability and version,
-- config parse status,
+- user and project config parse status,
 - metadata directory status,
 - terminal capability signals such as `TERM`, `NO_COLOR`, SSH, tmux, and Zellij.
 
@@ -102,6 +102,8 @@ Precedence is:
 4. built-in defaults.
 
 Missing config files use defaults.
+Invalid user config is reported even if project config would override the
+invalid value.
 
 Example:
 
