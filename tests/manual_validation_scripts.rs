@@ -131,6 +131,13 @@ fn validation_report_label_generates_required_row_scope() {
     .stdout(contains(
         "| SSH to Linux host | TODO | TODO | TODO | TODO | TODO | TODO |",
     ))
+    .stdout(contains("| Matrix cell | Result | Evidence summary |"))
+    .stdout(contains(
+        "| Core create/reconnect | TODO | TODO created, detached, listed, reattached, and cleaned up workspace |",
+    ))
+    .stdout(contains(
+        "| Copy/scrollback | TODO | TODO terminal copy and scrollback fallback were usable |",
+    ))
     .stdout(contains("| Key | Physical bytes | Observed behavior |"))
     .stdout(contains("| F2 | TODO | TODO opens a new shell pane |"))
     .stdout(contains(

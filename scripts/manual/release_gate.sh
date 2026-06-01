@@ -194,6 +194,33 @@ def section_has_complete_fkey_evidence(section: str) -> bool:
     )
 
 
+def matrix_cell_evidence(section: str) -> dict[str, tuple[str, str]]:
+    evidence: dict[str, tuple[str, str]] = {}
+
+    for line in section.splitlines():
+        if not line.startswith("|"):
+            continue
+        row = cells(line)
+        if len(row) < 3:
+            continue
+        cell_name = row[0]
+        if cell_name in {"Matrix cell", "---"} or re.fullmatch(r":?-{3,}:?", cell_name):
+            continue
+        if cell_name in expected_columns[1:-1]:
+            evidence[cell_name] = (row[1], row[2])
+
+    return evidence
+
+
+def section_has_matrix_cell_pass_evidence(section: str, column: str) -> bool:
+    evidence = matrix_cell_evidence(section)
+    if column not in evidence:
+        return False
+
+    result, summary = evidence[column]
+    return result == "Pass" and not is_placeholder_evidence(summary)
+
+
 def validate_matrix_text(text: str, validation_text: str) -> list[str]:
     evidence_sections = validation_sections(validation_text)
     duplicate_anchors = evidence_sections.pop("__duplicate_anchors__", "")
@@ -282,11 +309,17 @@ def validate_matrix_text(text: str, validation_text: str) -> list[str]:
                 blocked.append(f"{env} / Scoped cell lacks matching validation-log decision: {anchor}")
             if not has_scoped_cell and not section_has_overall_pass(section):
                 blocked.append(f"{env} / Evidence section does not record Overall: Pass: {anchor}")
-            fkey_value = row[expected_columns.index("F-key actions")]
-            if fkey_value == "Pass" and not section_has_complete_fkey_evidence(section):
-                blocked.append(
-                    f"{env} / F-key actions Pass lacks complete physical byte and behavior evidence: {anchor}"
-                )
+            for column, value in zip(expected_columns[1:-1], row[1:-1]):
+                if value != "Pass":
+                    continue
+                if not section_has_matrix_cell_pass_evidence(section, column):
+                    blocked.append(
+                        f"{env} / {column} Pass lacks matching Matrix Cell Evidence: {anchor}"
+                    )
+                if column == "F-key actions" and not section_has_complete_fkey_evidence(section):
+                    blocked.append(
+                        f"{env} / F-key actions Pass lacks complete physical byte and behavior evidence: {anchor}"
+                    )
 
     if blocked:
         return [
@@ -328,13 +361,35 @@ Physical Key Sequence Evidence:
 """
 
 
-def required_pass_body() -> str:
+def matrix_cell_evidence_table(env: str) -> str:
+    ssh_nested_result = "N/A" if n_a_allowed(env, "SSH/nested reconnect") else "Pass"
+    ssh_nested_summary = (
+        "local terminal row; SSH and nested reconnect are covered by separate rows"
+        if ssh_nested_result == "N/A"
+        else "SSH or nested reconnect was observed and reconnect remained discoverable"
+    )
+    return f"""
+Matrix Cell Evidence:
+
+| Matrix cell | Result | Evidence summary |
+| --- | --- | --- |
+| Core create/reconnect | Pass | created, detached, listed, reattached, and cleaned up workspace |
+| F-key actions | Pass | physical bytes and matching NoMux/Zellij behavior recorded below |
+| SSH/nested reconnect | {ssh_nested_result} | {ssh_nested_summary} |
+| Full-screen programs | Pass | pane-program keys were tested without NoMux stealing normal input |
+| Small terminal | Pass | narrow terminal display remained legible and detach/reconnect stayed visible |
+| Copy/scrollback | Pass | terminal copy and scrollback fallback were usable |
+"""
+
+
+def required_pass_body(env: str = "SSH to Linux host") -> str:
     return (
         "Result:\n\n"
         "- Overall: Pass\n"
         "- Release impact: none\n\n"
         "Decision:\n\n"
         "- pass validation\n\n"
+        f"{matrix_cell_evidence_table(env)}\n\n"
         f"{fkey_evidence_table()}"
     )
 
@@ -342,7 +397,7 @@ def required_pass_body() -> str:
 def run_self_test() -> None:
     valid_log = validation_log_text(
         {
-            env: required_pass_body()
+            env: required_pass_body(env)
             for env in required_environments
         }
     )
@@ -352,7 +407,7 @@ def run_self_test() -> None:
     supplemental_valid_log = validation_log_text(
         {
             **{
-                env: required_pass_body()
+                env: required_pass_body(env)
                 for env in required_environments
             },
             "Linux PTY F-Key Action Smoke": "Result:\n\n- Overall: Partial pass\n- Release impact: bounded smoke evidence",
@@ -406,7 +461,7 @@ def run_self_test() -> None:
             env: (
                 "Result:\n\n- Overall: Pass\n- Release impact: none\n\nDecision:\n\n- pass validation"
                 if env == "Linux local terminal"
-                else required_pass_body()
+                else required_pass_body(env)
             )
             for env in required_environments
         }
@@ -414,12 +469,28 @@ def run_self_test() -> None:
     missing_fkey_errors = "\n".join(validate_matrix_text(valid_text, missing_fkey_log))
     assert "F-key actions Pass lacks complete physical byte and behavior evidence" in missing_fkey_errors
 
+    missing_matrix_cell_log = validation_log_text(
+        {
+            env: (
+                required_pass_body(env).replace(
+                    "| Core create/reconnect | Pass | created, detached, listed, reattached, and cleaned up workspace |\n",
+                    "",
+                )
+                if env == "Linux local terminal"
+                else required_pass_body(env)
+            )
+            for env in required_environments
+        }
+    )
+    missing_matrix_cell_errors = "\n".join(validate_matrix_text(valid_text, missing_matrix_cell_log))
+    assert "Core create/reconnect Pass lacks matching Matrix Cell Evidence" in missing_matrix_cell_errors
+
     incomplete_fkey_log = validation_log_text(
         {
             env: (
-                required_pass_body().replace("| F10 | ESC [21~ | detached without killing workspace |\n", "")
+                required_pass_body(env).replace("| F10 | ESC [21~ | detached without killing workspace |\n", "")
                 if env == "Linux local terminal"
-                else required_pass_body()
+                else required_pass_body(env)
             )
             for env in required_environments
         }
@@ -469,7 +540,7 @@ def run_self_test() -> None:
             env: (
                 "Result:\n\n- Overall: TODO pass/fail/blocked"
                 if env == "Linux local terminal"
-                else required_pass_body()
+                else required_pass_body(env)
             )
             for env in required_environments
         }
@@ -482,7 +553,7 @@ def run_self_test() -> None:
             env: (
                 "Result:\n\n- Overall: Blocked\n- Release impact: blocks MVP"
                 if env == "Linux local terminal"
-                else required_pass_body()
+                else required_pass_body(env)
             )
             for env in required_environments
         }
@@ -498,9 +569,17 @@ def run_self_test() -> None:
     scoped_log = validation_log_text(
         {
             env: (
-                "Result:\n\n- Overall: Blocked\n- Release impact: narrows scope\n\nDecision:\n\n- Scoped: F5 unsupported in this terminal"
+                "Result:\n\n"
+                "- Overall: Blocked\n"
+                "- Release impact: narrows scope\n\n"
+                "Decision:\n\n"
+                "- Scoped: F5 unsupported in this terminal\n\n"
+                + matrix_cell_evidence_table("Linux local terminal").replace(
+                    "| F-key actions | Pass | physical bytes and matching NoMux/Zellij behavior recorded below |",
+                    "| F-key actions | Scoped: F5 unsupported in this terminal | scope decision recorded above |",
+                )
                 if env == "Linux local terminal"
-                else required_pass_body()
+                else required_pass_body(env)
             )
             for env in required_environments
         }

@@ -224,6 +224,43 @@ Remaining validation:
 - Capture the actual physical key bytes and behavior in each real target
   terminal row.
 
+## 2026-06-02 Matrix Cell Evidence Gate Hardening
+
+Result:
+
+- Overall: Pass for release-gate and report-generator self-tests.
+- Release impact: prevents false release-ready claims where individual dogfood
+  matrix cells are marked `Pass` without row-specific evidence.
+
+Environment:
+
+- OS environment: Linux non-interactive test run
+- Scope: validation tooling only; not human-attached validation
+
+Commands:
+
+```bash
+scripts/manual/release_gate.sh --self-test
+scripts/manual/validation_report.sh --self-test
+cargo test --test manual_validation_scripts validation_report_label_generates_required_row_scope -- --nocapture
+```
+
+Observed:
+
+- `validation_report.sh` now generates a `Matrix Cell Evidence` table covering
+  core create/reconnect, F-key actions, SSH/nested reconnect, full-screen
+  programs, small terminal, and copy/scrollback.
+- `release_gate.sh --self-test` proves a required `Pass` cell fails without a
+  matching completed `Matrix Cell Evidence` row, even when the evidence section
+  has `Overall: Pass`.
+- Scoped cells still require a matching `Scoped:` decision, while the other
+  `Pass` cells in the same row continue to require matrix-cell evidence.
+
+Remaining validation:
+
+- Fill the matrix-cell evidence table with observed facts for every real
+  target environment before changing any required matrix cell to `Pass`.
+
 ## 2026-06-02 Linux PTY F-Key Action Smoke
 
 Result:

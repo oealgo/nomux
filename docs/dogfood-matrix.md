@@ -32,7 +32,8 @@ Use `scripts/manual/release_gate.sh` before any release-ready claim. It exits
 non-zero while any required matrix row is missing, lacks a validation-log
 evidence link, points at a missing validation-log section, links to a section
 that still contains `TODO`, lacks an `Overall: Pass` result for unscoped rows,
-or contains a cell other than `Pass`, `N/A`, or `Scoped: <decision>`. Only use
+contains a required `Pass` cell without matching `Matrix Cell Evidence`, or
+contains a cell other than `Pass`, `N/A`, or `Scoped: <decision>`. Only use
 `Scoped:` after recording a matching `Scoped:` decision and release impact in
 `docs/validation-log.md`. Run `scripts/manual/release_gate.sh --self-test`
 after editing the gate.

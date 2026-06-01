@@ -295,6 +295,21 @@ Manual Checklist:
 - [ ] Pane preset opens from an attached workspace.
 - [ ] Destructive operations explain confirmation and consequences.
 
+Matrix Cell Evidence:
+
+Fill this table before changing the matching dogfood matrix row. A `Pass` cell
+must have a non-placeholder evidence summary here; leave `TODO` or another
+blocking result when evidence is incomplete.
+
+| Matrix cell | Result | Evidence summary |
+| --- | --- | --- |
+| Core create/reconnect | TODO | TODO created, detached, listed, reattached, and cleaned up workspace |
+| F-key actions | TODO | TODO physical bytes and matching NoMux/Zellij behavior recorded below |
+| SSH/nested reconnect | TODO | TODO SSH or nested reconnect result; local terminal rows may use N/A with reason |
+| Full-screen programs | TODO | TODO pane-program keys tested without NoMux stealing normal input |
+| Small terminal | TODO | TODO narrow terminal display remained legible and detach/reconnect stayed visible |
+| Copy/scrollback | TODO | TODO terminal copy and scrollback fallback were usable |
+
 Physical Key Sequence Evidence:
 
 Run `scripts/manual/function_key_probe.py` in the target terminal and paste the
