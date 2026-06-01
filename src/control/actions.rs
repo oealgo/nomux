@@ -49,7 +49,8 @@ pub fn essential_actions() -> Vec<ActionLabel> {
         },
         ActionLabel {
             label: "Detach",
-            description: "Leave the workspace running in the background",
+            description:
+                "Leave the workspace running in the background. For now use Zellij Ctrl-o then d",
             dangerous: false,
         },
         ActionLabel {

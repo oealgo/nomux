@@ -1,6 +1,7 @@
 use assert_cmd::Command;
 use nomux::metadata::{read_metadata, write_metadata, WorkspaceMetadata};
-use predicates::str::contains;
+use predicates::prelude::PredicateBooleanExt;
+use predicates::str::{contains, is_match};
 use std::path::{Path, PathBuf};
 
 #[test]
@@ -29,6 +30,19 @@ fn sessions_succeeds_with_no_metadata_even_when_backend_is_missing() {
         .stdout(contains("No NoMux workspaces found."))
         .stderr(contains("Backend warning:"))
         .stderr(contains("nomux doctor"));
+}
+
+#[test]
+fn first_run_hint_does_not_promise_nomux_detach_until_supported() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("Press NoMux for actions"))
+        .stdout(contains("Ctrl-o then d"))
+        .stdout(is_match("NoMux d").unwrap().not());
 }
 
 #[test]

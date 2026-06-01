@@ -111,7 +111,7 @@ pub fn run(cli: Cli) -> Result<()> {
             });
             let layout = resolve_layout_reference(&paths, &layout)?;
             if !detach {
-                println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+                print_first_run_tip();
             }
             let metadata = manager.create_workspace(name, layout, detach)?;
             println!(
@@ -120,7 +120,7 @@ pub fn run(cli: Cli) -> Result<()> {
             );
             if detach {
                 println!("Reconnect with: nomux attach {}", metadata.display_name);
-                println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+                print_first_run_tip();
             }
             Ok(())
         }
@@ -146,7 +146,7 @@ pub fn run(cli: Cli) -> Result<()> {
             let layout = resolve_start_template(&template, default_layout)?;
             let layout = resolve_layout_reference(&paths, &layout)?;
             if !detach {
-                println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+                print_first_run_tip();
             }
             let metadata = manager.create_workspace(template, layout, detach)?;
             println!(
@@ -155,7 +155,7 @@ pub fn run(cli: Cli) -> Result<()> {
             );
             if detach {
                 println!("Reconnect with: nomux attach {}", metadata.display_name);
-                println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+                print_first_run_tip();
             }
             Ok(())
         }
@@ -241,7 +241,7 @@ fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
         DefaultAction::Empty => {
             println!("No NoMux workspaces found.");
             println!("Run `nomux new <name>` to create one.");
-            println!("Tip: Press NoMux for actions. Use NoMux d to detach safely.");
+            print_first_run_tip();
         }
         DefaultAction::Attach(name) => {
             let metadata = manager.attach_workspace(Some(&name))?;
@@ -278,6 +278,10 @@ fn print_backend_warning(warning: Option<&str>) {
         eprintln!("Backend warning: {warning}");
         eprintln!("Run `nomux doctor` for setup details.");
     }
+}
+
+fn print_first_run_tip() {
+    println!("Tip: Press NoMux for actions. For Zellij detach today: Ctrl-o then d.");
 }
 
 fn print_sessions(sessions: &[WorkspaceSummary]) {
