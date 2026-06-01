@@ -98,6 +98,23 @@ Result:
 - `nomux cleanup monitor --yes` removed metadata.
 - A following `nomux sessions` showed no workspaces.
 
+## 2026-06-01 Saved Command CLI
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke --test config_state
+```
+
+Result:
+
+- `nomux command list` prints user/project saved commands.
+- `nomux command add` and `nomux command remove` update user config.
+- `nomux command run` shows the saved command before execution.
+- Saved commands execute as direct argv through `zellij action new-pane --`,
+  including quoted arguments, without implicit `sh -lc`.
+- Unknown saved commands fail before backend action.
+
 Still not validated in this environment:
 
 - macOS Terminal.app or iTerm2.

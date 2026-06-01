@@ -3,7 +3,6 @@ use std::path::PathBuf;
 
 pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
     shared_except "locked" {
-        bind "F1" { SwitchToMode "Pane"; }
         bind "F2" { NewPane; }
         bind "F3" { NewPane "Right"; }
         bind "F4" { NewPane "Down"; }

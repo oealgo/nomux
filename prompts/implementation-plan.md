@@ -1258,26 +1258,26 @@ unicode = "ascii"
   - `dev`,
   - `monitor`,
   - `grid`.
-- [ ] Add saved commands:
+- [x] Add saved commands:
   - list,
   - add,
   - remove,
   - run in new pane.
-- [ ] Add project config with explicit precedence:
+- [x] Add project config with explicit precedence:
   1. CLI flags,
   2. project config,
   3. user config,
   4. defaults.
 - [ ] Add command picker without promoting AI tools to top-level product identity.
-- [ ] Add long-running command flag.
-- [ ] Add docs for command safety and stored metadata.
+- [x] Add long-running command flag.
+- [x] Add docs for command safety and stored metadata.
 
 **Tests:**
 
-- [ ] Config precedence tests.
-- [ ] Saved command parse/write tests.
-- [ ] Command execution safety tests.
-- [ ] Layout generation tests.
+- [x] Config precedence tests.
+- [x] Saved command parse/write tests.
+- [x] Command execution safety tests.
+- [x] Layout generation tests.
 - [ ] Manual workflow:
   - dev workspace with shell/tests/server,
   - monitor workspace detached,

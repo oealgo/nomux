@@ -1,0 +1,7 @@
+[[saved_commands]]
+name = "tests"
+command = "cargo test"
+
+[[saved_commands]]
+name = "tests"
+command = "cargo nextest run"

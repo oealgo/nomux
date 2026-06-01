@@ -42,6 +42,19 @@ Zellij version, command output, and any confusion found.
 - `nomux action close-pane` refuses without `--yes`.
 - `nomux action close-pane --yes`
 
+## Saved Commands
+
+- `nomux command list` with no saved commands.
+- `nomux command add tests -- cargo test`
+- `nomux command add server --long-running -- npm run dev`
+- `nomux command add say -- printf 'hello world'`
+- `nomux command list` shows saved commands and long-running labels.
+- `nomux command run tests --workspace <running-workspace>` opens a new pane.
+- Confirm the command text is shown before execution.
+- Confirm quoted arguments are preserved without `sh -lc`.
+- `nomux command run missing --workspace <running-workspace>` fails before backend action.
+- `nomux command remove tests`
+
 ## Terminal Environments
 
 - Linux local terminal.

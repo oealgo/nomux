@@ -1,4 +1,4 @@
-use nomux::config::{self, ControlEntry, MouseMode, UnicodeMode};
+use nomux::config::{self, ControlEntry, MouseMode, SavedCommand, UnicodeMode};
 use std::path::Path;
 
 #[test]
@@ -17,6 +17,13 @@ fn valid_config_parses() {
     assert_eq!(loaded.ui.control_entry, ControlEntry::Prefix);
     assert_eq!(loaded.ui.mouse, MouseMode::Enabled);
     assert_eq!(loaded.ui.unicode, UnicodeMode::Ascii);
+    assert_eq!(loaded.saved_commands.len(), 2);
+    assert_eq!(loaded.saved_commands[0].name, "tests");
+    assert_eq!(loaded.saved_commands[0].command, "cargo test");
+    assert!(!loaded.saved_commands[0].long_running);
+    assert_eq!(loaded.saved_commands[1].name, "server");
+    assert_eq!(loaded.saved_commands[1].command, "npm run dev");
+    assert!(loaded.saved_commands[1].long_running);
 }
 
 #[test]
@@ -87,4 +94,74 @@ fn missing_project_config_keeps_user_config() {
 
     assert_eq!(loaded.workspace.default_layout, "simple");
     assert_eq!(loaded.ui.unicode, UnicodeMode::Enabled);
+}
+
+#[test]
+fn project_saved_commands_extend_user_saved_commands_by_name() {
+    let loaded = config::load_config_with_project(
+        Path::new("tests/fixtures/config/user-precedence.toml"),
+        Path::new("tests/fixtures/config/project-precedence.toml"),
+    )
+    .unwrap();
+
+    let names: Vec<_> = loaded
+        .saved_commands
+        .iter()
+        .map(|command| command.name.as_str())
+        .collect();
+    assert_eq!(names, vec!["user-tests", "project-server"]);
+}
+
+#[test]
+fn duplicate_saved_command_names_error() {
+    let error = config::load_config(Path::new(
+        "tests/fixtures/config/duplicate-saved-command.toml",
+    ))
+    .expect_err("duplicate saved command names must fail");
+    let message = format!("{error:#}");
+    assert!(message.contains("duplicate saved command name 'tests'"));
+}
+
+#[test]
+fn empty_saved_command_fields_error() {
+    let error = config::load_config(Path::new("tests/fixtures/config/empty-saved-command.toml"))
+        .expect_err("empty saved command fields must fail");
+    let message = format!("{error:#}");
+    assert!(message.contains("saved command name must not be empty"));
+}
+
+#[test]
+fn saved_commands_can_be_added_and_removed_from_user_config() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let config_path = temp_dir.path().join("config.toml");
+
+    config::add_saved_command(
+        &config_path,
+        SavedCommand {
+            name: "tests".to_string(),
+            command: "cargo test".to_string(),
+            long_running: false,
+        },
+    )
+    .unwrap();
+    config::add_saved_command(
+        &config_path,
+        SavedCommand {
+            name: "server".to_string(),
+            command: "npm run dev".to_string(),
+            long_running: true,
+        },
+    )
+    .unwrap();
+
+    let loaded = config::load_config(&config_path).unwrap();
+    assert_eq!(loaded.saved_commands.len(), 2);
+    assert_eq!(loaded.saved_commands[1].name, "server");
+    assert!(loaded.saved_commands[1].long_running);
+
+    config::remove_saved_command(&config_path, "tests").unwrap();
+
+    let loaded = config::load_config(&config_path).unwrap();
+    assert_eq!(loaded.saved_commands.len(), 1);
+    assert_eq!(loaded.saved_commands[0].name, "server");
 }

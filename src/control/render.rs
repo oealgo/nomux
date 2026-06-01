@@ -54,7 +54,7 @@ fn short_label(label: &str) -> &str {
         "Close pane" => "F6 Close",
         "Rename pane" => "F5 Ren",
         "Detach" => "F10 Detach",
-        "Help" => "F1 Help",
+        "Help" => "Help pane",
         other => other,
     }
 }

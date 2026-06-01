@@ -1,5 +1,8 @@
 use assert_cmd::Command;
-use nomux::metadata::{read_metadata, write_metadata, WorkspaceMetadata};
+use nomux::{
+    config::load_config,
+    metadata::{read_metadata, write_metadata, WorkspaceMetadata},
+};
 use predicates::prelude::PredicateBooleanExt;
 use predicates::str::{contains, is_match};
 use std::path::{Path, PathBuf};
@@ -294,6 +297,184 @@ fn cli_layout_overrides_project_config_for_new_workspace() {
 }
 
 #[test]
+fn command_list_shows_saved_commands_from_config() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[saved_commands]]
+name = "tests"
+command = "cargo test"
+
+[[saved_commands]]
+name = "server"
+command = "npm run dev"
+long_running = true
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["command", "list"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("tests\tcargo test"))
+        .stdout(contains("server\tlong-running\tnpm run dev"));
+}
+
+#[test]
+fn command_add_and_remove_update_user_config() {
+    let home = tempfile::tempdir().unwrap();
+
+    let mut add = Command::cargo_bin("nomux").unwrap();
+    add.args(["command", "add", "tests", "--", "cargo", "test"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("Saved command tests: cargo test"));
+
+    let mut list = Command::cargo_bin("nomux").unwrap();
+    list.args(["command", "list"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("tests\tcargo test"));
+
+    let mut remove = Command::cargo_bin("nomux").unwrap();
+    remove
+        .args(["command", "remove", "tests"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("Removed saved command tests"));
+
+    let config_text = std::fs::read_to_string(home.path().join("config.toml")).unwrap();
+    assert!(!config_text.contains("cargo test"));
+}
+
+#[test]
+fn command_add_quotes_arguments_with_spaces_for_later_run() {
+    let home = tempfile::tempdir().unwrap();
+
+    let mut add = Command::cargo_bin("nomux").unwrap();
+    add.args(["command", "add", "greet", "--", "printf", "hello world"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success();
+
+    let loaded = load_config(&home.path().join("config.toml")).unwrap();
+    assert_eq!(loaded.saved_commands[0].command, "printf \"hello world\"");
+}
+
+#[test]
+fn command_run_shows_saved_command_and_executes_without_shell_wrapper() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[saved_commands]]
+name = "tests"
+command = "cargo test"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["command", "run", "tests", "--workspace", "running"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Running saved command tests: cargo test"))
+        .stdout(contains("Action applied to running"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action new-pane -- cargo test"));
+    assert!(!log.contains("sh -lc"));
+}
+
+#[test]
+fn command_run_preserves_quoted_arguments_without_shell_wrapper() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[saved_commands]]
+name = "say"
+command = "printf 'hello world'"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["command", "run", "say", "--workspace", "running"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Running saved command say: printf 'hello world'"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action new-pane -- printf hello world"));
+    assert!(!log.contains("'hello"));
+    assert!(!log.contains("sh -lc"));
+}
+
+#[test]
+fn command_run_unknown_saved_command_fails_before_backend_action() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["command", "run", "missing", "--workspace", "running"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .failure()
+        .stderr(contains("saved command 'missing' not found"));
+
+    assert!(!log_path.exists());
+}
+
+#[test]
 fn cleanup_stale_workspace_cli_removes_metadata() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir(None);
@@ -321,6 +502,22 @@ fn fake_zellij_dir(list_sessions_output: Option<&str>) -> tempfile::TempDir {
         &binary,
         format!(
             "#!/bin/sh\nif [ \"$1\" = \"list-sessions\" ]; then\n  printf '%s' '{}'\n  exit 0\nfi\nexit 0\n",
+            output
+        ),
+    )
+    .unwrap();
+    make_executable(&binary);
+    dir
+}
+
+fn fake_zellij_dir_with_log(list_sessions_output: Option<&str>) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("zellij");
+    let output = list_sessions_output.unwrap_or("");
+    std::fs::write(
+        &binary,
+        format!(
+            "#!/bin/sh\nif [ -n \"$NOMUX_FAKE_ZELLIJ_LOG\" ]; then\n  printf '%s\\n' \"$*\" >> \"$NOMUX_FAKE_ZELLIJ_LOG\"\nfi\nif [ \"$1\" = \"--config\" ]; then\n  shift 2\nfi\nif [ \"$1\" = \"list-sessions\" ]; then\n  printf '%s' '{}'\n  exit 0\nfi\nexit 0\n",
             output
         ),
     )

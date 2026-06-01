@@ -3,3 +3,8 @@ default_layout = "monitor"
 
 [ui]
 unicode = "ascii"
+
+[[saved_commands]]
+name = "project-server"
+command = "npm run dev"
+long_running = true

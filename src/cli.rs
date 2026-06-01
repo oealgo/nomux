@@ -3,7 +3,10 @@ use clap::{Parser, Subcommand};
 use nomux::{
     backend::{zellij::ZellijBackend, SplitDirection},
     commands::workspace::{DefaultAction, WorkspaceManager, WorkspaceSummary},
-    config::{load_config_with_project, Config, UnicodeMode},
+    config::{
+        add_saved_command, load_config_with_project, remove_saved_command, Config, SavedCommand,
+        UnicodeMode,
+    },
     control::{
         actions::{essential_actions, Action},
         executor::{execute_action, ActionOutcome},
@@ -60,6 +63,10 @@ pub enum Command {
         #[command(subcommand)]
         action: ActionCommand,
     },
+    Command {
+        #[command(subcommand)]
+        command: SavedCommandCommand,
+    },
     Version,
     Doctor,
 }
@@ -88,6 +95,26 @@ pub enum ActionCommand {
         ascii: bool,
     },
     Help,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SavedCommandCommand {
+    List,
+    Add {
+        name: String,
+        #[arg(long)]
+        long_running: bool,
+        #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
+        command: Vec<String>,
+    },
+    Remove {
+        name: String,
+    },
+    Run {
+        name: String,
+        #[arg(long)]
+        workspace: Option<String>,
+    },
 }
 
 pub fn run(cli: Cli) -> Result<()> {
@@ -197,6 +224,15 @@ pub fn run(cli: Cli) -> Result<()> {
             workspace.as_deref(),
             action,
         ),
+        Some(Command::Command { command }) => run_saved_command_command(
+            &manager,
+            &backend,
+            config
+                .as_ref()
+                .expect("config is loaded for saved command commands"),
+            &paths,
+            command,
+        ),
         Some(Command::Version) => {
             println!("{}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -207,6 +243,167 @@ pub fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
     }
+}
+
+fn run_saved_command_command(
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    config: &Config,
+    paths: &NomuxPaths,
+    command: SavedCommandCommand,
+) -> Result<()> {
+    match command {
+        SavedCommandCommand::List => {
+            if config.saved_commands.is_empty() {
+                println!("No saved commands found.");
+                return Ok(());
+            }
+            for saved_command in &config.saved_commands {
+                if saved_command.long_running {
+                    println!(
+                        "{}\tlong-running\t{}",
+                        saved_command.name, saved_command.command
+                    );
+                } else {
+                    println!("{}\t{}", saved_command.name, saved_command.command);
+                }
+            }
+            Ok(())
+        }
+        SavedCommandCommand::Add {
+            name,
+            long_running,
+            command,
+        } => {
+            let command = format_command_argv(&command);
+            add_saved_command(
+                &paths.config_path,
+                SavedCommand {
+                    name: name.clone(),
+                    command: command.clone(),
+                    long_running,
+                },
+            )?;
+            println!("Saved command {name}: {command}");
+            Ok(())
+        }
+        SavedCommandCommand::Remove { name } => {
+            remove_saved_command(&paths.config_path, &name)?;
+            println!("Removed saved command {name}");
+            Ok(())
+        }
+        SavedCommandCommand::Run { name, workspace } => {
+            let saved_command = config
+                .saved_commands
+                .iter()
+                .find(|command| command.name == name)
+                .ok_or_else(|| anyhow::anyhow!("saved command '{name}' not found"))?;
+            let argv = saved_command_argv(saved_command)?;
+            println!(
+                "Running saved command {}: {}",
+                saved_command.name, saved_command.command
+            );
+            run_action(
+                manager,
+                backend,
+                config,
+                workspace.as_deref(),
+                ActionCommand::Run { command: argv },
+            )
+        }
+    }
+}
+
+fn saved_command_argv(command: &SavedCommand) -> Result<Vec<String>> {
+    let argv = parse_saved_command_words(&command.command)
+        .map_err(|err| anyhow::anyhow!("saved command '{}' is invalid: {err}", command.name))?;
+    if argv.is_empty() || argv.iter().any(|part| part.trim().is_empty()) {
+        anyhow::bail!("saved command '{}' has no executable argv", command.name);
+    }
+    Ok(argv)
+}
+
+fn parse_saved_command_words(input: &str) -> Result<Vec<String>> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut chars = input.chars();
+    let mut quote = None;
+    let mut escaped = false;
+    let mut started = false;
+
+    while let Some(ch) = chars.next() {
+        if escaped {
+            current.push(ch);
+            escaped = false;
+            started = true;
+            continue;
+        }
+
+        match quote {
+            Some('\'') => {
+                if ch == '\'' {
+                    quote = None;
+                } else {
+                    current.push(ch);
+                }
+                started = true;
+            }
+            Some('"') => {
+                if ch == '"' {
+                    quote = None;
+                } else if ch == '\\' {
+                    escaped = true;
+                } else {
+                    current.push(ch);
+                }
+                started = true;
+            }
+            Some(_) => unreachable!("only single and double quote modes are used"),
+            None => {
+                if ch.is_whitespace() {
+                    if started {
+                        words.push(std::mem::take(&mut current));
+                        started = false;
+                    }
+                } else if ch == '\'' || ch == '"' {
+                    quote = Some(ch);
+                    started = true;
+                } else if ch == '\\' {
+                    escaped = true;
+                    started = true;
+                } else {
+                    current.push(ch);
+                    started = true;
+                }
+            }
+        }
+    }
+
+    if escaped {
+        anyhow::bail!("trailing escape in command");
+    }
+    if let Some(quote) = quote {
+        anyhow::bail!("unterminated {quote} quote in command");
+    }
+    if started {
+        words.push(current);
+    }
+
+    Ok(words)
+}
+
+fn format_command_argv(argv: &[String]) -> String {
+    argv.iter()
+        .map(|part| {
+            if part.is_empty() || part.chars().any(|ch| ch.is_whitespace() || ch == '"') {
+                let escaped = part.replace('\\', "\\\\").replace('"', "\\\"");
+                format!("\"{escaped}\"")
+            } else {
+                part.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn run_action(

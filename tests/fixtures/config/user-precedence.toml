@@ -3,3 +3,7 @@ default_layout = "simple"
 
 [ui]
 unicode = "enabled"
+
+[[saved_commands]]
+name = "user-tests"
+command = "cargo test"

@@ -58,6 +58,7 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
         config_path,
         temp_dir.path().join("zellij").join("config.kdl")
     );
+    assert!(!config.contains("bind \"F1\""));
     assert!(config.contains("bind \"F2\" { NewPane; }"));
     assert!(config.contains("bind \"F3\" { NewPane \"Right\"; }"));
     assert!(config.contains("bind \"F4\" { NewPane \"Down\"; }"));

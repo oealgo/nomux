@@ -8,3 +8,12 @@ control_entry = "prefix"
 show_action_bar = true
 mouse = "enabled"
 unicode = "ascii"
+
+[[saved_commands]]
+name = "tests"
+command = "cargo test"
+
+[[saved_commands]]
+name = "server"
+command = "npm run dev"
+long_running = true

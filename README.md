@@ -113,6 +113,15 @@ control_entry = "auto"
 show_action_bar = true
 mouse = "auto"
 unicode = "auto"
+
+[[saved_commands]]
+name = "tests"
+command = "cargo test"
+
+[[saved_commands]]
+name = "server"
+command = "npm run dev"
+long_running = true
 ```
 
 Supported values:
@@ -123,6 +132,29 @@ Supported values:
 
 Unknown keys and invalid values are rejected with the config path in the error.
 
+## Saved Commands
+
+Saved commands are ordinary user commands that can be listed, edited, and run in
+a new pane:
+
+```bash
+nomux command list
+nomux command add tests -- cargo test
+nomux command add server --long-running -- npm run dev
+nomux command run tests --workspace my-workspace
+nomux command remove tests
+```
+
+Project config can add commands through `.nomux/config.toml`; project commands
+override same-name user commands and append project-only commands.
+
+Saved command text is executable local config. NoMux shows the command before
+running it, splits it into argv, and does not implicitly wrap it in `sh -lc`.
+Quoted arguments are preserved during argv splitting; shell interpolation is
+not performed.
+The `long_running` flag is a label for discoverability; it does not change
+execution semantics yet.
+
 ## In-Session Actions
 
 NoMux-created sessions show an action bar generated from the same action model
@@ -130,7 +162,6 @@ as `nomux action help`.
 
 Default in-session keys:
 
-- `F1`: enter Zellij pane mode,
 - `F2`: new shell pane,
 - `F3`: split right,
 - `F4`: split down,
