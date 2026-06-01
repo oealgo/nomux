@@ -166,6 +166,25 @@ fn action_bar_supports_ascii_and_small_width() {
 }
 
 #[test]
+fn action_bar_uses_ascii_when_config_requests_it() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        "[ui]\nunicode = \"ascii\"\n",
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "bar", "--width", "80"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains(" | "))
+        .stdout(is_match("•").unwrap().not());
+}
+
+#[test]
 fn pane_action_requires_attached_zellij_client() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir(Some("nomux-running\n"));

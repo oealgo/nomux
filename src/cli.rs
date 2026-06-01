@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 use nomux::{
     backend::{zellij::ZellijBackend, SplitDirection},
     commands::workspace::{DefaultAction, WorkspaceManager, WorkspaceSummary},
-    config::load_config,
+    config::{load_config, Config, UnicodeMode},
     control::{
         actions::{essential_actions, Action},
         executor::{execute_action, ActionOutcome},
@@ -180,9 +180,15 @@ pub fn run(cli: Cli) -> Result<()> {
             );
             Ok(())
         }
-        Some(Command::Action { workspace, action }) => {
-            run_action(&manager, &backend, workspace.as_deref(), action)
-        }
+        Some(Command::Action { workspace, action }) => run_action(
+            &manager,
+            &backend,
+            config
+                .as_ref()
+                .expect("config is loaded for action commands"),
+            workspace.as_deref(),
+            action,
+        ),
         Some(Command::Version) => {
             println!("{}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -198,6 +204,7 @@ pub fn run(cli: Cli) -> Result<()> {
 fn run_action(
     manager: &WorkspaceManager<ZellijBackend>,
     backend: &ZellijBackend,
+    config: &Config,
     workspace: Option<&str>,
     command: ActionCommand,
 ) -> Result<()> {
@@ -206,7 +213,7 @@ fn run_action(
         return Ok(());
     }
     if let ActionCommand::Bar { width, ascii } = command {
-        print_action_bar(width, ascii);
+        print_action_bar(width, ascii || config.ui.unicode == UnicodeMode::Ascii);
         return Ok(());
     }
 
