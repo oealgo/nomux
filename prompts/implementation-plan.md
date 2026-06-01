@@ -41,7 +41,8 @@ below are retained as implementation history; the real open work is:
 - complete manual terminal validation from Phase 1.5,
 - validate SSH, small terminals, and nested mux behavior with a human-attached
   session,
-- decide whether Phase 4 needs a local daemon using `prompts/daemon-decision.md`,
+- keep Phase 4 closed as "no daemon now" unless the criteria in
+  `prompts/daemon-decision.md` become true,
 - avoid starting sync/team/commercial work until the local terminal core has
   passed manual validation.
 
@@ -1351,13 +1352,13 @@ Allowed reasons:
 - Local web UI bridge.
 - Sync preparation.
 
-Before implementation:
+Decision:
 
-- [ ] Write a short daemon justification in `prompts/daemon-decision.md`.
-- [ ] Prove the need cannot be met by metadata plus backend queries.
-- [ ] Define privacy boundaries.
-- [ ] Define start/stop/uninstall behavior.
-- [ ] Define failure behavior when daemon is not running.
+- [x] Write `prompts/daemon-decision.md`.
+- [x] Decide whether a daemon is needed now: no.
+- [x] Document why current needs are met by metadata plus backend queries.
+- [x] Define privacy boundaries for any future daemon.
+- [x] Define start/stop/uninstall and failure requirements for any future daemon.
 
 Exit gate: No daemon exists unless it clearly reduces user confusion or enables a validated feature.
 

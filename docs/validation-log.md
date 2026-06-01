@@ -18,6 +18,24 @@ Result:
 - Manual validation remains required for SSH, small terminals, physical F-key
   behavior, and interactive pane programs.
 
+## 2026-06-01 Phase 4 Daemon Decision
+
+Decision artifact:
+
+```text
+prompts/daemon-decision.md
+```
+
+Result:
+
+- No local daemon is implemented now.
+- Current needs are covered by NoMux metadata, Zellij backend queries, generated
+  config/keybindings, and explicit CLI commands.
+- The remaining known gaps are manual terminal validation gaps, not
+  daemon-required behavior.
+- Future daemon triggers, privacy boundaries, lifecycle behavior, and graceful
+  degradation requirements are documented before any daemon work begins.
+
 ## 2026-06-01 Linux Local Backend Smoke
 
 Environment:
