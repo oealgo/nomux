@@ -3,6 +3,20 @@ use predicates::str::contains;
 use std::fs;
 
 #[test]
+fn install_script_dry_run_documents_one_command_install_path() {
+    let mut cmd = Command::new("sh");
+    cmd.args(["install.sh", "--dry-run"])
+        .assert()
+        .success()
+        .stdout(contains("Installing NoMux from https://github.com/oldrichsmejkal/nomux.git"))
+        .stdout(contains(
+            "+ cargo install --git https://github.com/oldrichsmejkal/nomux.git --locked --force nomux",
+        ))
+        .stdout(contains("nomux doctor"))
+        .stdout(contains("nomux"));
+}
+
+#[test]
 fn pty_program_smoke_self_test_documents_required_program_classes() {
     let mut cmd = Command::new("python3");
     cmd.args(["scripts/manual/pty_program_smoke.py", "--self-test"])

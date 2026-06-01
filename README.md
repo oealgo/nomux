@@ -1,99 +1,122 @@
 # NoMux
 
-NoMux is a small Rust CLI for friendly terminal workspaces on top of Zellij.
-The goal is to make common multiplexer operations discoverable without asking
-users to memorize backend keybindings.
+**A friendly terminal workspace for people who want multiplexer power without
+memorizing multiplexer shortcuts.**
 
-## Current Status
+NoMux helps you keep long-running terminal work alive, visible, and easy to
+reconnect to. It wraps Zellij with a simpler command surface: running
+workspaces, pane summaries, clear attach commands, visible in-session actions,
+safe cleanup, and discoverable help.
 
-This is an early MVP. It can create, list, attach, kill, and clean up NoMux
-workspaces, and it writes metadata under `NOMUX_HOME` or the platform data
-directory. It uses `zellij` from `PATH`.
+![NoMux terminal workspace screenshot](docs/assets/nomux-screenshot.svg)
 
-NoMux-created sessions use a generated Zellij config with visible F-key
-bindings for common actions, including `F10` detach. The CLI command
-`nomux action detach` still reports unsupported because Zellij 0.43.1 does not
-expose detach through `zellij action`.
+## Install
 
-## Install And Check
+If you already have Rust/Cargo and Git installed, install NoMux with one
+command:
 
 ```bash
-cargo build
-cargo test
-cargo run -- doctor
+curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh
 ```
 
-## Release Readiness
-
-Before calling the MVP release-ready, run the automated and human-attached
-validation path:
+That installs the `nomux` binary with Cargo:
 
 ```bash
-scripts/manual/preflight_validation.sh
-scripts/manual/phase0_validation.sh
-scripts/manual/pty_fkey_smoke.py
-scripts/manual/pty_program_smoke.py
-scripts/manual/nested_mux_smoke.py
-scripts/manual/pty_small_terminal_smoke.py
-scripts/manual/ssh_smoke.py --host user@example.com --remote-dir /path/to/nomux
-scripts/manual/validation_report.sh --self-test
-scripts/manual/validation_report.sh --list-labels
-scripts/manual/release_gate.sh
-scripts/manual/validation_report.sh --label "<environment name>" --append-log
-scripts/manual/apply_validation_result.py --label "<environment name>" --anchor "<validation-log-anchor>"
+cargo install --git https://github.com/oldrichsmejkal/nomux.git --locked --force nomux
 ```
 
-Use `scripts/manual/preflight_validation.sh --dry-run` to inspect the local
-preflight sequence, or pass `--ssh-host <host> --ssh-remote-dir <path>` to add
-the bounded SSH smoke to the same run.
+NoMux uses `zellij` as its backend. The installer checks whether `zellij` is on
+your `PATH` and points you to the next step if it is missing. Today the install
+path is intentionally simple and source-based; packaged binary installers are a
+later release task.
 
-Validators that create real Zellij sessions serialize through a shared
-temporary lock so their global backend state cannot contaminate each other.
+After install:
 
-The PTY and SSH smokes are bounded automated checks; they do not replace real
-terminal, SSH, nested mux, physical F-key, copy/scrollback, and human
-discoverability checks. The SSH smoke is a preflight for remote diagnostics and
-detached workspace lifecycle only; it does not satisfy the required `SSH to
-Linux host` matrix row. Complete `scripts/manual/ssh_validation.md` for those
-environments.
-Track coverage in `docs/dogfood-matrix.md` and record results in
-`docs/validation-log.md`. `scripts/manual/release_gate.sh` must fail until
-required rows are passed with linked `Overall: Pass` evidence or explicitly
-marked `Scoped:` with a matching validation-log decision, and the linked
-evidence section must exist with no remaining `TODO`s. Use
-`scripts/manual/validation_report.sh --self-test` and
-`scripts/manual/release_gate.sh --self-test` to verify the report and gate logic.
-Use `scripts/manual/validation_report.sh --help` for the explicit label,
-custom-label, binary, and append options.
-Use `scripts/manual/function_key_probe.py` during manual runs to capture the
-actual F-key byte sequences sent by the terminal.
+```bash
+nomux doctor
+nomux
+```
 
-`nomux doctor` checks:
+## Why Use It?
 
-- Zellij availability and version,
-- user and project config parse status,
-- metadata directory status, including stale metadata cleanup hints when backend
-  state can be listed,
-- terminal capability signals such as `TERM`, `NO_COLOR`, SSH, tmux, and Zellij.
+- **Reconnect without hunting.** Run `nomux` and see the workspaces that are
+  still alive, stale, exited, or unmanaged.
+- **Use panes without memorizing backend shortcuts.** NoMux-created sessions
+  show visible actions like new pane, split, close, focus, zoom, and detach.
+- **Keep long-running work alive.** Dev servers, logs, tests, shells, data jobs,
+  and AI coding tools can keep running after you detach or disconnect.
+- **Stay terminal-native.** It works in normal terminals and is designed for SSH
+  workflows.
+- **Avoid destructive surprises.** Kill, cleanup, and close-pane operations
+  explain what will happen and require explicit confirmation.
 
-## Basic Use
+NoMux is not an AI-agent launcher. AI tools are just commands inside panes, the
+same as shells, logs, tests, REPLs, and servers.
+
+## Who It Is For
+
+- Developers who use SSH and want workspaces to survive disconnects.
+- People who run editors, dev servers, logs, tests, shells, and AI coding tools
+  side by side.
+- Researchers and operators who keep long-running terminal jobs alive.
+- Anyone who likes the idea of tmux or Zellij but does not want to remember the
+  usual hidden shortcut language.
+
+## Quick Start
+
+Create or reconnect:
 
 ```bash
 nomux
-nomux new [name]
-nomux new --layout simple [name]
-nomux attach [workspace]
+nomux new dev
+nomux attach dev
 nomux sessions
+```
+
+Start a detached monitor workspace:
+
+```bash
 nomux start monitor --detach
+```
+
+Inside a NoMux-created workspace, visible actions are available through
+function keys:
+
+```text
+F2 New pane   F3 Split right   F4 Split down   F6 Close   F10 Detach
+```
+
+Need help from anywhere:
+
+```bash
+nomux help
+nomux action help
+nomux doctor
+```
+
+Clean up deliberately:
+
+```bash
 nomux cleanup <workspace> --yes
 nomux kill <workspace> --yes
-nomux action help
 ```
 
 Running `nomux` with no sessions shows the start path. With one running NoMux
 workspace it reconnects. With multiple, stale, exited, or unmanaged workspaces
 it shows a lobby-style list with exact attach, resurrect, cleanup, or backend
 inspection commands.
+
+## Current Status
+
+NoMux is an early MVP. It can create, list, attach, kill, and clean up NoMux
+workspaces, and it writes metadata under `NOMUX_HOME` or the platform data
+directory. It uses `zellij` from `PATH`.
+
+NoMux-created sessions use a generated Zellij config with visible F-key
+bindings for common actions, including `F10` detach. The CLI command
+`nomux action detach` intentionally reports unsupported because Zellij 0.43.1
+does not expose detach through `zellij action`; press `F10` in a NoMux-created
+session instead.
 
 ## Workspaces
 
@@ -365,3 +388,14 @@ For isolated local state during testing:
 ```bash
 NOMUX_HOME=/tmp/nomux-dev cargo run -- sessions
 ```
+
+Release validation lives outside the landing-page flow:
+
+```bash
+scripts/manual/preflight_validation.sh
+scripts/manual/release_gate.sh
+```
+
+Use `scripts/manual/ssh_validation.md`, `docs/dogfood-matrix.md`, and
+`docs/validation-log.md` for human-attached terminal, SSH, nested mux,
+copy/scrollback, and F-key evidence before any release-ready claim.
