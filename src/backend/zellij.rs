@@ -74,15 +74,37 @@ impl Backend for ZellijBackend {
         Ok(())
     }
 
-    fn split_pane(&self, _session: &str, _direction: SplitDirection) -> anyhow::Result<()> {
-        anyhow::bail!("split pane requires Phase 0B control mechanism")
+    fn split_pane(&self, _session: &str, direction: SplitDirection) -> anyhow::Result<()> {
+        let direction = match direction {
+            SplitDirection::Right => "right",
+            SplitDirection::Down => "down",
+        };
+        let status = Command::new(&self.binary)
+            .args(["action", "new-pane", "--direction", direction])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action new-pane exited with {status}");
+        }
+        Ok(())
     }
 
     fn close_active_pane(&self, _session: &str) -> anyhow::Result<()> {
-        anyhow::bail!("close pane requires Phase 0B control mechanism")
+        let status = Command::new(&self.binary)
+            .args(["action", "close-pane"])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action close-pane exited with {status}");
+        }
+        Ok(())
     }
 
-    fn rename_active_pane(&self, _session: &str, _label: &str) -> anyhow::Result<()> {
-        anyhow::bail!("rename pane requires Phase 0B control mechanism")
+    fn rename_active_pane(&self, _session: &str, label: &str) -> anyhow::Result<()> {
+        let status = Command::new(&self.binary)
+            .args(["action", "rename-pane", label])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action rename-pane exited with {status}");
+        }
+        Ok(())
     }
 }
