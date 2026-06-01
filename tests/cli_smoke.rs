@@ -136,8 +136,16 @@ fn palette_query_finds_core_actions_presets_layouts_help_and_sessions() {
 name = "tests"
 command = "cargo test"
 
+[[saved_commands]]
+name = "unit tests"
+command = "cargo test -- --ignored"
+
 [[pane_presets]]
 name = "logs"
+command = "tail -f app.log"
+
+[[pane_presets]]
+name = "log pane"
 command = "tail -f app.log"
 "#,
     )
@@ -148,6 +156,14 @@ command = "tail -f app.log"
         (
             "logs",
             "preset\tlogs\tnomux preset run logs --workspace <workspace>",
+        ),
+        (
+            "log pane",
+            "preset\tlog pane\tnomux preset run 'log pane' --workspace <workspace>",
+        ),
+        (
+            "unit tests",
+            "command\tunit tests\tnomux command run 'unit tests' --workspace <workspace>",
         ),
         ("dev", "layout\tdev\tnomux new --layout dev [name]"),
         ("commands", "help\tcommands\tnomux help commands"),
