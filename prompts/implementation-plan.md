@@ -1301,10 +1301,10 @@ unicode = "ascii"
 
 - [x] Add fuzzy command palette.
 - [ ] Add mouse-clickable action bar where reliable.
-- [ ] Add layout switching previews.
+- [x] Add layout switching previews.
 - [ ] Add command history.
 - [ ] Add saved pane presets.
-- [ ] Add richer session info.
+- [x] Add richer session info.
 - [x] Add better contextual help pages.
 - [ ] If a plugin is required, keep it small and documented.
 

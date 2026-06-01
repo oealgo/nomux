@@ -1,7 +1,7 @@
 use assert_cmd::Command;
 use nomux::{
     config::load_config,
-    metadata::{read_metadata, write_metadata, WorkspaceMetadata},
+    metadata::{read_metadata, write_metadata, PaneKind, PaneMetadata, WorkspaceMetadata},
 };
 use predicates::prelude::PredicateBooleanExt;
 use predicates::str::{contains, is_match};
@@ -42,6 +42,36 @@ fn sessions_succeeds_with_no_metadata_even_when_backend_is_missing() {
         .stdout(contains("No NoMux workspaces found."))
         .stderr(contains("Backend warning:"))
         .stderr(contains("nomux doctor"));
+}
+
+#[test]
+fn sessions_show_metadata_backed_pane_summary() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "dev".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    metadata.panes.push(PaneMetadata {
+        id: "pane-tests".to_string(),
+        label: "tests".to_string(),
+        kind: PaneKind::Command,
+        command: Some("cargo test".to_string()),
+    });
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("sessions")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains(
+            "running\trunning\tdev\tnomux-running\t2 panes\tshell, tests: cargo test",
+        ));
 }
 
 #[test]
@@ -485,6 +515,32 @@ fn new_workspace_accepts_dev_builtin_layout() {
     let layout = std::fs::read_to_string(expected_layout).unwrap();
     assert!(layout.contains("pane name=\"server\""));
     assert!(layout.contains("pane name=\"tests\""));
+}
+
+#[test]
+fn layout_list_and_preview_are_discoverable() {
+    let home = tempfile::tempdir().unwrap();
+
+    let mut list = Command::cargo_bin("nomux").unwrap();
+    list.args(["layout", "list"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("simple\t"))
+        .stdout(contains("dev\t"))
+        .stdout(contains("grid\t"));
+
+    let mut preview = Command::cargo_bin("nomux").unwrap();
+    preview
+        .args(["layout", "preview", "dev"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("Layout: dev"))
+        .stdout(contains("pane name=\"server\""))
+        .stdout(contains("pane name=\"tests\""));
 }
 
 #[test]

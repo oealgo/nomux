@@ -11,6 +11,8 @@ Zellij version, command output, and any confusion found.
 - Create workspace: `nomux new demo`
 - Reconnect: close terminal, run `nomux`
 - List workspaces: `nomux sessions`
+- Confirm `nomux sessions` shows known pane count and labels/commands when
+  metadata has them.
 - Duplicate name: `nomux new demo`
 - Kill confirmation: `nomux kill demo`
 - Kill confirmed: `nomux kill demo --yes`
@@ -76,6 +78,8 @@ Zellij version, command output, and any confusion found.
 
 ## Built-In Layouts
 
+- `nomux layout list`
+- `nomux layout preview dev`
 - `nomux new --layout simple --detach simple-check`
 - `nomux new --layout default --detach default-check`
 - `nomux new --layout dev --detach dev-check`

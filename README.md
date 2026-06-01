@@ -60,6 +60,9 @@ States shown by `nomux sessions`:
 - `stale`: metadata exists but the backend session is gone,
 - `unmanaged`: a `nomux-*` backend session exists without NoMux metadata.
 
+When metadata includes pane labels or commands, `nomux sessions` also shows the
+known pane count and a concise pane summary.
+
 Remove stale metadata explicitly:
 
 ```bash
@@ -87,6 +90,13 @@ called:
 
 `nomux start monitor --detach` creates a workspace named `monitor` and prints
 the reconnect command.
+
+Preview available layouts:
+
+```bash
+nomux layout list
+nomux layout preview dev
+```
 
 ## Config
 

@@ -12,7 +12,9 @@ use nomux::{
         executor::{execute_action, ActionOutcome},
         render::{render_action_bar, GlyphMode},
     },
-    layouts::{materialize_zellij_config, resolve_layout_reference},
+    layouts::{
+        builtin_layout, materialize_zellij_config, resolve_layout_reference, BUILTIN_LAYOUTS,
+    },
     metadata::ReconciledState,
     paths::NomuxPaths,
 };
@@ -66,6 +68,10 @@ pub enum Command {
     Command {
         #[command(subcommand)]
         command: SavedCommandCommand,
+    },
+    Layout {
+        #[command(subcommand)]
+        command: LayoutCommand,
     },
     Help {
         topic: Option<String>,
@@ -136,6 +142,12 @@ pub enum SavedCommandCommand {
         #[arg(long)]
         workspace: Option<String>,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum LayoutCommand {
+    List,
+    Preview { name: String },
 }
 
 pub fn run(cli: Cli) -> Result<()> {
@@ -254,6 +266,7 @@ pub fn run(cli: Cli) -> Result<()> {
             &paths,
             command,
         ),
+        Some(Command::Layout { command }) => run_layout_command(command),
         Some(Command::Help { topic }) => print_help_topic(topic.as_deref()),
         Some(Command::Version) => {
             println!("{}", env!("CARGO_PKG_VERSION"));
@@ -262,6 +275,25 @@ pub fn run(cli: Cli) -> Result<()> {
         Some(Command::Doctor) => {
             let report = nomux::commands::doctor::build_report();
             nomux::commands::doctor::print_report(&report);
+            Ok(())
+        }
+    }
+}
+
+fn run_layout_command(command: LayoutCommand) -> Result<()> {
+    match command {
+        LayoutCommand::List => {
+            for layout in BUILTIN_LAYOUTS {
+                println!("{}\t{}", layout.name, layout.description);
+            }
+            Ok(())
+        }
+        LayoutCommand::Preview { name } => {
+            let layout = builtin_layout(&name)?;
+            println!("Layout: {}", layout.name);
+            println!("{}", layout.description);
+            println!();
+            print!("{}", layout.contents);
             Ok(())
         }
     }
@@ -764,13 +796,28 @@ fn print_sessions(sessions: &[WorkspaceSummary]) {
     }
 
     for session in sessions {
+        let pane_count = session
+            .pane_count
+            .map(|count| format!("{count} {}", pane_label(count)))
+            .unwrap_or_else(|| "unknown panes".to_string());
+        let pane_summary = session.pane_summary.as_deref().unwrap_or("unknown");
         println!(
-            "{}\t{}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}",
             session.display_name,
             state_label(&session.state),
             session.layout,
-            session.backend_session
+            session.backend_session,
+            pane_count,
+            pane_summary
         );
+    }
+}
+
+fn pane_label(count: usize) -> &'static str {
+    if count == 1 {
+        "pane"
+    } else {
+        "panes"
     }
 }
 

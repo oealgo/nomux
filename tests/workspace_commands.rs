@@ -1,7 +1,7 @@
 use nomux::{
     backend::{Backend, BackendSession, SplitDirection},
     commands::workspace::{DefaultAction, WorkspaceManager},
-    metadata::{read_metadata, ReconciledState},
+    metadata::{read_metadata, write_metadata, PaneKind, PaneMetadata, ReconciledState},
 };
 use std::{cell::RefCell, path::Path, rc::Rc};
 
@@ -165,6 +165,38 @@ fn sessions_reconcile_metadata_with_backend() {
     assert_eq!(sessions[0].state, ReconciledState::Normal);
     assert_eq!(sessions[1].display_name, "stale");
     assert_eq!(sessions[1].state, ReconciledState::StaleMetadata);
+}
+
+#[test]
+fn sessions_include_metadata_backed_pane_summary() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_backend = MockBackend::default();
+    let setup_manager = WorkspaceManager::new(setup_backend, temp_dir.path());
+    let mut metadata = setup_manager
+        .create_workspace("app".to_string(), "dev".to_string(), true)
+        .unwrap();
+    metadata.panes.push(PaneMetadata {
+        id: "pane-tests".to_string(),
+        label: "tests".to_string(),
+        kind: PaneKind::Command,
+        command: Some("cargo test".to_string()),
+    });
+    write_metadata(
+        &metadata_path(temp_dir.path(), &metadata.id.to_string()),
+        &metadata,
+    )
+    .unwrap();
+
+    let backend = MockBackend::with_sessions(vec![&metadata.backend_session]);
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+    let sessions = manager.sessions().unwrap();
+
+    assert_eq!(sessions.len(), 1);
+    assert_eq!(sessions[0].pane_count, Some(2));
+    assert_eq!(
+        sessions[0].pane_summary,
+        Some("shell, tests: cargo test".to_string())
+    );
 }
 
 #[test]

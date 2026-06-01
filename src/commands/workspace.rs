@@ -1,6 +1,8 @@
 use crate::{
     backend::{Backend, BackendSession},
-    metadata::{read_metadata, reconcile, write_metadata, ReconciledState, WorkspaceMetadata},
+    metadata::{
+        read_metadata, reconcile, write_metadata, PaneMetadata, ReconciledState, WorkspaceMetadata,
+    },
 };
 use anyhow::{bail, Context};
 use std::{
@@ -15,6 +17,8 @@ pub struct WorkspaceSummary {
     pub backend_session: String,
     pub layout: String,
     pub state: ReconciledState,
+    pub pane_count: Option<usize>,
+    pub pane_summary: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,6 +185,8 @@ impl<B: Backend> WorkspaceManager<B> {
                 backend_session: item.metadata.backend_session.clone(),
                 layout: item.metadata.layout.clone(),
                 state: reconcile(true, backend_exists),
+                pane_count: Some(item.metadata.panes.len()),
+                pane_summary: pane_summary(&item.metadata.panes),
             });
         }
 
@@ -193,6 +199,8 @@ impl<B: Backend> WorkspaceManager<B> {
                     backend_session: session.name.clone(),
                     layout: "unknown".to_string(),
                     state: ReconciledState::UnmanagedBackendSession,
+                    pane_count: None,
+                    pane_summary: None,
                 });
             }
         }
@@ -281,6 +289,24 @@ impl<B: Backend> WorkspaceManager<B> {
 
     fn metadata_path(&self, metadata: &WorkspaceMetadata) -> PathBuf {
         self.metadata_dir.join(format!("{}.json", metadata.id))
+    }
+}
+
+fn pane_summary(panes: &[PaneMetadata]) -> Option<String> {
+    let labels: Vec<_> = panes
+        .iter()
+        .map(|pane| match pane.command.as_deref() {
+            Some(command) if !command.trim().is_empty() => {
+                format!("{}: {}", pane.label, command)
+            }
+            _ => pane.label.clone(),
+        })
+        .collect();
+
+    if labels.is_empty() {
+        None
+    } else {
+        Some(labels.join(", "))
     }
 }
 
