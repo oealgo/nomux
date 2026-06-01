@@ -57,6 +57,27 @@ fn doctor_reports_invalid_config_without_failing() {
 }
 
 #[test]
+fn help_exposes_cleanup_command() {
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("--help")
+        .assert()
+        .success()
+        .stdout(contains("cleanup"));
+}
+
+#[test]
+fn unknown_start_template_fails_before_backend_launch() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["start", "unknown", "--detach"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .failure()
+        .stderr(contains("unknown template 'unknown'"));
+}
+
+#[test]
 fn action_help_prints_discoverable_operations() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();
