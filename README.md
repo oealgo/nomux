@@ -112,7 +112,8 @@ Inside a NoMux-created workspace, visible actions are available through
 function keys:
 
 ```text
-F1 Help   F2 New Pane   F3 Split Right   F4 Split Down   F9 Layouts   F10 Leave
+NoMux: F2 New Pane   F3 Split Right   F4 Split Down   F7 Focus Next   F10 Leave
+More:  F1 Help       F6 Close         F8 Zoom          F9 Layouts      F12 Mouse
 ```
 
 Need help from anywhere:

@@ -845,6 +845,41 @@ fn action_bar_renders_discoverable_actions() {
 }
 
 #[test]
+fn default_action_bar_surfaces_secondary_controls_without_overflow() {
+    let home = tempfile::tempdir().unwrap();
+    let output = Command::cargo_bin("nomux")
+        .unwrap()
+        .args(["action", "bar", "--width", "80"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let stdout = String::from_utf8(output).unwrap();
+
+    for label in [
+        "F1 Help",
+        "F2 New Pane",
+        "F3 Split Right",
+        "F4 Split Down",
+        "F6 Close",
+        "F7 Focus Next",
+        "F8 Zoom",
+        "F9 Layouts",
+        "F10 Leave",
+        "F12 Mouse",
+    ] {
+        assert!(stdout.contains(label), "missing {label}");
+    }
+    assert!(stdout
+        .lines()
+        .filter(|line| line.starts_with("NoMux") || line.starts_with("More"))
+        .all(|line| line.chars().count() <= 80));
+}
+
+#[test]
 fn pane_phase_two_actions_dispatch_to_zellij() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));

@@ -243,13 +243,18 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
     assert!(!wide.contains("F10 Detach"));
 
     let default_width = render_action_bar(&actions, 80, GlyphMode::Unicode);
-    assert!(default_width.chars().count() <= 80);
+    assert!(default_width.lines().all(|line| line.chars().count() <= 80));
     for label in [
+        "F1 Help",
         "F2 New Pane",
         "F3 Split Right",
         "F4 Split Down",
+        "F6 Close",
         "F7 Focus Next",
+        "F8 Zoom",
+        "F9 Layouts",
         "F10 Leave",
+        "F12 Mouse",
     ] {
         assert!(default_width.contains(label), "missing {label}");
     }

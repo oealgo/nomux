@@ -24,33 +24,19 @@ pub fn render_action_bar(actions: &[ActionLabel], width: usize, glyphs: GlyphMod
     };
 
     let mut parts = vec![prefix.to_string()];
-    for action in actions {
-        parts.push(
-            short_label(action.label)
-                .unwrap_or(action.label)
-                .to_string(),
-        );
-    }
+    parts.extend(all_controls(actions).into_iter().map(ToString::to_string));
 
     let full = parts.join(separator);
     if full.chars().count() <= width {
         return full;
     }
 
-    let important = [
-        "New shell",
-        "Split right",
-        "Split down",
-        "Focus next",
-        "Detach",
-    ];
-    let mut compact_parts = Vec::new();
-    for label in important {
-        if actions.iter().any(|action| action.label == label) {
-            compact_parts.push(short_label(label).unwrap_or(label).to_string());
-        }
-    }
+    let compact_parts = primary_controls(actions);
     let compact_bar = format!("{prefix}: {}", compact_parts.join(separator));
+    let secondary_bar = format!("More: {}", secondary_controls(actions).join(separator));
+    if compact_bar.chars().count() <= width && secondary_bar.chars().count() <= width {
+        return format!("{compact_bar}\n{secondary_bar}");
+    }
     if compact_bar.chars().count() <= width {
         return compact_bar;
     }
@@ -94,14 +80,19 @@ pub fn render_action_bar_with_context(
     }
 
     let prefix = prefix_parts.join(separator);
-    let full_controls = labels_for(actions, short_label).join(separator);
+    let full_controls = all_controls(actions).join(separator);
     let candidate = format!("{prefix}{separator}{full_controls}");
     if candidate.chars().count() <= width {
         return candidate;
     }
 
-    let priority_controls = labels_for(actions, context_label).join(separator);
+    let priority_controls = primary_controls(actions).join(separator);
+    let secondary_controls = secondary_controls(actions).join(separator);
     let candidate = format!("{prefix}{separator}{priority_controls}");
+    let secondary_candidate = format!("More{separator}{secondary_controls}");
+    if candidate.chars().count() <= width && secondary_candidate.chars().count() <= width {
+        return format!("{candidate}\n{secondary_candidate}");
+    }
     if candidate.chars().count() <= width {
         return candidate;
     }
@@ -124,14 +115,46 @@ fn labels_for(
         .collect()
 }
 
-fn context_label(label: &str) -> Option<&'static str> {
+fn all_controls(actions: &[ActionLabel]) -> Vec<&'static str> {
+    let mut controls = labels_for(actions, short_label);
+    controls.push("F9 Layouts");
+    controls.push("F12 Mouse");
+    controls
+}
+
+fn primary_controls(actions: &[ActionLabel]) -> Vec<&'static str> {
+    let mut controls = Vec::new();
+    for label in [
+        "New shell",
+        "Split right",
+        "Split down",
+        "Focus next",
+        "Detach",
+    ] {
+        if actions.iter().any(|action| action.label == label) {
+            controls.push(short_label(label).unwrap_or(label));
+        }
+    }
+    controls
+}
+
+fn secondary_controls(actions: &[ActionLabel]) -> Vec<&'static str> {
+    let mut controls = Vec::new();
+    for label in ["Help", "Close pane", "Zoom pane"] {
+        if actions.iter().any(|action| action.label == label) {
+            controls.push(secondary_label(label).unwrap_or(label));
+        }
+    }
+    controls.push("F9 Layouts");
+    controls.push("F12 Mouse");
+    controls
+}
+
+fn secondary_label(label: &str) -> Option<&'static str> {
     match label {
         "Help" => Some("F1 Help"),
-        "New shell" => Some("F2 New Pane"),
-        "Split right" => Some("F3 Split Right"),
-        "Split down" => Some("F4 Split Down"),
-        "Focus next" => Some("F7 Focus Next"),
-        "Detach" => Some("F10 Leave"),
+        "Close pane" => Some("F6 Close"),
+        "Zoom pane" => Some("F8 Zoom"),
         _ => None,
     }
 }
