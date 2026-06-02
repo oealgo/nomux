@@ -1282,7 +1282,7 @@ fn builtin_layout_action_bar_quotes_workspace_context() {
     let fake_zellij = fake_zellij_dir(None);
 
     let mut cmd = Command::cargo_bin("nomux").unwrap();
-    cmd.args(["new", "--detach", "--layout", "simple", "dev space"])
+    cmd.args(["new", "--detach", "--layout", "simple", "dev \"space's\""])
         .env("NOMUX_HOME", home.path())
         .env("PATH", fake_zellij.path())
         .assert()
@@ -1291,7 +1291,7 @@ fn builtin_layout_action_bar_quotes_workspace_context() {
     let metadata = only_workspace_metadata(home.path());
     let layout = std::fs::read_to_string(metadata.layout).unwrap();
     assert!(layout.contains(
-        "nomux action bar --width 80 --workspace-name 'dev space' --pane-count 2 --mouse on"
+        "nomux action bar --width 80 --workspace-name 'dev \\\"space'\\\\''s\\\"' --pane-count 2 --mouse on"
     ));
 }
 
