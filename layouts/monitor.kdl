@@ -3,6 +3,6 @@ layout {
         args "-lc" "while true; do date; sleep 60; done"
     }
     pane size=8 borderless=true command="sh" {
-        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\n' 'NoMux: F2 New Pane | F3 Split Right | F4 Split Down | F7 Focus Next | F10 Leave' 'More: F6 Close | F8 Zoom | F12 Mouse' 'F1/F9 require nomux in PATH.'; fi; printf '\nMonitor runs detached; reconnect with nomux attach monitor.\n'; tail -f /dev/null"
+        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\n' 'NoMux: F2 New Pane | F3 Split Right | F4 Split Down | F7 Focus Next | F10 Leave' 'More: F6 Close Pane... | F8 Zoom | F12 Mouse' 'F1/F9 require nomux in PATH.'; fi; printf '\nMonitor runs detached; reconnect with nomux attach monitor.\n'; tail -f /dev/null"
     }
 }
