@@ -1276,8 +1276,19 @@ fn print_first_run_tip() {
 }
 
 fn print_start_screen() {
-    println!("No NoMux workspaces found.");
+    println!("NoMux keeps terminal workspaces running.");
+    println!();
     println!("Start:");
+    println!("  nomux new dev");
+    println!();
+    println!("Later:");
+    println!("  nomux");
+    println!("  nomux attach dev");
+    println!();
+    println!("Inside a workspace:");
+    println!("  F1 Help    F9 Layouts    F10 Leave");
+    println!();
+    println!("More starts:");
     println!("  nomux new [name]");
     println!("  nomux start monitor --detach");
     println!("Inspect:");

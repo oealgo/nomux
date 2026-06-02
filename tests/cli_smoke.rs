@@ -319,8 +319,29 @@ fn first_run_hint_names_owned_detach_binding() {
         .stdout(contains("nomux start monitor --detach"))
         .stdout(contains("nomux doctor"))
         .stdout(contains("F-key actions"))
-        .stdout(contains("F10 to detach"))
+        .stdout(contains("F10 to leave the workspace running"))
         .stdout(is_match("Ctrl-o").unwrap().not());
+}
+
+#[test]
+fn default_empty_state_shows_onboarding_workflow() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("NoMux keeps terminal workspaces running"))
+        .stdout(contains("Start:"))
+        .stdout(contains("nomux new dev"))
+        .stdout(contains("Later:"))
+        .stdout(contains("nomux attach dev"))
+        .stdout(contains("Inside a workspace:"))
+        .stdout(contains("F1 Help"))
+        .stdout(contains("F9 Layouts"))
+        .stdout(contains("F10 Leave"));
 }
 
 #[test]

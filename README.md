@@ -86,6 +86,22 @@ nomux attach dev
 nomux sessions
 ```
 
+First run shows the basic flow directly:
+
+```text
+NoMux keeps terminal workspaces running.
+
+Start:
+  nomux new dev
+
+Later:
+  nomux
+  nomux attach dev
+
+Inside a workspace:
+  F1 Help    F9 Layouts    F10 Leave
+```
+
 Start a detached monitor workspace:
 
 ```bash
