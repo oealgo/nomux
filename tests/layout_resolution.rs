@@ -118,9 +118,12 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
     assert!(config.contains("bind \"Alt 1\""));
     assert!(config.contains("bind \"Alt 2\""));
     assert!(config.contains("bind \"Alt 4\""));
-    assert!(config.contains("OverrideLayout"));
-    assert!(config.contains("retain_existing_terminal_panes true"));
-    assert!(config.contains("apply_only_to_active_tab true"));
+    assert!(config.contains("Run \"zellij\" \"action\" \"override-layout\""));
+    assert!(config.contains("\"--retain-existing-terminal-panes\""));
+    assert!(config.contains("\"--apply-only-to-active-tab\""));
+    assert!(config.contains("close_on_exit true"));
+    assert!(config.contains("NoMux Layout 2x1"));
+    assert!(!config.contains("OverrideLayout"));
     assert!(config.contains("bind \"F10\" { Detach; }"));
 }
 

@@ -356,24 +356,21 @@ keybinds {{
         bind "Alt Up" {{ MoveFocus "Up"; }}
         bind "Alt Down" {{ MoveFocus "Down"; }}
         bind "Alt 1" {{
-            OverrideLayout {{
-                layout "{side_by_side}"
-                retain_existing_terminal_panes true
-                apply_only_to_active_tab true
+            Run "zellij" "action" "override-layout" "{side_by_side}" "--retain-existing-terminal-panes" "--apply-only-to-active-tab" {{
+                close_on_exit true
+                name "NoMux Layout 2x1"
             }}
         }}
         bind "Alt 2" {{
-            OverrideLayout {{
-                layout "{stacked}"
-                retain_existing_terminal_panes true
-                apply_only_to_active_tab true
+            Run "zellij" "action" "override-layout" "{stacked}" "--retain-existing-terminal-panes" "--apply-only-to-active-tab" {{
+                close_on_exit true
+                name "NoMux Layout 1x2"
             }}
         }}
         bind "Alt 4" {{
-            OverrideLayout {{
-                layout "{grid}"
-                retain_existing_terminal_panes true
-                apply_only_to_active_tab true
+            Run "zellij" "action" "override-layout" "{grid}" "--retain-existing-terminal-panes" "--apply-only-to-active-tab" {{
+                close_on_exit true
+                name "NoMux Layout 2x2"
             }}
         }}
         bind "F10" {{ Detach; }}
