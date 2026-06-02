@@ -468,6 +468,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  F2 New Pane       nomux action new-shell");
             println!("  F3 Split Right    nomux action split-right");
             println!("  F4 Split Down     nomux action split-down");
+            println!("  F5 Rename         nomux action rename <label>");
             println!("  Alt+Arrow Focus   nomux action focus <left|right|up|down>");
             println!("  F7 Focus Next     nomux action focus-next");
             println!("  F8 Zoom           nomux action zoom");
@@ -1077,6 +1078,18 @@ fn action_palette_entries() -> Vec<PaletteEntry> {
                 amount: "increase".to_string(),
                 direction: Some("right".to_string()),
             }),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "rename-pane".to_string(),
+            command: "nomux action rename <label>".to_string(),
+            executable: PaletteExecutable::None,
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "f5 rename".to_string(),
+            command: "nomux action rename <label>".to_string(),
+            executable: PaletteExecutable::None,
         },
         PaletteEntry {
             kind: "action",

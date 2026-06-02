@@ -757,6 +757,8 @@ fn visible_controls_have_cli_and_help_fallbacks() {
         .stdout(contains("nomux action split-right"))
         .stdout(contains("F4 Split Down"))
         .stdout(contains("nomux action split-down"))
+        .stdout(contains("F5 Rename"))
+        .stdout(contains("nomux action rename <label>"))
         .stdout(contains("Alt+Arrow Focus"))
         .stdout(contains("nomux action focus <left|right|up|down>"))
         .stdout(contains("F7 Focus Next"))
@@ -799,6 +801,29 @@ fn palette_exposes_visible_layout_and_focus_actions() {
         .stdout(contains("nomux action focus right"))
         .stdout(contains("nomux action focus up"))
         .stdout(contains("nomux action focus down"));
+}
+
+#[test]
+fn palette_exposes_rename_for_visible_f5_control() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut rename = Command::cargo_bin("nomux").unwrap();
+    rename
+        .args(["palette", "--query", "rename"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("action\trename-pane\tnomux action rename <label>"));
+
+    let mut f5 = Command::cargo_bin("nomux").unwrap();
+    f5.args(["palette", "--query", "f5"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("action\tf5 rename\tnomux action rename <label>"));
 }
 
 #[test]
