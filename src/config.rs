@@ -21,17 +21,11 @@ pub struct Config {
 pub struct WorkspaceConfig {
     #[serde(default = "default_layout")]
     pub default_layout: String,
-    #[serde(default = "default_true")]
-    pub show_help_bar: bool,
-    #[serde(default)]
-    pub resume_last_session: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct UiConfig {
-    #[serde(default)]
-    pub control_entry: ControlEntry,
     #[serde(default = "default_true")]
     pub show_action_bar: bool,
     #[serde(default)]
@@ -55,14 +49,6 @@ pub struct PanePreset {
     pub name: String,
     #[serde(default)]
     pub command: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum ControlEntry {
-    Auto,
-    FunctionKey,
-    Prefix,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -98,14 +84,11 @@ struct PartialConfig {
 #[serde(deny_unknown_fields)]
 struct PartialWorkspaceConfig {
     default_layout: Option<String>,
-    show_help_bar: Option<bool>,
-    resume_last_session: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct PartialUiConfig {
-    control_entry: Option<ControlEntry>,
     show_action_bar: Option<bool>,
     mouse: Option<MouseMode>,
     unicode: Option<UnicodeMode>,
@@ -126,8 +109,6 @@ impl Default for WorkspaceConfig {
     fn default() -> Self {
         Self {
             default_layout: default_layout(),
-            show_help_bar: true,
-            resume_last_session: false,
         }
     }
 }
@@ -135,17 +116,10 @@ impl Default for WorkspaceConfig {
 impl Default for UiConfig {
     fn default() -> Self {
         Self {
-            control_entry: ControlEntry::Auto,
             show_action_bar: true,
             mouse: MouseMode::Auto,
             unicode: UnicodeMode::Auto,
         }
-    }
-}
-
-impl Default for ControlEntry {
-    fn default() -> Self {
-        Self::Auto
     }
 }
 
@@ -221,15 +195,6 @@ fn apply_config_file(config: &mut Config, path: &Path) -> anyhow::Result<()> {
 fn apply_partial_config(config: &mut Config, partial: PartialConfig) {
     if let Some(default_layout) = partial.workspace.default_layout {
         config.workspace.default_layout = default_layout;
-    }
-    if let Some(show_help_bar) = partial.workspace.show_help_bar {
-        config.workspace.show_help_bar = show_help_bar;
-    }
-    if let Some(resume_last_session) = partial.workspace.resume_last_session {
-        config.workspace.resume_last_session = resume_last_session;
-    }
-    if let Some(control_entry) = partial.ui.control_entry {
-        config.ui.control_entry = control_entry;
     }
     if let Some(show_action_bar) = partial.ui.show_action_bar {
         config.ui.show_action_bar = show_action_bar;

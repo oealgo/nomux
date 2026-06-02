@@ -15,7 +15,7 @@ use nomux::{
     },
     history::{append_history, read_history, CommandHistoryEntry},
     layouts::{
-        builtin_layout, materialize_zellij_config, quick_layout_path,
+        builtin_layout, materialize_zellij_config, quick_layout_path_with_action_bar,
         resolve_layout_reference_with_context, BuiltinLayoutContext, BUILTIN_LAYOUTS,
     },
     metadata::ReconciledState,
@@ -218,7 +218,11 @@ pub fn run(cli: Cli) -> Result<()> {
             .as_ref()
             .map(|config| config.ui.mouse.clone())
             .unwrap_or(MouseMode::Auto);
-        let zellij_config = materialize_zellij_config(&paths, mouse)?;
+        let show_action_bar = config
+            .as_ref()
+            .map(|config| config.ui.show_action_bar)
+            .unwrap_or(true);
+        let zellij_config = materialize_zellij_config(&paths, mouse, show_action_bar)?;
         ZellijBackend::with_config("zellij", zellij_config)
     };
     let manager = WorkspaceManager::new(backend.clone(), paths.metadata_dir.clone());
@@ -251,11 +255,25 @@ pub fn run(cli: Cli) -> Result<()> {
                         .mouse
                         .clone(),
                 }),
+                config
+                    .as_ref()
+                    .expect("config is loaded for workspace commands")
+                    .ui
+                    .show_action_bar,
             )?;
             if !detach {
                 print_first_run_tip();
             }
-            let metadata = manager.create_workspace(name, layout, detach)?;
+            let metadata = manager.create_workspace_with_action_bar(
+                name,
+                layout,
+                detach,
+                config
+                    .as_ref()
+                    .expect("config is loaded for workspace commands")
+                    .ui
+                    .show_action_bar,
+            )?;
             println!(
                 "Created workspace {} ({})",
                 metadata.display_name, metadata.backend_session
@@ -301,11 +319,25 @@ pub fn run(cli: Cli) -> Result<()> {
                         .mouse
                         .clone(),
                 }),
+                config
+                    .as_ref()
+                    .expect("config is loaded for workspace commands")
+                    .ui
+                    .show_action_bar,
             )?;
             if !detach {
                 print_first_run_tip();
             }
-            let metadata = manager.create_workspace(template, layout, detach)?;
+            let metadata = manager.create_workspace_with_action_bar(
+                template,
+                layout,
+                detach,
+                config
+                    .as_ref()
+                    .expect("config is loaded for workspace commands")
+                    .ui
+                    .show_action_bar,
+            )?;
             println!(
                 "Started workspace {} ({})",
                 metadata.display_name, metadata.backend_session
@@ -1301,7 +1333,8 @@ fn run_action(
     let metadata = manager.running_workspace(workspace)?;
     ensure_current_zellij_session_matches(&metadata)?;
     if let ActionCommand::Layout { shape } = command {
-        let layout_path = quick_layout_path(paths, &shape)?;
+        let layout_path =
+            quick_layout_path_with_action_bar(paths, &shape, config.ui.show_action_bar)?;
         backend.override_active_tab_layout(&metadata.backend_session, &layout_path)?;
         println!("Applied layout {shape} to {}", metadata.display_name);
         return Ok(());

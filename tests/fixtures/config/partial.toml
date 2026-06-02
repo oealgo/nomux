@@ -1,2 +1,2 @@
 [ui]
-control_entry = "function_key"
+show_action_bar = true

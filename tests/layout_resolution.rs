@@ -71,6 +71,19 @@ fn quick_layouts_are_materialized_into_nomux_home() {
 }
 
 #[test]
+fn quick_layouts_can_omit_action_bar_pane() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+
+    let quick = layouts::materialize_quick_layouts_with_action_bar(&paths, false).unwrap();
+    let grid = std::fs::read_to_string(&quick.grid).unwrap();
+
+    assert!(grid.contains("pane name=\"top-left\""));
+    assert!(!grid.contains("nomux action bar"));
+    assert!(!grid.contains("pane size=8 borderless=true command=\"sh\""));
+}
+
+#[test]
 fn unknown_builtin_layout_is_rejected() {
     let temp_dir = tempfile::tempdir().unwrap();
     let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
@@ -86,7 +99,7 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
     let temp_dir = tempfile::tempdir().unwrap();
     let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
 
-    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Auto).unwrap();
+    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Auto, true).unwrap();
     let config = std::fs::read_to_string(&config_path).unwrap();
 
     assert_eq!(
@@ -128,7 +141,7 @@ fn zellij_config_enables_mouse_by_default() {
     let temp_dir = tempfile::tempdir().unwrap();
     let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
 
-    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Auto).unwrap();
+    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Auto, true).unwrap();
     let config = std::fs::read_to_string(config_path).unwrap();
 
     assert!(config.contains("mouse_mode true"));
@@ -139,7 +152,8 @@ fn zellij_config_can_disable_mouse() {
     let temp_dir = tempfile::tempdir().unwrap();
     let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
 
-    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Disabled).unwrap();
+    let config_path =
+        layouts::materialize_zellij_config(&paths, MouseMode::Disabled, true).unwrap();
     let config = std::fs::read_to_string(config_path).unwrap();
 
     assert!(config.contains("mouse_mode false"));
@@ -150,7 +164,7 @@ fn zellij_config_binds_f12_to_toggle_mouse_mode() {
     let temp_dir = tempfile::tempdir().unwrap();
     let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
 
-    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Auto).unwrap();
+    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Auto, true).unwrap();
     let config = std::fs::read_to_string(config_path).unwrap();
 
     assert!(config.contains("bind \"F12\" { ToggleMouseMode; }"));

@@ -243,13 +243,14 @@ pub struct BuiltinLayoutContext {
 }
 
 pub fn materialize_builtin_layout(paths: &NomuxPaths, name: &str) -> anyhow::Result<PathBuf> {
-    materialize_builtin_layout_with_context(paths, name, None)
+    materialize_builtin_layout_with_context(paths, name, None, true)
 }
 
 pub fn materialize_builtin_layout_with_context(
     paths: &NomuxPaths,
     name: &str,
     context: Option<BuiltinLayoutContext>,
+    show_action_bar: bool,
 ) -> anyhow::Result<PathBuf> {
     let layout = builtin_layout(name)?;
 
@@ -258,12 +259,19 @@ pub fn materialize_builtin_layout_with_context(
     let layout_path = layout_dir.join(format!("{name}.kdl"));
     std::fs::write(
         &layout_path,
-        builtin_layout_contents(layout, context.as_ref()),
+        builtin_layout_contents(layout, context.as_ref(), show_action_bar),
     )?;
     Ok(layout_path)
 }
 
 pub fn materialize_quick_layouts(paths: &NomuxPaths) -> anyhow::Result<QuickLayoutPaths> {
+    materialize_quick_layouts_with_action_bar(paths, true)
+}
+
+pub fn materialize_quick_layouts_with_action_bar(
+    paths: &NomuxPaths,
+    show_action_bar: bool,
+) -> anyhow::Result<QuickLayoutPaths> {
     let layout_dir = paths.home_dir.join("layouts");
     std::fs::create_dir_all(&layout_dir)?;
 
@@ -271,9 +279,12 @@ pub fn materialize_quick_layouts(paths: &NomuxPaths) -> anyhow::Result<QuickLayo
     let stacked = layout_dir.join("quick-1x2.kdl");
     let grid = layout_dir.join("quick-2x2.kdl");
 
-    std::fs::write(&side_by_side, quick_layout(QUICK_2X1_LAYOUT))?;
-    std::fs::write(&stacked, quick_layout(QUICK_1X2_LAYOUT))?;
-    std::fs::write(&grid, quick_layout(QUICK_2X2_LAYOUT))?;
+    std::fs::write(
+        &side_by_side,
+        quick_layout(QUICK_2X1_LAYOUT, show_action_bar),
+    )?;
+    std::fs::write(&stacked, quick_layout(QUICK_1X2_LAYOUT, show_action_bar))?;
+    std::fs::write(&grid, quick_layout(QUICK_2X2_LAYOUT, show_action_bar))?;
 
     Ok(QuickLayoutPaths {
         side_by_side,
@@ -283,7 +294,15 @@ pub fn materialize_quick_layouts(paths: &NomuxPaths) -> anyhow::Result<QuickLayo
 }
 
 pub fn quick_layout_path(paths: &NomuxPaths, shape: &str) -> anyhow::Result<PathBuf> {
-    let quick = materialize_quick_layouts(paths)?;
+    quick_layout_path_with_action_bar(paths, shape, true)
+}
+
+pub fn quick_layout_path_with_action_bar(
+    paths: &NomuxPaths,
+    shape: &str,
+    show_action_bar: bool,
+) -> anyhow::Result<PathBuf> {
+    let quick = materialize_quick_layouts_with_action_bar(paths, show_action_bar)?;
     match shape {
         "2x1" => Ok(quick.side_by_side),
         "1x2" => Ok(quick.stacked),
@@ -316,17 +335,18 @@ pub fn builtin_layout_panes(name: &str) -> Option<Vec<PaneMetadata>> {
 }
 
 pub fn resolve_layout_reference(paths: &NomuxPaths, layout: &str) -> anyhow::Result<String> {
-    resolve_layout_reference_with_context(paths, layout, None)
+    resolve_layout_reference_with_context(paths, layout, None, true)
 }
 
 pub fn resolve_layout_reference_with_context(
     paths: &NomuxPaths,
     layout: &str,
     context: Option<BuiltinLayoutContext>,
+    show_action_bar: bool,
 ) -> anyhow::Result<String> {
     if BUILTIN_LAYOUTS.iter().any(|builtin| builtin.name == layout) {
         Ok(
-            materialize_builtin_layout_with_context(paths, layout, context)?
+            materialize_builtin_layout_with_context(paths, layout, context, show_action_bar)?
                 .display()
                 .to_string(),
         )
@@ -338,11 +358,17 @@ pub fn resolve_layout_reference_with_context(
 fn builtin_layout_contents(
     layout: &BuiltinLayout,
     context: Option<&BuiltinLayoutContext>,
+    show_action_bar: bool,
 ) -> String {
-    let Some(context) = context else {
-        return layout.contents.to_string();
+    let contents = if show_action_bar {
+        layout.contents.to_string()
+    } else {
+        strip_action_bar_pane(layout.contents)
     };
-    layout.contents.replace(
+    let Some(context) = context else {
+        return contents;
+    };
+    contents.replace(
         "nomux action bar --width 80",
         &kdl_string_escape(&format!(
             "nomux action bar --width 80 --workspace-name {} --pane-count {} --mouse {}",
@@ -353,8 +379,12 @@ fn builtin_layout_contents(
     )
 }
 
-pub fn materialize_zellij_config(paths: &NomuxPaths, mouse: MouseMode) -> anyhow::Result<PathBuf> {
-    let quick = materialize_quick_layouts(paths)?;
+pub fn materialize_zellij_config(
+    paths: &NomuxPaths,
+    mouse: MouseMode,
+    show_action_bar: bool,
+) -> anyhow::Result<PathBuf> {
+    let quick = materialize_quick_layouts_with_action_bar(paths, show_action_bar)?;
     let config_dir = paths.home_dir.join("zellij");
     std::fs::create_dir_all(&config_dir)?;
     let config_path = config_dir.join("config.kdl");
@@ -427,8 +457,46 @@ fn zellij_mouse_value(mouse: MouseMode) -> &'static str {
     }
 }
 
-fn quick_layout(template: &str) -> String {
-    template.replace("__NOMUX_ACTION_BAR__", QUICK_ACTION_BAR)
+fn quick_layout(template: &str, show_action_bar: bool) -> String {
+    let contents = if show_action_bar {
+        template.to_string()
+    } else {
+        strip_action_bar_pane(template)
+    };
+    contents.replace("__NOMUX_ACTION_BAR__", QUICK_ACTION_BAR)
+}
+
+fn strip_action_bar_pane(contents: &str) -> String {
+    let mut output = Vec::new();
+    let mut skipping = false;
+    let mut brace_depth = 0usize;
+
+    for line in contents.lines() {
+        if !skipping && line.contains("pane size=8 borderless=true command=\"sh\"") {
+            skipping = true;
+            brace_depth = line
+                .matches('{')
+                .count()
+                .saturating_sub(line.matches('}').count());
+            if brace_depth == 0 {
+                skipping = false;
+            }
+            continue;
+        }
+
+        if skipping {
+            brace_depth += line.matches('{').count();
+            brace_depth = brace_depth.saturating_sub(line.matches('}').count());
+            if brace_depth == 0 {
+                skipping = false;
+            }
+            continue;
+        }
+
+        output.push(line);
+    }
+
+    format!("{}\n", output.join("\n"))
 }
 
 fn mouse_context(mouse: MouseMode) -> &'static str {

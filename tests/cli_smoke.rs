@@ -329,6 +329,48 @@ fn new_dev_workspace_sessions_show_layout_pane_summary() {
 }
 
 #[test]
+fn show_action_bar_false_omits_generated_action_pane() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(None);
+    std::fs::write(
+        home.path().join("config.toml"),
+        "[ui]\nshow_action_bar = false\n",
+    )
+    .unwrap();
+
+    let mut new_cmd = Command::cargo_bin("nomux").unwrap();
+    new_cmd
+        .args(["new", "--detach", "--layout", "dev", "quiet"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+
+    let layout = std::fs::read_to_string(home.path().join("layouts").join("dev.kdl")).unwrap();
+    assert!(!layout.contains("nomux action bar"));
+    assert!(!layout.contains("pane size=8 borderless=true command=\"sh\""));
+
+    let metadata = only_workspace_metadata(home.path());
+    assert_eq!(metadata.panes.len(), 3);
+    assert_eq!(metadata.panes[0].label, "editor");
+    assert_eq!(metadata.panes[1].label, "server");
+    assert_eq!(metadata.panes[2].label, "tests");
+
+    let list_output = format!("{}\n", metadata.backend_session);
+    let fake_zellij = fake_zellij_dir_with_log(Some(&list_output));
+    let mut sessions = Command::cargo_bin("nomux").unwrap();
+    sessions
+        .args(["sessions"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("quiet\trunning"))
+        .stdout(contains("3 known panes\teditor, server, tests"))
+        .stdout(contains("actions").not());
+}
+
+#[test]
 fn first_run_hint_names_owned_detach_binding() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();

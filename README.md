@@ -239,11 +239,8 @@ Example:
 ```toml
 [workspace]
 default_layout = "simple"
-show_help_bar = true
-resume_last_session = false
 
 [ui]
-control_entry = "auto"
 show_action_bar = true
 mouse = "auto"
 unicode = "auto"
@@ -267,9 +264,12 @@ command = "tail -f app.log"
 
 Supported values:
 
-- `control_entry`: `auto`, `function_key`, `prefix`,
 - `mouse`: `auto`, `enabled`, `disabled`,
 - `unicode`: `auto`, `enabled`, `ascii`.
+
+`show_action_bar = false` omits the generated helper pane from NoMux built-in
+and quick layouts. Function-key bindings and `nomux action help` remain
+available.
 
 Unknown keys and invalid values are rejected with the config path in the error.
 

@@ -1,11 +1,11 @@
-use nomux::config::{self, ControlEntry, MouseMode, SavedCommand, UnicodeMode};
+use nomux::config::{self, MouseMode, SavedCommand, UnicodeMode};
 use std::path::Path;
 
 #[test]
 fn missing_config_uses_defaults() {
     let loaded = config::load_config(Path::new("/definitely/missing/nomux/config.toml")).unwrap();
     assert_eq!(loaded.workspace.default_layout, "simple");
-    assert_eq!(loaded.ui.control_entry, ControlEntry::Auto);
+    assert!(loaded.ui.show_action_bar);
     assert_eq!(loaded.ui.mouse, MouseMode::Auto);
     assert_eq!(loaded.ui.unicode, UnicodeMode::Auto);
 }
@@ -13,8 +13,7 @@ fn missing_config_uses_defaults() {
 #[test]
 fn valid_config_parses() {
     let loaded = config::load_config(Path::new("tests/fixtures/config/valid.toml")).unwrap();
-    assert!(loaded.workspace.show_help_bar);
-    assert_eq!(loaded.ui.control_entry, ControlEntry::Prefix);
+    assert!(loaded.ui.show_action_bar);
     assert_eq!(loaded.ui.mouse, MouseMode::Enabled);
     assert_eq!(loaded.ui.unicode, UnicodeMode::Ascii);
     assert_eq!(loaded.saved_commands.len(), 2);
@@ -38,8 +37,6 @@ fn valid_config_parses() {
 fn partial_config_fills_defaults() {
     let loaded = config::load_config(Path::new("tests/fixtures/config/partial.toml")).unwrap();
     assert_eq!(loaded.workspace.default_layout, "simple");
-    assert!(!loaded.workspace.resume_last_session);
-    assert_eq!(loaded.ui.control_entry, ControlEntry::FunctionKey);
     assert!(loaded.ui.show_action_bar);
     assert_eq!(loaded.ui.mouse, MouseMode::Auto);
 }

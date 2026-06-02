@@ -78,10 +78,20 @@ impl<B: Backend> WorkspaceManager<B> {
         layout: String,
         detached: bool,
     ) -> anyhow::Result<WorkspaceMetadata> {
+        self.create_workspace_with_action_bar(name, layout, detached, true)
+    }
+
+    pub fn create_workspace_with_action_bar(
+        &self,
+        name: String,
+        layout: String,
+        detached: bool,
+        show_action_bar: bool,
+    ) -> anyhow::Result<WorkspaceMetadata> {
         self.ensure_unique_name(&name)?;
 
         let mut metadata = WorkspaceMetadata::new(name, current_project_path(), layout);
-        metadata.panes = panes_for_layout(&metadata.layout);
+        metadata.panes = panes_for_layout(&metadata.layout, show_action_bar);
         let path = self.metadata_path(&metadata);
         write_metadata(&path, &metadata)
             .with_context(|| format!("failed to write metadata at {}", path.display()))?;
@@ -403,9 +413,10 @@ fn pane_summary(panes: &[PaneMetadata]) -> Option<String> {
     }
 }
 
-fn panes_for_layout(layout: &str) -> Vec<PaneMetadata> {
+fn panes_for_layout(layout: &str, show_action_bar: bool) -> Vec<PaneMetadata> {
     layout_name(layout)
         .and_then(|name| builtin_layout_panes(&name))
+        .map(|panes| filter_action_bar_panes(panes, show_action_bar))
         .unwrap_or_else(|| {
             vec![PaneMetadata {
                 id: "pane-shell".to_string(),
@@ -414,6 +425,17 @@ fn panes_for_layout(layout: &str) -> Vec<PaneMetadata> {
                 command: None,
             }]
         })
+}
+
+fn filter_action_bar_panes(panes: Vec<PaneMetadata>, show_action_bar: bool) -> Vec<PaneMetadata> {
+    if show_action_bar {
+        return panes;
+    }
+
+    panes
+        .into_iter()
+        .filter(|pane| pane.id != "pane-actions")
+        .collect()
 }
 
 fn layout_name(layout: &str) -> Option<String> {
