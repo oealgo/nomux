@@ -744,7 +744,17 @@ When space is limited:
 * move less important controls into the action menu,
 * avoid layouts that make panes too small to read.
 
-Mouse support is optional but desirable. If the backend supports it reliably, clicking panes and visible actions should work. Mouse support must not be required.
+Mouse support is optional but desirable. If the backend supports it reliably, clicking panes, dragging pane borders, and scrolling pane output should work. Mouse support must not be required.
+
+Mouse support has three levels:
+
+* baseline: keyboard-only operation works everywhere,
+* backend-native: click panes to focus, drag borders to resize, and use wheel scrolling when the terminal/backend combination supports it,
+* NoMux-clickable: click visible NoMux actions such as New, Split, Help, Layouts, and Leave.
+
+NoMux-clickable controls should not be promised by a static text action bar, because terminal programs only receive mouse events when an interactive TUI/plugin is running and mouse mode is enabled. A future NoMux Zellij plugin may add clickable action chips, but the keyboard path must remain equally visible and complete.
+
+F12 should toggle mouse mode where the backend supports it. Help must explain the copy tradeoff clearly: when mouse mode is enabled, terminal selection may require Shift-drag or disabling mouse mode, depending on terminal behavior.
 
 ## 6.4.6 Accessibility and terminal fallback
 
@@ -1867,7 +1877,8 @@ Goal: richer app feel inside workspace.
 Expand the minimal Phase 1 in-session UI into a stronger control layer:
 
 * fuzzy command palette,
-* mouse-clickable action bar where supported,
+* backend-native mouse support for pane focus, border resize, and scroll,
+* mouse-clickable NoMux action bar where supported by an interactive plugin,
 * richer session info,
 * layout switching previews,
 * command history,

@@ -1407,6 +1407,31 @@ programs.
 - [x] If a plugin is required, keep it small and documented: no plugin is
   required for the current Phase 3 CLI surfaces; a future mouse plugin must be
   limited to rendering/click dispatch and must not become a daemon substitute.
+- [ ] Add explicit mouse behavior validation:
+  - click a pane to focus it,
+  - drag a pane border to resize,
+  - use mouse wheel scrollback inside ordinary shell output,
+  - use mouse wheel behavior inside `less` and `nvim`,
+  - copy text with mouse mode on using the terminal's fallback gesture,
+  - toggle mouse mode off with F12 and copy text normally,
+  - confirm the action bar does not imply clickable buttons when it is only
+    static text.
+- [ ] Add future plugin design constraints before implementing clickable NoMux
+  controls:
+  - clickable areas map only to already-supported NoMux actions,
+  - buttons have keyboard-equivalent labels visible beside or inside them,
+  - Close Pane requires the same safety confirmation as keyboard/CLI paths,
+  - hover is never required because many terminals do not expose it reliably,
+  - clicks must not steal normal pane text input except while the NoMux control
+    surface is active,
+  - mouse support must degrade to the existing action bar in SSH, nested muxes,
+    unsupported terminals, and `mouse = "disabled"`.
+- [ ] Add mouse settings UX:
+  - document `mouse = "auto"`, `"enabled"`, and `"disabled"` in the visible
+    help/settings docs,
+  - show current mouse state in the action bar when space allows,
+  - keep F12 visible as the fastest recovery path when selection/copy feels
+    broken.
 
 **Tests:**
 
@@ -1415,6 +1440,9 @@ programs.
 - [x] Mouse disabled fallback tests.
 - [x] Help content snapshot tests.
 - [ ] Manual tests in SSH and small terminals.
+- [ ] Manual mouse matrix covering pane focus, border resize, wheel scroll,
+  full-screen TUI behavior, copy fallback, F12 toggle, nested mux behavior, and
+  disabled-mouse fallback.
 
 **Exit gate:** Rich UI improves speed but is not required to understand the product.
 
@@ -1501,6 +1529,11 @@ Run before claiming MVP or release quality.
 - [ ] Preferred control entry unavailable.
 - [ ] Run inside existing `tmux`.
 - [ ] Run inside existing Zellij.
+- [ ] Mouse click focuses panes where supported.
+- [ ] Mouse border drag resizes panes where supported.
+- [ ] Mouse wheel behavior is understandable in shell, `less`, and `nvim`.
+- [ ] Mouse copy fallback is documented and usable.
+- [ ] F12 mouse toggle recovers normal terminal selection.
 - [ ] `nvim` inside pane.
 - [ ] `less` inside pane.
 - [ ] `htop` inside pane.
