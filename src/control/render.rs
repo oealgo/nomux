@@ -166,7 +166,6 @@ fn short_label(label: &str) -> Option<&'static str> {
         "Split down" => Some("F4 Split Down"),
         "Focus next" => Some("F7 Focus Next"),
         "Zoom pane" => Some("F8 Zoom"),
-        "Resize pane" => Some("Resize"),
         "Close pane" => Some("F6 Close Pane..."),
         "Rename pane" => Some("F5 Rename"),
         "Detach" => Some("F10 Leave"),

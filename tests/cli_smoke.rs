@@ -977,6 +977,7 @@ fn action_bar_renders_discoverable_actions() {
         .stdout(contains("F8 Zoom"))
         .stdout(contains("F6 Close Pane..."))
         .stdout(contains("F10 Leave"))
+        .stdout(contains("• Resize •").not())
         .stdout(contains("nomux action help"));
 }
 
