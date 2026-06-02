@@ -77,7 +77,12 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
         config_path,
         temp_dir.path().join("zellij").join("config.kdl")
     );
-    assert!(!config.contains("bind \"F1\""));
+    assert!(config.contains("bind \"F1\""));
+    assert!(config.contains("Run \"nomux\" \"action\" \"help\""));
+    assert!(config.contains("floating true"));
+    assert!(config.contains("width \"80%\""));
+    assert!(config.contains("height \"70%\""));
+    assert!(config.contains("name \"NoMux Help\""));
     assert!(config.contains("bind \"F2\" { NewPane; }"));
     assert!(config.contains("bind \"F3\" { NewPane \"Right\"; }"));
     assert!(config.contains("bind \"F4\" { NewPane \"Down\"; }"));
@@ -85,5 +90,9 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
     assert!(config.contains("bind \"F6\" { CloseFocus; }"));
     assert!(config.contains("bind \"F7\" { FocusNextPane; }"));
     assert!(config.contains("bind \"F8\" { ToggleFocusFullscreen; }"));
+    assert!(config.contains("bind \"Alt Left\" { MoveFocus \"Left\"; }"));
+    assert!(config.contains("bind \"Alt Right\" { MoveFocus \"Right\"; }"));
+    assert!(config.contains("bind \"Alt Up\" { MoveFocus \"Up\"; }"));
+    assert!(config.contains("bind \"Alt Down\" { MoveFocus \"Down\"; }"));
     assert!(config.contains("bind \"F10\" { Detach; }"));
 }

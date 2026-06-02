@@ -162,6 +162,14 @@ pub const BUILTIN_LAYOUTS: &[BuiltinLayout] = &[
 
 pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
     shared_except "locked" {
+        bind "F1" {
+            Run "nomux" "action" "help" {
+                floating true
+                width "80%"
+                height "70%"
+                name "NoMux Help"
+            }
+        }
         bind "F2" { NewPane; }
         bind "F3" { NewPane "Right"; }
         bind "F4" { NewPane "Down"; }
@@ -169,6 +177,10 @@ pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
         bind "F6" { CloseFocus; }
         bind "F7" { FocusNextPane; }
         bind "F8" { ToggleFocusFullscreen; }
+        bind "Alt Left" { MoveFocus "Left"; }
+        bind "Alt Right" { MoveFocus "Right"; }
+        bind "Alt Up" { MoveFocus "Up"; }
+        bind "Alt Down" { MoveFocus "Down"; }
         bind "F10" { Detach; }
     }
 }

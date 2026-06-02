@@ -10,6 +10,7 @@ use nomux::{
     control::{
         actions::{essential_actions, Action},
         executor::{execute_action, ActionOutcome},
+        panels::{render_help_panel, PanelGlyphMode},
         render::{render_action_bar, GlyphMode},
     },
     history::{append_history, read_history, CommandHistoryEntry},
@@ -1118,7 +1119,12 @@ fn run_action(
     command: ActionCommand,
 ) -> Result<()> {
     if matches!(command, ActionCommand::Help) {
-        print_actions();
+        let glyphs = if config.ui.unicode == UnicodeMode::Ascii {
+            PanelGlyphMode::Ascii
+        } else {
+            PanelGlyphMode::Unicode
+        };
+        println!("{}", render_help_panel(glyphs));
         return Ok(());
     }
     if let ActionCommand::Bar { width, ascii } = command {
@@ -1196,10 +1202,6 @@ fn ensure_attached_zellij_client() -> Result<()> {
             "pane actions must be run inside an attached Zellij client; use `nomux attach <workspace>` first"
         )
     }
-}
-
-fn print_actions() {
-    print_action_labels(&essential_actions());
 }
 
 fn print_action_labels(actions: &[nomux::control::actions::ActionLabel]) {

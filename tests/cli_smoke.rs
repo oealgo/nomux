@@ -623,7 +623,11 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .success()
         .stdout(contains("nomux action split-right"))
         .stdout(contains("nomux action resize increase right"))
-        .stdout(contains("F10"));
+        .stdout(contains("F1 help"))
+        .stdout(contains("Alt+Arrows focus panes"))
+        .stdout(contains("F7 focus next fallback"))
+        .stdout(contains("F10 leave workspace running"))
+        .stdout(contains("nomux help terminal"));
 
     let mut commands = Command::cargo_bin("nomux").unwrap();
     commands
@@ -655,9 +659,15 @@ fn contextual_help_terminal_fallbacks_are_discoverable() {
         .env("PATH", "")
         .assert()
         .success()
-        .stdout(contains("copy and scrollback"))
-        .stdout(contains("terminal emulator"))
+        .stdout(contains("F-keys or Alt+Arrows not working?"))
+        .stdout(contains("nomux action split-right"))
+        .stdout(contains("nomux action focus left"))
+        .stdout(contains("Mouse enabled?"))
+        .stdout(contains("Drag pane borders to resize"))
+        .stdout(contains("Mouse wheel behavior depends"))
+        .stdout(contains("Hold Shift"))
         .stdout(contains("NO_COLOR=1 nomux doctor"))
+        .stdout(contains("TERM=dumb nomux doctor"))
         .stdout(contains("nomux action bar --width 40 --ascii"));
 }
 
@@ -696,12 +706,14 @@ fn action_help_prints_discoverable_operations() {
         .env("PATH", "")
         .assert()
         .success()
-        .stdout(contains("New shell"))
-        .stdout(contains("Split right"))
-        .stdout(contains("Focus next"))
-        .stdout(contains("Zoom pane"))
-        .stdout(contains("Resize pane"))
-        .stdout(contains("Close pane"));
+        .stdout(contains("NoMux Help"))
+        .stdout(contains("Common actions"))
+        .stdout(contains("F1 Help"))
+        .stdout(contains("F2 New Pane"))
+        .stdout(contains("Alt+Arrow Focus"))
+        .stdout(contains("F10 Leave Running"))
+        .stdout(contains("Dangerous"))
+        .stdout(contains("F6 Close Pane may terminate"));
 }
 
 #[test]
