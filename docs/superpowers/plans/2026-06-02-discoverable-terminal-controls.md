@@ -27,6 +27,46 @@ Problems:
 - `mouse = "auto" | "enabled" | "disabled"` exists in config, but generated Zellij config does not currently apply it.
 - Mouse support can be supported for backend pane interactions, but not for clicking text in the current static action bar.
 
+## Visual Design Decision
+
+NoMux should not use only plain text separated by `|` as its primary visual
+language. That is acceptable as a fallback, but by itself it still reads like a
+developer cheat sheet. NoMux should feel like a small remote control for
+terminal workspaces.
+
+Use this hierarchy:
+
+- Persistent control bar: compact, single- or two-line, mostly text, with clear
+  labels and mild visual separation.
+- Help and layout menus: boxed terminal panels with a title, grouped choices,
+  and an obvious cancel/exit instruction.
+- ASCII fallback: plain `|` separators and words for terminals that cannot
+  render Unicode box drawing or arrows.
+
+Default full control bar:
+
+```text
+NoMux dev | 3 panes | F1 Help | F2 New Pane | F3 Split -> | F4 Split v | Alt+Arrows Focus | F9 Layouts | F10 Leave
+```
+
+Unicode/full-width visual bar:
+
+```text
+┌ NoMux: dev ─ 3 panes ───────────────────────────────────────────────┐
+│ F1 Help  F2 New Pane  F3 Split →  F4 Split ↓  Alt+Arrows Focus       │
+│ F8 Zoom  F9 Layouts  F10 Leave                                      │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+ASCII fallback:
+
+```text
+NoMux dev | 3 panes | F1 Help | F3 Split Right | F9 Layouts | F10 Leave
+```
+
+The boxed version is for generated help/menu panes. The persistent bar may use
+the compact version to avoid stealing vertical space.
+
 ## Mouse Support Decision
 
 Mouse can be supported in a scoped, honest way.
@@ -64,6 +104,22 @@ Attach: nomux attach dev
 New:    nomux new app
 ```
 
+First run, with no workspaces, should be onboarding rather than an empty table:
+
+```text
+NoMux keeps terminal workspaces running.
+
+Start:
+  nomux new dev
+
+Later:
+  nomux
+  nomux attach dev
+
+Inside a workspace:
+  F1 Help    F9 Layouts    F10 Leave
+```
+
 ### Inside A Workspace
 
 Default full-width bar:
@@ -95,11 +151,15 @@ Terminology:
 User should be able to create common shapes without thinking in multiplexer primitives:
 
 ```text
-F9 Layout
-1  Side by side (2 panes)
-2  Stacked (2 panes)
-4  Grid (4 panes)
-Esc Cancel
+┌ NoMux Layouts ─────────────────────┐
+│ Choose a layout                    │
+│                                    │
+│ 1  Side by side      2 panes       │
+│ 2  Stacked           2 panes       │
+│ 4  Grid              4 panes       │
+│                                    │
+│ Esc Cancel                         │
+└────────────────────────────────────┘
 ```
 
 Equivalent CLI:
@@ -131,9 +191,44 @@ Click panes to focus when mouse is enabled and supported by the terminal/backend
 Hold Shift when selecting/copying terminal text.
 ```
 
+### Help Panel
+
+`F1 Help` should open a boxed help panel that names safe and dangerous actions
+separately:
+
+```text
+┌ NoMux Help ─────────────────────────────────────────────┐
+│ Common actions                                          │
+│ F2 New Pane       F3 Split Right    F4 Split Down       │
+│ Alt+Arrow Focus   F7 Focus Next     F8 Zoom             │
+│ F9 Layouts        F10 Leave Running                     │
+│                                                         │
+│ Dangerous                                               │
+│ F6 Close Pane may terminate the command in that pane.   │
+│                                                         │
+│ Mouse                                                   │
+│ Click panes to focus when mouse is enabled.             │
+│ Hold Shift to select/copy terminal text.                │
+└─────────────────────────────────────────────────────────┘
+```
+
+### Compatibility Fallback
+
+If F-keys, Alt+Arrow, or mouse do not work in a terminal, SSH session, or nested
+multiplexer, help should always point to command fallbacks:
+
+```text
+F-keys not working?
+  nomux help terminal
+  nomux action split-right
+  nomux action split-down
+  nomux action focus-next
+```
+
 ## File Structure
 
 - Modify `src/control/render.rs`: render clearer labels, contextual workspace/pane summary, and width-aware variants.
+- Create `src/control/panels.rs`: render boxed help and layout panels with Unicode and ASCII modes.
 - Modify `src/control/actions.rs`: add clearer action labels and layout action model.
 - Modify `src/control/executor.rs`: execute layout actions or return precise unsupported messages.
 - Modify `src/backend/mod.rs`: add backend operations for directional focus and layout application if needed.
@@ -143,6 +238,7 @@ Hold Shift when selecting/copying terminal text.
 - Modify `src/config.rs`: keep current mouse enum, add validation/doc coverage for action bar mode if introduced.
 - Modify `README.md`: update controls, layout, and mouse sections.
 - Modify `tests/control_executor.rs`: unit-test bar rendering and action behavior.
+- Create `tests/control_panels.rs`: unit-test boxed panel rendering, ASCII fallback, and width constraints.
 - Modify `tests/layout_resolution.rs`: test generated KDL for new keys, mouse settings, and layout files.
 - Modify `tests/cli_smoke.rs`: test help output, action bar output, and new action CLI.
 
@@ -229,9 +325,254 @@ git commit -m "docs: clarify visible workspace controls"
 
 ---
 
-## Phase 2: Add Help And Directional Focus Keys
+## Phase 2: Add Visual Panels And Onboarding
 
-### Task 2: Add F1 Help And Alt+Arrow Focus Bindings
+### Task 2: Add Boxed Help And Layout Panel Renderers
+
+**Files:**
+- Create: `src/control/panels.rs`
+- Modify: `src/control/mod.rs`
+- Test: `tests/control_panels.rs`
+
+- [ ] **Step 1: Write failing panel tests**
+
+Create `tests/control_panels.rs`:
+
+```rust
+use nomux::control::panels::{render_help_panel, render_layout_panel, PanelGlyphMode};
+
+#[test]
+fn help_panel_uses_boxed_unicode_layout() {
+    let panel = render_help_panel(PanelGlyphMode::Unicode);
+
+    assert!(panel.contains("┌ NoMux Help"));
+    assert!(panel.contains("Common actions"));
+    assert!(panel.contains("F2 New Pane"));
+    assert!(panel.contains("F9 Layouts"));
+    assert!(panel.contains("F10 Leave Running"));
+    assert!(panel.contains("Dangerous"));
+    assert!(panel.contains("F6 Close Pane may terminate"));
+    assert!(panel.contains("Hold Shift"));
+    assert!(panel.contains("└"));
+}
+
+#[test]
+fn layout_panel_uses_boxed_unicode_layout() {
+    let panel = render_layout_panel(PanelGlyphMode::Unicode);
+
+    assert!(panel.contains("┌ NoMux Layouts"));
+    assert!(panel.contains("Choose a layout"));
+    assert!(panel.contains("1  Side by side"));
+    assert!(panel.contains("2  Stacked"));
+    assert!(panel.contains("4  Grid"));
+    assert!(panel.contains("Esc Cancel"));
+}
+
+#[test]
+fn panels_have_ascii_fallback() {
+    let help = render_help_panel(PanelGlyphMode::Ascii);
+    let layouts = render_layout_panel(PanelGlyphMode::Ascii);
+
+    assert!(help.contains("+ NoMux Help"));
+    assert!(help.contains("| Common actions"));
+    assert!(!help.contains("┌"));
+    assert!(layouts.contains("+ NoMux Layouts"));
+    assert!(!layouts.contains("┌"));
+}
+```
+
+Run:
+
+```bash
+cargo test --test control_panels
+```
+
+Expected: fails because `src/control/panels.rs` does not exist.
+
+- [ ] **Step 2: Implement panel renderer module**
+
+Create `src/control/panels.rs`:
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelGlyphMode {
+    Unicode,
+    Ascii,
+}
+
+pub fn render_help_panel(glyphs: PanelGlyphMode) -> String {
+    match glyphs {
+        PanelGlyphMode::Unicode => [
+            "┌ NoMux Help ─────────────────────────────────────────────┐",
+            "│ Common actions                                          │",
+            "│ F2 New Pane       F3 Split Right    F4 Split Down       │",
+            "│ Alt+Arrow Focus   F7 Focus Next     F8 Zoom             │",
+            "│ F9 Layouts        F10 Leave Running                     │",
+            "│                                                         │",
+            "│ Dangerous                                               │",
+            "│ F6 Close Pane may terminate the command in that pane.   │",
+            "│                                                         │",
+            "│ Mouse                                                   │",
+            "│ Click panes to focus when mouse is enabled.             │",
+            "│ Hold Shift to select/copy terminal text.                │",
+            "└─────────────────────────────────────────────────────────┘",
+        ]
+        .join("\n"),
+        PanelGlyphMode::Ascii => [
+            "+ NoMux Help --------------------------------------------+",
+            "| Common actions                                         |",
+            "| F2 New Pane       F3 Split Right    F4 Split Down      |",
+            "| Alt+Arrow Focus   F7 Focus Next     F8 Zoom            |",
+            "| F9 Layouts        F10 Leave Running                    |",
+            "|                                                        |",
+            "| Dangerous                                              |",
+            "| F6 Close Pane may terminate the command in that pane.  |",
+            "|                                                        |",
+            "| Mouse                                                  |",
+            "| Click panes to focus when mouse is enabled.            |",
+            "| Hold Shift to select/copy terminal text.               |",
+            "+--------------------------------------------------------+",
+        ]
+        .join("\n"),
+    }
+}
+
+pub fn render_layout_panel(glyphs: PanelGlyphMode) -> String {
+    match glyphs {
+        PanelGlyphMode::Unicode => [
+            "┌ NoMux Layouts ─────────────────────┐",
+            "│ Choose a layout                    │",
+            "│                                    │",
+            "│ 1  Side by side      2 panes       │",
+            "│ 2  Stacked           2 panes       │",
+            "│ 4  Grid              4 panes       │",
+            "│                                    │",
+            "│ Esc Cancel                         │",
+            "└────────────────────────────────────┘",
+        ]
+        .join("\n"),
+        PanelGlyphMode::Ascii => [
+            "+ NoMux Layouts --------------------+",
+            "| Choose a layout                   |",
+            "|                                   |",
+            "| 1  Side by side      2 panes      |",
+            "| 2  Stacked           2 panes      |",
+            "| 4  Grid              4 panes      |",
+            "|                                   |",
+            "| Esc Cancel                        |",
+            "+-----------------------------------+",
+        ]
+        .join("\n"),
+    }
+}
+```
+
+- [ ] **Step 3: Export the module**
+
+Modify `src/control/mod.rs`:
+
+```rust
+pub mod actions;
+pub mod executor;
+pub mod panels;
+pub mod render;
+```
+
+- [ ] **Step 4: Run tests**
+
+```bash
+cargo test --test control_panels
+```
+
+Expected: pass.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/control/panels.rs src/control/mod.rs tests/control_panels.rs
+git commit -m "feat: render boxed control panels"
+```
+
+### Task 3: Add First-Run Onboarding Copy
+
+**Files:**
+- Modify: `src/cli.rs`
+- Test: `tests/cli_smoke.rs`
+- Docs: `README.md`
+
+- [ ] **Step 1: Write failing first-run test**
+
+Update `tests/cli_smoke.rs::default_command_lists_single_running_workspace_when_not_a_terminal` or add a focused test for no sessions:
+
+```rust
+#[test]
+fn default_empty_state_shows_onboarding_workflow() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("NoMux keeps terminal workspaces running"))
+        .stdout(contains("Start:"))
+        .stdout(contains("nomux new dev"))
+        .stdout(contains("Later:"))
+        .stdout(contains("F1 Help"))
+        .stdout(contains("F9 Layouts"))
+        .stdout(contains("F10 Leave"));
+}
+```
+
+Run:
+
+```bash
+cargo test --test cli_smoke default_empty_state_shows_onboarding_workflow
+```
+
+Expected: fails because the current start screen does not include this copy.
+
+- [ ] **Step 2: Update start screen**
+
+Modify `src/cli.rs::print_start_screen` to include:
+
+```rust
+println!("NoMux keeps terminal workspaces running.");
+println!();
+println!("Start:");
+println!("  nomux new dev");
+println!();
+println!("Later:");
+println!("  nomux");
+println!("  nomux attach dev");
+println!();
+println!("Inside a workspace:");
+println!("  F1 Help    F9 Layouts    F10 Leave");
+```
+
+Keep any existing useful creation commands below this onboarding block.
+
+- [ ] **Step 3: Run focused test**
+
+```bash
+cargo test --test cli_smoke default_empty_state_shows_onboarding_workflow
+```
+
+Expected: pass.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/cli.rs tests/cli_smoke.rs README.md
+git commit -m "docs: add first-run workspace onboarding"
+```
+
+---
+
+## Phase 3: Add Help And Directional Focus Keys
+
+### Task 4: Add F1 Help And Alt+Arrow Focus Bindings
 
 **Files:**
 - Modify: `src/layouts.rs`
@@ -291,6 +632,7 @@ println!("  F1 help, F2 new pane, F3 split right, F4 split down");
 println!("  Alt+Arrows focus panes, F7 focus next fallback");
 println!("  F8 zoom, F10 leave workspace running");
 println!("  F6 close pane is destructive; use with care");
+println!("  F-keys not working? Run `nomux help terminal` for fallbacks.");
 ```
 
 - [ ] **Step 4: Run focused tests**
@@ -302,7 +644,30 @@ cargo test --test cli_smoke contextual_help_actions_and_commands_are_discoverabl
 
 Expected: pass after updating expected help text.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Update terminal fallback help**
+
+In `src/cli.rs::print_help_topic`, update the `terminal` topic to include:
+
+```rust
+println!("F-keys or Alt+Arrows not working?");
+println!("  nomux action split-right");
+println!("  nomux action split-down");
+println!("  nomux action focus-next");
+println!("  nomux action focus left");
+println!("Mouse enabled?");
+println!("  Click panes to focus when supported.");
+println!("  Hold Shift to select/copy terminal text.");
+```
+
+Run:
+
+```bash
+cargo test --test cli_smoke contextual_help_terminal_fallbacks_are_discoverable
+```
+
+Expected: pass after updating expected fallback strings.
+
+- [ ] **Step 6: Commit**
 
 ```bash
 git add src/layouts.rs src/cli.rs tests/layout_resolution.rs tests/cli_smoke.rs README.md
@@ -311,9 +676,9 @@ git commit -m "feat: add visible help and directional focus controls"
 
 ---
 
-## Phase 3: Add One-Step Common Layouts
+## Phase 4: Add One-Step Common Layouts
 
-### Task 3: Generate Quick Layout Files
+### Task 5: Generate Quick Layout Files
 
 **Files:**
 - Modify: `src/layouts.rs`
@@ -399,7 +764,7 @@ git add src/layouts.rs tests/layout_resolution.rs
 git commit -m "feat: materialize quick workspace layouts"
 ```
 
-### Task 4: Wire F9 Layout Menu To Quick Layouts
+### Task 6: Wire F9 Layout Menu To Quick Layouts
 
 **Files:**
 - Modify: `src/layouts.rs`
@@ -475,9 +840,9 @@ git commit -m "feat: expose quick layout menu"
 
 ---
 
-## Phase 4: Make Mouse Config Real
+## Phase 5: Make Mouse Config Real
 
-### Task 5: Apply `ui.mouse` To Generated Zellij Config
+### Task 7: Apply `ui.mouse` To Generated Zellij Config
 
 **Files:**
 - Modify: `src/layouts.rs`
@@ -582,9 +947,9 @@ git commit -m "feat: apply mouse mode to nomux sessions"
 
 ---
 
-## Phase 5: Make Close Pane Safer
+## Phase 6: Make Close Pane Safer
 
-### Task 6: Stop Presenting Close As A Normal Action
+### Task 8: Stop Presenting Close As A Normal Action
 
 **Files:**
 - Modify: `src/control/render.rs`
@@ -646,9 +1011,9 @@ git commit -m "docs: mark close pane as destructive"
 
 ---
 
-## Phase 6: Validate In Real Terminals
+## Phase 7: Validate In Real Terminals
 
-### Task 7: Extend Manual Validation For Controls And Mouse
+### Task 9: Extend Manual Validation For Controls And Mouse
 
 **Files:**
 - Modify: `scripts/manual/ssh_validation.md`
