@@ -800,6 +800,39 @@ fn palette_exposes_visible_layout_and_focus_actions() {
 }
 
 #[test]
+fn palette_exposes_mouse_help_for_visible_f12_control() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut query = Command::cargo_bin("nomux").unwrap();
+    query
+        .args(["palette", "--query", "mouse"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("help\tmouse\tnomux help terminal"));
+
+    let mut f12_query = Command::cargo_bin("nomux").unwrap();
+    f12_query
+        .args(["palette", "--query", "f12"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("help\tf12 mouse\tnomux help terminal"));
+
+    let mut run = Command::cargo_bin("nomux").unwrap();
+    run.args(["palette", "--run", "mouse"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("Mouse not behaving?"))
+        .stdout(contains("F12 toggles Zellij mouse mode"));
+}
+
+#[test]
 fn contextual_help_terminal_fallbacks_are_discoverable() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();

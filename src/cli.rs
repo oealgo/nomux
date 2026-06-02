@@ -979,6 +979,18 @@ fn palette_entries(config: &Config, sessions: &[WorkspaceSummary]) -> Vec<Palett
             executable: PaletteExecutable::HelpTopic(topic.to_string()),
         });
     }
+    entries.push(PaletteEntry {
+        kind: "help",
+        label: "mouse".to_string(),
+        command: "nomux help terminal".to_string(),
+        executable: PaletteExecutable::HelpTopic("terminal".to_string()),
+    });
+    entries.push(PaletteEntry {
+        kind: "help",
+        label: "f12 mouse".to_string(),
+        command: "nomux help terminal".to_string(),
+        executable: PaletteExecutable::HelpTopic("terminal".to_string()),
+    });
     entries
 }
 
