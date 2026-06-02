@@ -31,8 +31,10 @@ fn release_workflow_runs_tests_before_packaging() {
 
     assert!(workflow.contains("name: Test"));
     assert!(workflow.contains("run: cargo test --locked"));
-    assert!(workflow.contains("needs: test"));
-    assert!(workflow.contains("rustup target add wasm32-wasip1"));
+    assert!(workflow.contains("build-plugin:"));
+    assert!(workflow.contains("name: nomux-app-shell-plugin"));
+    assert!(workflow.contains("name: Download app-shell plugin"));
+    assert!(workflow.contains("needs:\n      - test\n      - build-plugin"));
     assert!(workflow.contains(
         "cargo build --locked --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release"
     ));

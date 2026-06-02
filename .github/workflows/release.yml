@@ -25,9 +25,28 @@ jobs:
       - name: Release gate self-test
         run: scripts/manual/release_gate.sh --self-test
 
+  build-plugin:
+    name: Build app-shell plugin
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+      - name: Build app-shell plugin
+        run: cargo build --locked --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release
+      - name: Upload app-shell plugin
+        uses: actions/upload-artifact@v7
+        with:
+          name: nomux-app-shell-plugin
+          path: plugins/nomux-app-shell/target/wasm32-wasip1/release/nomux_app_shell.wasm
+
   build:
     name: Build ${{ matrix.target }}
-    needs: test
+    needs:
+      - test
+      - build-plugin
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -45,12 +64,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - name: Add WASI target
-        run: rustup target add wasm32-wasip1
+      - name: Download app-shell plugin
+        uses: actions/download-artifact@v8
+        with:
+          name: nomux-app-shell-plugin
+          path: plugin-dist
       - name: Build
         run: cargo build --locked --release --target "${{ matrix.target }}"
-      - name: Build app-shell plugin
-        run: cargo build --locked --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release
       - name: Package
         shell: bash
         run: |
@@ -58,7 +78,7 @@ jobs:
           staging="nomux-${{ matrix.target }}"
           mkdir -p "$staging"
           cp "target/${{ matrix.target }}/release/nomux" "$staging/nomux"
-          cp "plugins/nomux-app-shell/target/wasm32-wasip1/release/nomux_app_shell.wasm" "$staging/nomux_app_shell.wasm"
+          cp "plugin-dist/nomux_app_shell.wasm" "$staging/nomux_app_shell.wasm"
           cp README.md "$staging/README.md"
           tar -czf "${staging}.tar.gz" -C "$staging" nomux nomux_app_shell.wasm README.md
       - name: Upload artifact
