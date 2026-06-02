@@ -400,18 +400,18 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         }
         "actions" => {
             println!("Actions");
-            println!("  nomux action help");
-            println!("  nomux action new-shell");
-            println!("  nomux action split-right");
-            println!("  nomux action split-down");
-            println!("  nomux action resize increase right");
-            println!("  nomux action zoom");
-            println!("  nomux action focus-next");
-            println!("  nomux action focus left");
-            println!("  nomux action close-pane --yes");
-            println!("  F1 help, F2 new pane, F3 split right, F4 split down");
-            println!("  Alt+Arrows focus panes, F7 focus next fallback");
-            println!("  F8 zoom, F10 leave workspace running");
+            println!("Visible controls and command fallbacks");
+            println!("  F1 Help           nomux action help");
+            println!("  F2 New Pane       nomux action new-shell");
+            println!("  F3 Split Right    nomux action split-right");
+            println!("  F4 Split Down     nomux action split-down");
+            println!("  Alt+Arrow Focus   nomux action focus <left|right|up|down>");
+            println!("  F7 Focus Next     nomux action focus-next");
+            println!("  F8 Zoom           nomux action zoom");
+            println!("  Resize Pane       nomux action resize increase right");
+            println!("  F9 Layouts        nomux action layout 2x2");
+            println!("  F10 Leave         Return later with: nomux");
+            println!("  F6 Close Pane     nomux action close-pane --yes");
             println!("  F6 close pane may terminate the command running there");
             println!("  CLI close still requires: nomux action close-pane --yes");
             println!("  F-keys not working? Run `nomux help terminal` for fallbacks.");
@@ -950,6 +950,38 @@ fn action_palette_entries() -> Vec<PaletteEntry> {
             label: "focus-next".to_string(),
             command: "nomux action focus-next".to_string(),
             executable: PaletteExecutable::Action(ActionCommand::FocusNext),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "focus-left".to_string(),
+            command: "nomux action focus left".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Focus {
+                direction: "left".to_string(),
+            }),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "focus-right".to_string(),
+            command: "nomux action focus right".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Focus {
+                direction: "right".to_string(),
+            }),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "focus-up".to_string(),
+            command: "nomux action focus up".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Focus {
+                direction: "up".to_string(),
+            }),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "focus-down".to_string(),
+            command: "nomux action focus down".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Focus {
+                direction: "down".to_string(),
+            }),
         },
         PaletteEntry {
             kind: "action",

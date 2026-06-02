@@ -627,10 +627,10 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .success()
         .stdout(contains("nomux action split-right"))
         .stdout(contains("nomux action resize increase right"))
-        .stdout(contains("F1 help"))
-        .stdout(contains("Alt+Arrows focus panes"))
-        .stdout(contains("F7 focus next fallback"))
-        .stdout(contains("F10 leave workspace running"))
+        .stdout(contains("F1 Help"))
+        .stdout(contains("Alt+Arrow Focus"))
+        .stdout(contains("F7 Focus Next"))
+        .stdout(contains("F10 Leave"))
         .stdout(contains(
             "F6 close pane may terminate the command running there",
         ))
@@ -670,6 +670,64 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .stdout(contains("Alt+1 applies side-by-side"))
         .stdout(contains("nomux action layout 2x1"))
         .stdout(contains("nomux action layout 2x2"));
+}
+
+#[test]
+fn visible_controls_have_cli_and_help_fallbacks() {
+    let mut help = Command::cargo_bin("nomux").unwrap();
+    help.args(["help", "actions"])
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("F1 Help"))
+        .stdout(contains("nomux action help"))
+        .stdout(contains("F2 New Pane"))
+        .stdout(contains("nomux action new-shell"))
+        .stdout(contains("F3 Split Right"))
+        .stdout(contains("nomux action split-right"))
+        .stdout(contains("F4 Split Down"))
+        .stdout(contains("nomux action split-down"))
+        .stdout(contains("Alt+Arrow Focus"))
+        .stdout(contains("nomux action focus <left|right|up|down>"))
+        .stdout(contains("F7 Focus Next"))
+        .stdout(contains("nomux action focus-next"))
+        .stdout(contains("F8 Zoom"))
+        .stdout(contains("nomux action zoom"))
+        .stdout(contains("F9 Layouts"))
+        .stdout(contains("nomux action layout 2x2"))
+        .stdout(contains("F10 Leave"))
+        .stdout(contains("Return later with: nomux"))
+        .stdout(contains("F6 Close Pane"))
+        .stdout(contains("nomux action close-pane --yes"));
+}
+
+#[test]
+fn palette_exposes_visible_layout_and_focus_actions() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut layout = Command::cargo_bin("nomux").unwrap();
+    layout
+        .args(["palette", "--query", "layout"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("nomux action layout 2x2"))
+        .stdout(contains("nomux new --layout grid [name]"));
+
+    let mut focus = Command::cargo_bin("nomux").unwrap();
+    focus
+        .args(["palette", "--query", "focus"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("nomux action focus-next"))
+        .stdout(contains("nomux action focus left"))
+        .stdout(contains("nomux action focus right"))
+        .stdout(contains("nomux action focus up"))
+        .stdout(contains("nomux action focus down"));
 }
 
 #[test]

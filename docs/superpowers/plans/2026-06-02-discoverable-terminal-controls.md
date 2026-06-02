@@ -26,6 +26,9 @@ Problems:
 - `F6 Close` looks as harmless as focus or zoom even though it can terminate the command in the focused pane.
 - `mouse = "auto" | "enabled" | "disabled"` exists in config, but generated Zellij config does not currently apply it.
 - Mouse support can be supported for backend pane interactions, but not for clicking text in the current static action bar.
+- Mouse mode is important context, but it should be shown only when known from
+  explicit config/layout/CLI context; NoMux should not guess live per-client
+  mouse capture state.
 
 ## Mission-Level Product Principles
 
@@ -100,6 +103,8 @@ Supported:
 - Enable or disable Zellij mouse handling from NoMux config using `mouse_mode true` or `mouse_mode false`.
 - Provide a visible keybinding to temporarily toggle mouse mode during a session
   so users can recover normal terminal selection/copy without editing config.
+- Show mouse mode in the action bar when NoMux has explicit context, such as a
+  generated layout/config value or `nomux action bar --mouse on|off`.
 - Prefer click-to-focus behavior when the backend/terminal supports it.
 - Let users resize/select panes using Zellij's native mouse behavior when available.
 - Document that pane borders can usually be dragged to resize when mouse mode is enabled, but this is backend/terminal-dependent.
@@ -110,6 +115,9 @@ Not supported in this phase:
 
 - Clickable NoMux action-bar text. The current bar is static terminal output in a pane; it does not receive mouse click events.
 - A mouse-driven command palette. That requires a Zellij plugin, a persistent TUI pane, or another event receiver.
+- Live detection of per-client mouse capture state. `F12` can toggle it, but
+  NoMux should not claim the current runtime state until a future backend API or
+  event receiver can report it.
 
 References:
 
@@ -137,12 +145,15 @@ constraints are now part of the implementation contract:
   UI behavior: click pane to focus, drag pane borders to resize when supported,
   wheel behavior varies by terminal/application, and NoMux labels are not
   clickable controls.
+- Mouse state rendering must be opt-in/contextual: `--mouse on` and
+  `--mouse off` are acceptable for previews and generated action panes;
+  silently inferring live state from the presence of Zellij is not acceptable.
 - Zellij supports `ToggleMouseMode` as a keybinding action, but the local
   Zellij 0.43.1 CLI does not expose `zellij action toggle-mouse-mode`.
   Therefore temporary mouse toggling is keybinding-only in this plan.
-- Context-aware action bars may only show workspace name and pane count when
-  that data is known from metadata or explicit arguments. They must not pretend
-  to be live pane telemetry.
+- Context-aware action bars may only show workspace name, pane count, and mouse
+  mode when that data is known from metadata, config/layout generation, or
+  explicit arguments. They must not pretend to be live pane telemetry.
 
 ## Target User Flow
 
@@ -1633,14 +1644,21 @@ Bar {
     workspace_name: Option<String>,
     #[arg(long)]
     pane_count: Option<usize>,
+    #[arg(long)]
+    mouse: Option<String>,
 }
 ```
 
 When either context field is passed, call `render_action_bar_with_context`.
 When neither field is passed, keep the current `render_action_bar` behavior.
+Parse `--mouse on|enabled|true` as `Some(true)` and
+`--mouse off|disabled|false` as `Some(false)`. Reject unknown values with a
+clear error that tells the user to use `on` or `off`.
 
 Do not infer live pane count from Zellij in this task. The count is only safe
 when supplied by metadata, a layout generator, or a future event receiver.
+Apply the same rule to mouse state: render it only when supplied by config,
+layout generation, CLI preview arguments, or a future event receiver.
 
 - [ ] **Step 4: Add CLI context test**
 
@@ -1659,14 +1677,31 @@ fn action_bar_accepts_explicit_workspace_context() {
         "dev",
         "--pane-count",
         "3",
+        "--mouse",
+        "on",
     ])
     .env("PATH", "")
     .assert()
     .success()
     .stdout(contains("NoMux dev"))
     .stdout(contains("3 panes"))
+    .stdout(contains("mouse on"))
     .stdout(contains("F1 Help"))
     .stdout(contains("F10 Leave"));
+}
+```
+
+Add a parser guard:
+
+```rust
+#[test]
+fn action_bar_rejects_unknown_mouse_context() {
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "bar", "--mouse", "maybe"])
+        .env("PATH", "")
+        .assert()
+        .failure()
+        .stderr(contains("expected on or off"));
 }
 ```
 
@@ -1675,6 +1710,7 @@ fn action_bar_accepts_explicit_workspace_context() {
 ```bash
 cargo test --test control_executor action_bar_shows_truthful_workspace_context action_bar_does_not_show_unknown_pane_count
 cargo test --test cli_smoke action_bar_accepts_explicit_workspace_context
+cargo test --test cli_smoke action_bar_rejects_unknown_mouse_context
 ```
 
 Expected: pass.

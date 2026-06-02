@@ -343,6 +343,9 @@ Project config can add or override presets through `.nomux/config.toml`.
 
 NoMux-created sessions show an action bar generated from the same action model
 as `nomux action help`.
+`nomux help actions` lists the visible keys beside their CLI fallbacks, so
+users can still act when F-keys, Alt keys, SSH, or a nested multiplexer
+intercepts a shortcut.
 
 For contextual help:
 
