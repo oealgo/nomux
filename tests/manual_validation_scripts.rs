@@ -12,10 +12,26 @@ fn release_workflow_uses_current_macos_intel_runner_label() {
 }
 
 #[test]
-fn release_workflow_opts_into_node24_actions_runtime() {
+fn release_workflow_uses_node24_action_majors() {
     let workflow = fs::read_to_string(".github/workflows/release.yml").unwrap();
 
-    assert!(workflow.contains("FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true"));
+    assert!(workflow.contains("actions/checkout@v5"));
+    assert!(workflow.contains("actions/upload-artifact@v7"));
+    assert!(workflow.contains("actions/download-artifact@v8"));
+    assert!(workflow.contains("softprops/action-gh-release@v3"));
+    assert!(!workflow.contains("actions/checkout@v4"));
+    assert!(!workflow.contains("actions/upload-artifact@v4"));
+    assert!(!workflow.contains("actions/download-artifact@v4"));
+    assert!(!workflow.contains("softprops/action-gh-release@v2"));
+}
+
+#[test]
+fn release_workflow_runs_tests_before_packaging() {
+    let workflow = fs::read_to_string(".github/workflows/release.yml").unwrap();
+
+    assert!(workflow.contains("name: Test"));
+    assert!(workflow.contains("run: cargo test --locked"));
+    assert!(workflow.contains("needs: test"));
 }
 
 #[test]
