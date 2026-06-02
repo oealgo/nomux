@@ -98,6 +98,8 @@ Mouse can be supported in a scoped, honest way.
 Supported:
 
 - Enable or disable Zellij mouse handling from NoMux config using `mouse_mode true` or `mouse_mode false`.
+- Provide a visible keybinding to temporarily toggle mouse mode during a session
+  so users can recover normal terminal selection/copy without editing config.
 - Prefer click-to-focus behavior when the backend/terminal supports it.
 - Let users resize/select panes using Zellij's native mouse behavior when available.
 - Explain that holding Shift lets the terminal handle selection/copy when Zellij mouse mode captures mouse events.
@@ -129,6 +131,9 @@ constraints are now part of the implementation contract:
 - Mouse mode should be implemented only through Zellij `mouse_mode` and
   documented terminal behavior. Clickable NoMux action labels remain out of
   scope until a Zellij plugin or persistent TUI event receiver exists.
+- Zellij supports `ToggleMouseMode` as a keybinding action, but the local
+  Zellij 0.43.1 CLI does not expose `zellij action toggle-mouse-mode`.
+  Therefore temporary mouse toggling is keybinding-only in this plan.
 - Context-aware action bars may only show workspace name and pane count when
   that data is known from metadata or explicit arguments. They must not pretend
   to be live pane telemetry.
@@ -252,6 +257,7 @@ Mouse:
 
 ```text
 Click panes to focus when mouse is enabled and supported by the terminal/backend.
+F12 toggles mouse mode for this Zellij client when copy/selection gets in the way.
 Hold Shift when selecting/copying terminal text.
 ```
 
@@ -272,6 +278,7 @@ separately:
 │                                                         │
 │ Mouse                                                   │
 │ Click panes to focus when mouse is enabled.             │
+│ F12 toggles mouse for this session.                     │
 │ Hold Shift to select/copy terminal text.                │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -352,7 +359,7 @@ These rules apply to every task:
   and validation text in the same task.
 - **Every visible action must have parity.** A visible keybinding must have a
   help row, a CLI fallback, and a palette/search row unless the plan explicitly
-  marks it as keybinding-only, such as `F10 Leave`.
+  marks it as keybinding-only, such as `F10 Leave` or `F12 Toggle Mouse`.
 - **No fake live state.** Do not show pane count, mouse state, workspace name,
   or recovery state unless it comes from metadata, config, explicit CLI input,
   or a documented backend query.
@@ -407,6 +414,7 @@ These are intentionally out of scope for this plan:
 | Zellij KDL syntax differs from the planned examples. | F1/F9/Alt layout bindings fail at runtime. | Validate generated config with real Zellij 0.43.1 during Phase 3/4; adjust KDL syntax while keeping the same user-facing controls. |
 | Function keys or Alt+Arrow do not reach Zellij in SSH or nested mux environments. | Users cannot use the visible shortcuts. | Keep CLI fallbacks in help/palette and validate SSH/nested mux rows before release-ready claims. |
 | Mouse mode interferes with terminal text selection. | Users lose copy/scrollback ergonomics. | Document Shift-selection, support `mouse = "disabled"`, and validate both enabled and disabled modes. |
+| F12 is intercepted by the terminal, OS, SSH client, or nested mux. | Users cannot toggle mouse mode temporarily. | Keep `mouse = "disabled"` as the durable fallback and document Shift-selection; validate F12 separately from general mouse support. |
 | Action labels drift between bar, help, palette, panels, and README. | Discoverability becomes inconsistent. | Use the review checklist after each phase; update tests that assert exact visible labels. |
 | Pane count shown in the bar becomes stale. | Users mistrust the UI. | Only show pane count from explicit input or metadata; omit it when unknown. |
 | Close-pane remains immediately destructive through direct Zellij keybinding. | Users may terminate work accidentally. | Mark it visually as dangerous now; track plugin/TUI confirmation as a future project. |
@@ -442,7 +450,10 @@ Phase 4 is complete when:
 Phase 5 is complete when:
 
 - [ ] `ui.mouse = "auto" | "enabled" | "disabled"` changes generated Zellij `mouse_mode`.
+- [ ] `F12` toggles Zellij mouse mode at runtime with `ToggleMouseMode`.
 - [ ] Help explains click-to-focus as backend/terminal-dependent.
+- [ ] Help explains that `F12` is keybinding-only because Zellij 0.43.1 does
+  not expose a CLI mouse-toggle action.
 - [ ] Help explains Shift-selection for terminal copy.
 
 Phase 6 is complete when:
@@ -1311,6 +1322,15 @@ fn zellij_config_can_disable_mouse() {
     let config = std::fs::read_to_string(config_path).unwrap();
     assert!(config.contains("mouse_mode false"));
 }
+
+#[test]
+fn zellij_config_binds_f12_to_toggle_mouse_mode() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Auto).unwrap();
+    let config = std::fs::read_to_string(config_path).unwrap();
+    assert!(config.contains("bind \"F12\" { ToggleMouseMode; }"));
+}
 ```
 
 Run:
@@ -1351,12 +1371,14 @@ Include in generated KDL:
 
 ```kdl
 mouse_mode true
+bind "F12" { ToggleMouseMode; }
 ```
 
 or:
 
 ```kdl
 mouse_mode false
+bind "F12" { ToggleMouseMode; }
 ```
 
 - [ ] **Step 4: Update help/docs**
@@ -1364,7 +1386,14 @@ mouse_mode false
 README text:
 
 ```text
-Mouse: when enabled, Zellij can handle pane focus/resize with the mouse in terminals that support it. Hold Shift when selecting or copying terminal text. NoMux action-bar labels are not clickable yet.
+Mouse: when enabled, Zellij can handle pane focus/resize with the mouse in terminals that support it. Press F12 to toggle mouse mode temporarily if selection/copy gets in the way. Hold Shift when selecting or copying terminal text. NoMux action-bar labels are not clickable yet.
+```
+
+In `nomux help terminal`, include:
+
+```rust
+println!("  F12 toggles Zellij mouse mode for this client.");
+println!("  This is keybinding-only; Zellij 0.43.1 has no `zellij action toggle-mouse-mode` CLI fallback.");
 ```
 
 - [ ] **Step 5: Run focused tests**
@@ -1372,6 +1401,7 @@ Mouse: when enabled, Zellij can handle pane focus/resize with the mouse in termi
 ```bash
 cargo test --test layout_resolution
 cargo test --test cli_smoke action_bar_remains_keyboard_first_when_mouse_is_disabled
+cargo test --test cli_smoke contextual_help_terminal_fallbacks_are_discoverable
 ```
 
 Expected: pass.
@@ -1878,6 +1908,7 @@ Alt+Arrow focus
 F1 help
 F9 layout menu
 Mouse focus when enabled
+F12 mouse toggle
 Shift-copy with mouse enabled
 Mouse disabled copy behavior
 No-color rendering
@@ -1899,13 +1930,15 @@ Add instructions:
 5. Press F1 and confirm help opens without losing the workspace.
 6. Press F9 and confirm the layout menu is readable.
 7. With `mouse = "enabled"`, click panes and record whether focus changes.
-8. Hold Shift and select text to confirm terminal copy still works.
-9. With `mouse = "disabled"`, confirm normal terminal text selection works.
-10. Run `NO_COLOR=1 nomux action bar --width 80` and confirm the output is understandable.
-11. Run `nomux action bar --width 40 --ascii` and confirm the small fallback still shows help/leave.
-12. Confirm `nomux help actions` gives a CLI fallback for each visible key.
-13. Run a saved command, close its pane, and confirm `nomux command history` gives the user a recovery clue.
-14. Detach/leave and confirm the user can understand how to reconnect with `nomux`.
+8. Press F12 and confirm mouse capture toggles for the current client.
+9. Press F12 again and confirm mouse behavior returns.
+10. Hold Shift and select text to confirm terminal copy still works.
+11. With `mouse = "disabled"`, confirm normal terminal text selection works.
+12. Run `NO_COLOR=1 nomux action bar --width 80` and confirm the output is understandable.
+13. Run `nomux action bar --width 40 --ascii` and confirm the small fallback still shows help/leave.
+14. Confirm `nomux help actions` gives a CLI fallback for each visible key.
+15. Run a saved command, close its pane, and confirm `nomux command history` gives the user a recovery clue.
+16. Detach/leave and confirm the user can understand how to reconnect with `nomux`.
 ```
 
 - [ ] **Step 3: Run release gate self-test**
@@ -1961,7 +1994,7 @@ Then complete the human-attached validation rows for Linux/macOS local terminals
 
 ## Self-Review
 
-- Spec coverage: Covers clearer controls, visual panels, first-run onboarding, 2-pane and 4-pane layouts, pane selection, mouse support, close-pane safety, live context, command fallback parity, recovery guidance, accessibility modes, docs, and validation.
+- Spec coverage: Covers clearer controls, visual panels, first-run onboarding, 2-pane and 4-pane layouts, pane selection, mouse startup config, temporary F12 mouse toggle, close-pane safety, live context, command fallback parity, recovery guidance, accessibility modes, docs, and validation.
 - Placeholder scan: No placeholder sections remain; each phase has concrete files, tests, and commands.
 - Type consistency: Existing names are preserved where known: `MouseMode`, `materialize_zellij_config`, `render_action_bar`, `ActionCommand`, `SplitDirection`, `PaneDirection`.
 - Risk: `F1` help and `F9` layout menu use Zellij `Run`/`OverrideLayout` behavior and must be validated against the installed Zellij version. If KDL syntax differs, keep the user-facing model but adjust generated KDL to the version-supported form.
