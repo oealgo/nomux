@@ -3,7 +3,7 @@ use crate::{
     metadata::{PaneKind, PaneMetadata},
     paths::NomuxPaths,
 };
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuiltinLayout {
@@ -316,10 +316,7 @@ pub fn materialize_zellij_config(paths: &NomuxPaths, mouse: MouseMode) -> anyhow
     Ok(config_path)
 }
 
-fn zellij_config(quick: &QuickLayoutPaths, mouse: MouseMode) -> String {
-    let side_by_side = kdl_string(&quick.side_by_side);
-    let stacked = kdl_string(&quick.stacked);
-    let grid = kdl_string(&quick.grid);
+fn zellij_config(_quick: &QuickLayoutPaths, mouse: MouseMode) -> String {
     let mouse_mode = zellij_mouse_value(mouse);
 
     format!(
@@ -356,20 +353,17 @@ keybinds {{
         bind "Alt Up" {{ MoveFocus "Up"; }}
         bind "Alt Down" {{ MoveFocus "Down"; }}
         bind "Alt 1" {{
-            Run "zellij" "action" "override-layout" "{side_by_side}" "--retain-existing-terminal-panes" "--apply-only-to-active-tab" {{
-                close_on_exit true
+            Run "sh" "-lc" "nomux action --workspace \"$ZELLIJ_SESSION_NAME\" layout 2x1" {{
                 name "NoMux Layout 2x1"
             }}
         }}
         bind "Alt 2" {{
-            Run "zellij" "action" "override-layout" "{stacked}" "--retain-existing-terminal-panes" "--apply-only-to-active-tab" {{
-                close_on_exit true
+            Run "sh" "-lc" "nomux action --workspace \"$ZELLIJ_SESSION_NAME\" layout 1x2" {{
                 name "NoMux Layout 1x2"
             }}
         }}
         bind "Alt 4" {{
-            Run "zellij" "action" "override-layout" "{grid}" "--retain-existing-terminal-panes" "--apply-only-to-active-tab" {{
-                close_on_exit true
+            Run "sh" "-lc" "nomux action --workspace \"$ZELLIJ_SESSION_NAME\" layout 2x2" {{
                 name "NoMux Layout 2x2"
             }}
         }}
@@ -389,11 +383,4 @@ fn zellij_mouse_value(mouse: MouseMode) -> &'static str {
 
 fn quick_layout(template: &str) -> String {
     template.replace("__NOMUX_ACTION_BAR__", QUICK_ACTION_BAR)
-}
-
-fn kdl_string(path: &Path) -> String {
-    path.display()
-        .to_string()
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
 }

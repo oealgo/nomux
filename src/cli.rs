@@ -491,7 +491,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux new --layout grid --detach");
             println!("  nomux start monitor --detach");
             println!("  F9 opens layout help inside a workspace");
-            println!("  Alt+1 applies side-by-side, Alt+2 stacked, Alt+4 grid");
+            println!("  Alt+1 applies side-by-side, Alt+2 stacked, Alt+4 grid when Zellij supports runtime layout override");
             println!("  nomux action layout 2x1");
             println!("  nomux action layout 1x2");
             println!("  nomux action layout 2x2");

@@ -909,6 +909,10 @@ fn layout_action_applies_quick_layout_to_active_tab() {
         .env("PATH", fake_zellij.path())
         .env("ZELLIJ", "0")
         .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .env(
+            "NOMUX_FAKE_ZELLIJ_ACTION_HELP",
+            "SUBCOMMANDS:\n    override-layout\n",
+        )
         .assert()
         .success()
         .stdout(contains("Applied layout 2x2 to running"));
@@ -918,6 +922,39 @@ fn layout_action_applies_quick_layout_to_active_tab() {
     assert!(log.contains("quick-2x2.kdl"));
     assert!(log.contains("--retain-existing-terminal-panes"));
     assert!(log.contains("--apply-only-to-active-tab"));
+}
+
+#[test]
+fn layout_action_explains_when_zellij_cannot_override_layouts() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "--workspace", "running", "layout", "2x2"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .failure()
+        .stderr(contains(
+            "this Zellij version does not support runtime layout override",
+        ))
+        .stderr(contains("nomux action layouts"))
+        .stderr(contains("upgrade Zellij"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action --help"));
+    assert!(!log.contains("action override-layout"));
 }
 
 #[test]
@@ -1766,7 +1803,7 @@ fn fake_zellij_dir_with_log(list_sessions_output: Option<&str>) -> tempfile::Tem
     std::fs::write(
         &binary,
         format!(
-            "#!/bin/sh\nif [ -n \"$NOMUX_FAKE_ZELLIJ_LOG\" ]; then\n  printf '%s\\n' \"$*\" >> \"$NOMUX_FAKE_ZELLIJ_LOG\"\nfi\nif [ \"$1\" = \"--config\" ]; then\n  shift 2\nfi\nif [ \"$1\" = \"list-sessions\" ]; then\n  printf '%s' '{}'\n  exit 0\nfi\nexit 0\n",
+            "#!/bin/sh\nif [ -n \"$NOMUX_FAKE_ZELLIJ_LOG\" ]; then\n  printf '%s\\n' \"$*\" >> \"$NOMUX_FAKE_ZELLIJ_LOG\"\nfi\nif [ \"$1\" = \"--config\" ]; then\n  shift 2\nfi\nif [ \"$1\" = \"list-sessions\" ]; then\n  printf '%s' '{}'\n  exit 0\nfi\nif [ \"$1\" = \"action\" ] && [ \"$2\" = \"--help\" ]; then\n  printf '%s' \"$NOMUX_FAKE_ZELLIJ_ACTION_HELP\"\n  exit 0\nfi\nexit 0\n",
             output
         ),
     )

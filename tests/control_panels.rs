@@ -23,11 +23,12 @@ fn layout_panel_uses_boxed_unicode_layout() {
     let panel = render_layout_panel(PanelGlyphMode::Unicode);
 
     assert!(panel.contains("┌ NoMux Layouts"));
-    assert!(panel.contains("Apply a layout"));
+    assert!(panel.contains("Try a runtime layout"));
     assert!(panel.contains("Alt+1  Side by side"));
     assert!(panel.contains("Alt+2  Stacked"));
     assert!(panel.contains("Alt+4  Grid"));
     assert!(panel.contains("nomux action layout 2x2"));
+    assert!(panel.contains("Needs Zellij override support"));
     assert!(panel.contains("Esc Cancel"));
 }
 

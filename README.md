@@ -206,8 +206,9 @@ nomux layout preview dev
 ```
 
 Inside a workspace, `F9` opens the layout help panel. `Alt+1`, `Alt+2`, and
-`Alt+4` apply side-by-side, stacked, and grid layouts. If those keys do not
-arrive in your terminal, use the CLI fallback:
+`Alt+4` try to apply side-by-side, stacked, and grid layouts when the installed
+Zellij supports runtime layout override. If those keys do not arrive in your
+terminal, use the CLI fallback:
 
 ```bash
 nomux action layout 2x1
@@ -371,11 +372,14 @@ Default in-session keys:
 - `F7`: focus next pane,
 - `F8`: zoom/unzoom focused pane,
 - `F9`: layout help panel,
-- `Alt+1` / `Alt+2` / `Alt+4`: apply side-by-side, stacked, or grid layouts,
+- `Alt+1` / `Alt+2` / `Alt+4`: try side-by-side, stacked, or grid layouts when
+  Zellij supports runtime layout override,
 - `Alt+Arrow`: focus a pane by direction,
 - `F10`: leave the workspace running.
 
-The same layout actions are available from the shell:
+The same layout attempts are available from the shell. On Zellij versions
+without runtime layout override, NoMux prints a clear unsupported-version
+message instead of pretending the layout changed:
 
 ```bash
 nomux action layout 2x1

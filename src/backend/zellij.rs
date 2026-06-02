@@ -128,6 +128,12 @@ impl ZellijBackend {
     }
 
     pub fn override_active_tab_layout(&self, _session: &str, layout: &Path) -> anyhow::Result<()> {
+        if !self.supports_override_layout()? {
+            anyhow::bail!(
+                "this Zellij version does not support runtime layout override; use `nomux action layouts` for layout help, `zellij action next-swap-layout` where swap layouts are configured, or upgrade Zellij"
+            );
+        }
+
         let status = self
             .command()
             .args([
@@ -142,6 +148,14 @@ impl ZellijBackend {
             anyhow::bail!("zellij action override-layout exited with {status}");
         }
         Ok(())
+    }
+
+    fn supports_override_layout(&self) -> anyhow::Result<bool> {
+        let output = self.command().args(["action", "--help"]).output()?;
+        if !output.status.success() {
+            anyhow::bail!("zellij action --help exited with {}", output.status);
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).contains("override-layout"))
     }
 
     fn command(&self) -> Command {

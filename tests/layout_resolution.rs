@@ -108,9 +108,6 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
     assert!(config.contains("bind \"F8\" { ToggleFocusFullscreen; }"));
     assert!(config.contains("bind \"F9\""));
     assert!(config.contains("NoMux Layouts"));
-    assert!(config.contains("quick-2x1.kdl"));
-    assert!(config.contains("quick-1x2.kdl"));
-    assert!(config.contains("quick-2x2.kdl"));
     assert!(config.contains("bind \"Alt Left\" { MoveFocus \"Left\"; }"));
     assert!(config.contains("bind \"Alt Right\" { MoveFocus \"Right\"; }"));
     assert!(config.contains("bind \"Alt Up\" { MoveFocus \"Up\"; }"));
@@ -118,10 +115,9 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
     assert!(config.contains("bind \"Alt 1\""));
     assert!(config.contains("bind \"Alt 2\""));
     assert!(config.contains("bind \"Alt 4\""));
-    assert!(config.contains("Run \"zellij\" \"action\" \"override-layout\""));
-    assert!(config.contains("\"--retain-existing-terminal-panes\""));
-    assert!(config.contains("\"--apply-only-to-active-tab\""));
-    assert!(config.contains("close_on_exit true"));
+    assert!(config.contains("nomux action --workspace \\\"$ZELLIJ_SESSION_NAME\\\" layout 2x1"));
+    assert!(config.contains("nomux action --workspace \\\"$ZELLIJ_SESSION_NAME\\\" layout 1x2"));
+    assert!(config.contains("nomux action --workspace \\\"$ZELLIJ_SESSION_NAME\\\" layout 2x2"));
     assert!(config.contains("NoMux Layout 2x1"));
     assert!(!config.contains("OverrideLayout"));
     assert!(config.contains("bind \"F10\" { Detach; }"));

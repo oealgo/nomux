@@ -51,26 +51,28 @@ pub fn render_layout_panel(glyphs: PanelGlyphMode) -> String {
     match glyphs {
         PanelGlyphMode::Unicode => [
             "┌ NoMux Layouts ─────────────────────┐",
-            "│ Apply a layout                     │",
+            "│ Try a runtime layout               │",
             "│                                    │",
             "│ Alt+1  Side by side  2 panes       │",
             "│ Alt+2  Stacked       2 panes       │",
             "│ Alt+4  Grid          4 panes       │",
             "│                                    │",
             "│ CLI: nomux action layout 2x2       │",
+            "│ Needs Zellij override support      │",
             "│ Esc Cancel                         │",
             "└────────────────────────────────────┘",
         ]
         .join("\n"),
         PanelGlyphMode::Ascii => [
             "+ NoMux Layouts --------------------+",
-            "| Apply a layout                    |",
+            "| Try a runtime layout              |",
             "|                                   |",
             "| Alt+1  Side by side  2 panes      |",
             "| Alt+2  Stacked       2 panes      |",
             "| Alt+4  Grid          4 panes      |",
             "|                                   |",
             "| CLI: nomux action layout 2x2      |",
+            "| Needs Zellij override support     |",
             "| Esc Cancel                        |",
             "+-----------------------------------+",
         ]
