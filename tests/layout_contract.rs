@@ -7,7 +7,7 @@ fn built_in_layouts_show_nomux_action_help_pane() {
         assert!(layout.contains("nomux action bar"), "{layout_name}");
         assert!(layout.contains("F3 Split Right"), "{layout_name}");
         assert!(layout.contains("F4 Split Down"), "{layout_name}");
-        assert!(layout.contains("F6 Close"), "{layout_name}");
+        assert!(layout.contains("F6 Close Pane..."), "{layout_name}");
         assert!(layout.contains("F8 Zoom"), "{layout_name}");
         assert!(layout.contains("F12 Mouse"), "{layout_name}");
         assert!(layout.contains("F10 Leave"), "{layout_name}");

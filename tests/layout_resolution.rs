@@ -68,6 +68,8 @@ fn quick_layouts_are_materialized_into_nomux_home() {
     let grid = std::fs::read_to_string(&quick.grid).unwrap();
     assert!(grid.contains("pane split_direction=\"vertical\""));
     assert!(grid.contains("pane split_direction=\"horizontal\""));
+    assert!(grid.contains("F6 Close Pane..."));
+    assert!(!grid.contains("F6 Close |"));
 }
 
 #[test]

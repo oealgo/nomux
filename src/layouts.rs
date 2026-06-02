@@ -188,7 +188,7 @@ pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
 }
 "#;
 
-const QUICK_ACTION_BAR: &str = r#"if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\n' 'NoMux: F2 New Pane | F3 Split Right | F4 Split Down | F7 Focus Next | F10 Leave' 'More: F6 Close | F8 Zoom | F12 Mouse' 'F1/F9 require nomux in PATH.'; fi; tail -f /dev/null"#;
+const QUICK_ACTION_BAR: &str = r#"if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\n' 'NoMux: F2 New Pane | F3 Split Right | F4 Split Down | F7 Focus Next | F10 Leave' 'More: F6 Close Pane... | F8 Zoom | F12 Mouse' 'F1/F9 require nomux in PATH.'; fi; tail -f /dev/null"#;
 
 const QUICK_2X1_LAYOUT: &str = r#"layout {
     pane split_direction="vertical" {

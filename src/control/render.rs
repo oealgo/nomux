@@ -153,7 +153,7 @@ fn secondary_controls(actions: &[ActionLabel]) -> Vec<&'static str> {
 fn secondary_label(label: &str) -> Option<&'static str> {
     match label {
         "Help" => Some("F1 Help"),
-        "Close pane" => Some("F6 Close"),
+        "Close pane" => Some("F6 Close Pane..."),
         "Zoom pane" => Some("F8 Zoom"),
         _ => None,
     }

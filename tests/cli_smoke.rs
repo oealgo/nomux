@@ -939,7 +939,7 @@ fn default_action_bar_surfaces_secondary_controls_without_overflow() {
         "F2 New Pane",
         "F3 Split Right",
         "F4 Split Down",
-        "F6 Close",
+        "F6 Close Pane...",
         "F7 Focus Next",
         "F8 Zoom",
         "F9 Layouts",
@@ -952,6 +952,18 @@ fn default_action_bar_surfaces_secondary_controls_without_overflow() {
         .lines()
         .filter(|line| line.starts_with("NoMux") || line.starts_with("More"))
         .all(|line| line.chars().count() <= 80));
+}
+
+#[test]
+fn screenshot_asset_uses_current_visible_control_labels() {
+    let screenshot = include_str!("../docs/assets/nomux-screenshot.svg");
+
+    assert!(screenshot.contains("F2 New Pane"));
+    assert!(screenshot.contains("F6 Close Pane..."));
+    assert!(screenshot.contains("F10 Leave"));
+    assert!(!screenshot.contains("F2 New  "));
+    assert!(!screenshot.contains("F6 Close  "));
+    assert!(!screenshot.contains("F10 Detach"));
 }
 
 #[test]

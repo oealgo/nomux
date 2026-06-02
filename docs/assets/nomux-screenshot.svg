@@ -36,6 +36,7 @@
     <text x="64" y="548" fill="#8fa3b5">New:</text>
     <text x="170" y="548" fill="#d7e1ea">nomux new app</text>
     <text x="64" y="592" fill="#8fa3b5">Inside a workspace:</text>
-    <text x="330" y="592" fill="#d7e1ea">F2 New  F3 Split Right  F4 Split Down  F6 Close  F10 Detach</text>
+    <text x="330" y="592" fill="#d7e1ea">F2 New Pane  F3 Split Right  F4 Split Down</text>
+    <text x="330" y="628" fill="#d7e1ea">F6 Close Pane...  F10 Leave</text>
   </g>
 </svg>

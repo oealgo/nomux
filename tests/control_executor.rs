@@ -249,7 +249,7 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
         "F2 New Pane",
         "F3 Split Right",
         "F4 Split Down",
-        "F6 Close",
+        "F6 Close Pane...",
         "F7 Focus Next",
         "F8 Zoom",
         "F9 Layouts",

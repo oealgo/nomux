@@ -113,7 +113,7 @@ function keys:
 
 ```text
 NoMux: F2 New Pane   F3 Split Right   F4 Split Down   F7 Focus Next   F10 Leave
-More:  F1 Help       F6 Close         F8 Zoom          F9 Layouts      F12 Mouse
+More:  F1 Help       F6 Close Pane... F8 Zoom          F9 Layouts      F12 Mouse
 ```
 
 Need help from anywhere:
