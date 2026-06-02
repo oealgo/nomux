@@ -3,6 +3,15 @@ use predicates::str::contains;
 use std::fs;
 
 #[test]
+fn release_workflow_uses_current_macos_intel_runner_label() {
+    let workflow = fs::read_to_string(".github/workflows/release.yml").unwrap();
+
+    assert!(workflow.contains("target: x86_64-apple-darwin"));
+    assert!(workflow.contains("os: macos-15-intel"));
+    assert!(!workflow.contains("os: macos-13"));
+}
+
+#[test]
 fn install_script_dry_run_documents_one_command_install_path() {
     let mut cmd = Command::new("sh");
     cmd.args(["install.sh", "--dry-run"])
