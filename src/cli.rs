@@ -1304,6 +1304,7 @@ fn run_action(
 
     ensure_attached_zellij_client()?;
     let metadata = manager.running_workspace(workspace)?;
+    ensure_current_zellij_session_matches(&metadata)?;
     if let ActionCommand::Layout { shape } = command {
         let layout_path = quick_layout_path(paths, &shape)?;
         backend.override_active_tab_layout(&metadata.backend_session, &layout_path)?;
@@ -1381,6 +1382,24 @@ fn ensure_attached_zellij_client() -> Result<()> {
             "pane actions must be run inside an attached Zellij client; use `nomux attach <workspace>` first"
         )
     }
+}
+
+fn ensure_current_zellij_session_matches(
+    metadata: &nomux::metadata::WorkspaceMetadata,
+) -> Result<()> {
+    let Some(current) = std::env::var_os("ZELLIJ_SESSION_NAME") else {
+        return Ok(());
+    };
+    let current = current.to_string_lossy();
+    if current == metadata.backend_session {
+        return Ok(());
+    }
+    anyhow::bail!(
+        "current Zellij session is {current}, but selected workspace {} uses {}; run this command inside the selected workspace or attach it with `nomux attach {}`",
+        metadata.display_name,
+        metadata.backend_session,
+        metadata.display_name
+    )
 }
 
 fn print_action_labels(actions: &[nomux::control::actions::ActionLabel]) {
