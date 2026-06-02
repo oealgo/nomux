@@ -252,6 +252,37 @@ fn validation_report_append_log_writes_requested_file() {
 }
 
 #[test]
+fn interactive_validation_self_test_documents_human_scope() {
+    let mut cmd = Command::new("scripts/manual/interactive_validation.sh");
+    cmd.arg("--self-test")
+        .assert()
+        .success()
+        .stdout(contains("interactive_validation self-test ok"))
+        .stdout(contains("human-attached terminal validation"))
+        .stdout(contains("does not mark matrix rows as pass"));
+}
+
+#[test]
+fn interactive_validation_dry_run_guides_required_row() {
+    let mut cmd = Command::new("scripts/manual/interactive_validation.sh");
+    cmd.args([
+        "--dry-run",
+        "--label",
+        "Linux local terminal",
+        "--nomux-bin",
+        "target/debug/nomux",
+    ])
+    .assert()
+    .success()
+    .stdout(contains("Interactive NoMux validation"))
+    .stdout(contains("label=Linux local terminal"))
+    .stdout(contains("scripts/manual/validation_report.sh --label 'Linux local terminal' --nomux-bin target/debug/nomux --append-log"))
+    .stdout(contains("scripts/manual/ssh_validation.md"))
+    .stdout(contains("scripts/manual/apply_validation_result.py --label 'Linux local terminal' --anchor <anchor>"))
+    .stdout(contains("scripts/manual/release_gate.sh"));
+}
+
+#[test]
 fn preflight_validation_self_test_documents_required_checks() {
     let mut cmd = Command::new("scripts/manual/preflight_validation.sh");
     cmd.arg("--self-test")
@@ -278,6 +309,7 @@ fn preflight_validation_dry_run_lists_local_and_optional_ssh_checks() {
     .stdout(contains("scripts/manual/nested_mux_smoke.py"))
     .stdout(contains("scripts/manual/pty_small_terminal_smoke.py"))
     .stdout(contains("scripts/manual/validation_report.sh --self-test"))
+    .stdout(contains("scripts/manual/interactive_validation.sh --self-test"))
     .stdout(contains(
         "scripts/manual/apply_validation_result.py --self-test",
     ))

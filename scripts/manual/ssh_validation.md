@@ -86,6 +86,13 @@ target/debug/nomux doctor
 scripts/manual/validation_report.sh --label "<environment name>" --append-log
 ```
 
+For a guided wrapper that prints this order and the final apply/gate commands,
+run:
+
+```bash
+scripts/manual/interactive_validation.sh --label "<environment name>"
+```
+
 ## Local Interactive Terminal
 
 This section covers local terminal rows such as `Linux local terminal`,

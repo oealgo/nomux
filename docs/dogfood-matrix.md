@@ -22,6 +22,13 @@ match required matrix rows:
 scripts/manual/validation_report.sh --label "<environment name>" --append-log
 ```
 
+Or run the wrapper below from the real target terminal to append the same
+template and print the follow-up commands in order:
+
+```bash
+scripts/manual/interactive_validation.sh --label "<environment name>"
+```
+
 Then use `scripts/manual/ssh_validation.md` for the interactive checklist and
 replace every generated `TODO` in `docs/validation-log.md` with pass/fail,
 exact output, confusion found, and release impact. The generated report includes
