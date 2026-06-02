@@ -12,6 +12,13 @@ fn release_workflow_uses_current_macos_intel_runner_label() {
 }
 
 #[test]
+fn release_workflow_opts_into_node24_actions_runtime() {
+    let workflow = fs::read_to_string(".github/workflows/release.yml").unwrap();
+
+    assert!(workflow.contains("FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true"));
+}
+
+#[test]
 fn install_script_dry_run_documents_one_command_install_path() {
     let mut cmd = Command::new("sh");
     cmd.args(["install.sh", "--dry-run"])
