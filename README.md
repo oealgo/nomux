@@ -96,7 +96,7 @@ Inside a NoMux-created workspace, visible actions are available through
 function keys:
 
 ```text
-F2 New pane   F3 Split right   F4 Split down   F6 Close   F10 Detach
+F2 New Pane   F3 Split Right   F4 Split Down   F6 Close Pane   F10 Leave
 ```
 
 Need help from anywhere:
@@ -126,10 +126,10 @@ workspaces, and it writes metadata under `NOMUX_HOME` or the platform data
 directory. It uses `zellij` from `PATH`.
 
 NoMux-created sessions use a generated Zellij config with visible F-key
-bindings for common actions, including `F10` detach. The CLI command
-`nomux action detach` intentionally reports unsupported because Zellij 0.43.1
-does not expose detach through `zellij action`; press `F10` in a NoMux-created
-session instead.
+bindings for common actions, including `F10 Leave` to leave the workspace
+running. The CLI command `nomux action detach` intentionally reports unsupported
+because Zellij 0.43.1 does not expose detach through `zellij action`; press
+`F10` in a NoMux-created session instead.
 
 ## Workspaces
 
@@ -340,7 +340,7 @@ Default in-session keys:
 - `F6`: close focused pane,
 - `F7`: focus next pane,
 - `F8`: zoom/unzoom focused pane,
-- `F10`: detach.
+- `F10`: leave the workspace running.
 
 Mouse support is optional. The current action bar is keyboard-first; it does
 not expose clickable actions until a reliable in-session event receiver exists.
@@ -385,7 +385,8 @@ commands in `sh -lc`.
 attached client context, so they must be run from inside an attached NoMux
 session.
 
-Detach is available as the visible `F10` binding in NoMux-created sessions.
+Leaving is available as the visible `F10` binding in NoMux-created sessions.
+It detaches from Zellij while the workspace keeps running.
 `nomux action detach` intentionally reports unsupported because Zellij 0.43.1
 does not expose detach through `zellij action`.
 

@@ -687,19 +687,19 @@ fn action_help_prints_discoverable_operations() {
 fn action_bar_renders_discoverable_actions() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();
-    cmd.args(["action", "bar", "--width", "80"])
+    cmd.args(["action", "bar", "--width", "180"])
         .env("NOMUX_HOME", home.path())
         .env("PATH", "")
         .assert()
         .success()
         .stdout(contains("NoMux"))
-        .stdout(contains("F3 R"))
-        .stdout(contains("F4 D"))
-        .stdout(contains("F5 Ren"))
-        .stdout(contains("F7 Next"))
+        .stdout(contains("F3 Split Right"))
+        .stdout(contains("F4 Split Down"))
+        .stdout(contains("F5 Rename"))
+        .stdout(contains("F7 Focus Next"))
         .stdout(contains("F8 Zoom"))
-        .stdout(contains("F6 Close"))
-        .stdout(contains("F10 Detach"))
+        .stdout(contains("F6 Close Pane"))
+        .stdout(contains("F10 Leave"))
         .stdout(contains("nomux action help"));
 }
 
@@ -796,8 +796,13 @@ fn action_bar_remains_keyboard_first_when_mouse_is_disabled() {
         .env("PATH", "")
         .assert()
         .success()
-        .stdout(contains("F2 New"))
-        .stdout(contains("F10 Detach"))
+        .stdout(contains("F2 New Pane"))
+        .stdout(contains("F3 Split Right"))
+        .stdout(contains("F4 Split Down"))
+        .stdout(contains("F10 Leave"))
+        .stdout(contains("F3 R").not())
+        .stdout(contains("F4 D").not())
+        .stdout(contains("F5 Ren").not())
         .stdout(contains("click").not());
 }
 

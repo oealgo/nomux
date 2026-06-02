@@ -26,35 +26,37 @@ pub fn render_action_bar(actions: &[ActionLabel], width: usize, glyphs: GlyphMod
         return full;
     }
 
-    let priority = [
+    let important = [
         "New shell",
         "Split right",
         "Split down",
-        "Rename pane",
         "Focus next",
-        "Zoom pane",
-        "Close pane",
         "Detach",
     ];
-    let mut priority_parts = Vec::new();
-    for label in priority {
+    let mut compact_parts = Vec::new();
+    for label in important {
         if actions.iter().any(|action| action.label == label) {
-            priority_parts.push(short_label(label).to_string());
+            compact_parts.push(short_label(label).to_string());
         }
     }
-    let priority_bar = format!("{prefix}: {}", priority_parts.join(separator));
-    if priority_bar.chars().count() <= width {
-        return priority_bar;
+    let compact_bar = format!("{prefix}: {}", compact_parts.join(separator));
+    if compact_bar.chars().count() <= width {
+        return compact_bar;
     }
 
-    let compact = format!("{prefix}{separator}F10{separator}Help");
-    if compact.chars().count() <= width {
-        return compact;
+    let help_leave = format!("{prefix}{separator}F1 Help{separator}F10 Leave");
+    if help_leave.chars().count() <= width {
+        return help_leave;
     }
 
-    let minimal_detach = "F10";
-    if minimal_detach.chars().count() <= width {
-        return minimal_detach.to_string();
+    let minimal_leave = format!("{prefix}{separator}F10 Leave");
+    if minimal_leave.chars().count() <= width {
+        return minimal_leave;
+    }
+
+    let bare_leave = "F10";
+    if bare_leave.chars().count() <= width {
+        return bare_leave.to_string();
     }
 
     "NoMux".chars().take(width).collect()
@@ -62,16 +64,16 @@ pub fn render_action_bar(actions: &[ActionLabel], width: usize, glyphs: GlyphMod
 
 fn short_label(label: &str) -> &str {
     match label {
-        "New shell" => "F2 New",
-        "Split right" => "F3 R",
-        "Split down" => "F4 D",
-        "Focus next" => "F7 Next",
+        "New shell" => "F2 New Pane",
+        "Split right" => "F3 Split Right",
+        "Split down" => "F4 Split Down",
+        "Focus next" => "F7 Focus Next",
         "Zoom pane" => "F8 Zoom",
         "Resize pane" => "Resize",
-        "Close pane" => "F6 Close",
-        "Rename pane" => "F5 Ren",
-        "Detach" => "F10 Detach",
-        "Help" => "Help pane",
+        "Close pane" => "F6 Close Pane",
+        "Rename pane" => "F5 Rename",
+        "Detach" => "F10 Leave",
+        "Help" => "F1 Help",
         other => other,
     }
 }

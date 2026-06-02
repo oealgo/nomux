@@ -231,23 +231,31 @@ fn unsupported_detach_is_reported_without_pretending_success() {
 fn action_bar_shortens_to_fit_width_and_ascii_mode() {
     let actions = nomux::control::actions::essential_actions();
 
-    let wide = render_action_bar(&actions, 120, GlyphMode::Unicode);
-    assert!(wide.contains("F3 R"));
+    let wide = render_action_bar(&actions, 180, GlyphMode::Unicode);
+    assert!(wide.contains("F3 Split Right"));
+    assert!(wide.contains("F4 Split Down"));
+    assert!(wide.contains("F5 Rename"));
+    assert!(wide.contains("F10 Leave"));
+    assert!(!wide.contains("F3 R"));
+    assert!(!wide.contains("F4 D"));
+    assert!(!wide.contains("F5 Ren •"));
+    assert!(!wide.contains("F10 Detach"));
 
     let default_width = render_action_bar(&actions, 80, GlyphMode::Unicode);
     assert!(default_width.chars().count() <= 80);
     for label in [
-        "F2 New",
-        "F3 R",
-        "F4 D",
-        "F5 Ren",
-        "F7 Next",
-        "F8 Zoom",
-        "F6 Close",
-        "F10 Detach",
+        "F2 New Pane",
+        "F3 Split Right",
+        "F4 Split Down",
+        "F7 Focus Next",
+        "F10 Leave",
     ] {
         assert!(default_width.contains(label), "missing {label}");
     }
+    assert!(!default_width.contains("F3 R"));
+    assert!(!default_width.contains("F4 D"));
+    assert!(!default_width.contains("F5 Ren"));
+    assert!(!default_width.contains("F10 Detach"));
 
     let narrow = render_action_bar(&actions, 20, GlyphMode::Ascii);
     assert!(narrow.chars().count() <= 20);

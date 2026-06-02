@@ -390,8 +390,8 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux action focus-next");
             println!("  nomux action focus left");
             println!("  nomux action close-pane --yes");
-            println!("  F2 new, F3 split right, F4 split down, F5 rename, F6 close");
-            println!("  F7 focus next, F8 zoom, F10 detach");
+            println!("  F2 new pane, F3 split right, F4 split down, F5 rename");
+            println!("  F6 close pane, F7 focus next, F8 zoom, F10 leave workspace running");
             Ok(())
         }
         "commands" => {
@@ -1216,7 +1216,9 @@ fn print_action_bar(width: usize, ascii: bool) {
         GlyphMode::Unicode
     };
     println!("{}", render_action_bar(&essential_actions(), width, glyphs));
-    println!("Run `nomux action help` for details. In NoMux sessions, F10 detaches.");
+    println!(
+        "Run `nomux action help` for details. In NoMux sessions, F10 leaves the workspace running."
+    );
 }
 
 fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
@@ -1270,7 +1272,7 @@ fn print_backend_warning(warning: Option<&str>) {
 }
 
 fn print_first_run_tip() {
-    println!("Tip: NoMux sessions show F-key actions. Press F10 to detach.");
+    println!("Tip: NoMux sessions show F-key actions. Press F10 to leave the workspace running.");
 }
 
 fn print_start_screen() {
