@@ -6,3 +6,4 @@ pub mod history;
 pub mod layouts;
 pub mod metadata;
 pub mod paths;
+pub mod shell;

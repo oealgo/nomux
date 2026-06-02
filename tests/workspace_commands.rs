@@ -482,6 +482,24 @@ fn kill_requires_confirmation_and_removes_metadata() {
 }
 
 #[test]
+fn kill_confirmation_quotes_workspace_command() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let backend = MockBackend::default();
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+    manager
+        .create_workspace("app one".to_string(), "simple".to_string(), true)
+        .unwrap();
+
+    let error = manager
+        .kill_workspace("app one", false)
+        .expect_err("unconfirmed kill must fail");
+
+    assert!(error
+        .to_string()
+        .contains("Confirm with: nomux kill 'app one' --yes"));
+}
+
+#[test]
 fn cleanup_requires_confirmation_and_removes_only_stale_metadata() {
     let temp_dir = tempfile::tempdir().unwrap();
     let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
@@ -508,6 +526,24 @@ fn cleanup_requires_confirmation_and_removes_only_stale_metadata() {
 }
 
 #[test]
+fn cleanup_confirmation_quotes_workspace_command() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    setup_manager
+        .create_workspace("stale one".to_string(), "simple".to_string(), true)
+        .unwrap();
+
+    let manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let error = manager
+        .cleanup_stale_workspace("stale one", false)
+        .expect_err("cleanup without confirmation must fail");
+
+    assert!(error
+        .to_string()
+        .contains("Confirm with: nomux cleanup 'stale one' --yes"));
+}
+
+#[test]
 fn cleanup_refuses_running_workspace() {
     let temp_dir = tempfile::tempdir().unwrap();
     let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
@@ -523,6 +559,26 @@ fn cleanup_refuses_running_workspace() {
         .expect_err("running workspace cleanup must fail");
 
     assert!(error.to_string().contains("still running"));
+}
+
+#[test]
+fn cleanup_running_refusal_quotes_kill_command() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let running = setup_manager
+        .create_workspace("app one".to_string(), "simple".to_string(), true)
+        .unwrap();
+
+    let backend = MockBackend::with_sessions(vec![&running.backend_session]);
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+
+    let error = manager
+        .cleanup_stale_workspace("app one", true)
+        .expect_err("running workspace cleanup must fail");
+
+    assert!(error
+        .to_string()
+        .contains("use `nomux kill 'app one' --yes` to stop it"));
 }
 
 fn metadata_path(dir: &Path, id: &str) -> std::path::PathBuf {

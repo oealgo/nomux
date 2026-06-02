@@ -2,6 +2,7 @@ use crate::{
     config::MouseMode,
     metadata::{PaneKind, PaneMetadata},
     paths::NomuxPaths,
+    shell::quote_command_arg,
 };
 use std::path::PathBuf;
 
@@ -345,7 +346,7 @@ fn builtin_layout_contents(
         "nomux action bar --width 80",
         &kdl_string_escape(&format!(
             "nomux action bar --width 80 --workspace-name {} --pane-count {} --mouse {}",
-            shell_quote(&context.workspace_name),
+            quote_command_arg(&context.workspace_name),
             layout.panes.len(),
             mouse_context(context.mouse.clone())
         )),
@@ -435,16 +436,6 @@ fn mouse_context(mouse: MouseMode) -> &'static str {
         MouseMode::Auto | MouseMode::Enabled => "on",
         MouseMode::Disabled => "off",
     }
-}
-
-fn shell_quote(value: &str) -> String {
-    if value
-        .chars()
-        .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.' | '/'))
-    {
-        return value.to_string();
-    }
-    format!("'{}'", value.replace('\'', "'\\''"))
 }
 
 fn kdl_string_escape(value: &str) -> String {

@@ -157,6 +157,28 @@ fn default_command_lists_single_running_workspace_when_not_a_terminal() {
 }
 
 #[test]
+fn default_command_quotes_single_workspace_attach_command() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-app\n"));
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("app one".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-app".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("app one\trunning"))
+        .stdout(contains("Attach with: nomux attach 'app one'"));
+}
+
+#[test]
 fn default_lobby_shows_attach_commands_for_multiple_running_workspaces() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-app\nnomux-monitor\n"));
@@ -1130,12 +1152,12 @@ fn pane_action_rejects_workspace_that_is_not_current_zellij_session() {
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-target\nnomux-current\n"));
     let log_path = fake_zellij.path().join("zellij.log");
     let metadata_dir = home.path().join("workspaces");
-    let mut target = WorkspaceMetadata::new("target".to_string(), None, "simple".to_string());
+    let mut target = WorkspaceMetadata::new("target one".to_string(), None, "simple".to_string());
     target.backend_session = "nomux-target".to_string();
     write_metadata(&metadata_dir.join(format!("{}.json", target.id)), &target).unwrap();
 
     let mut cmd = Command::cargo_bin("nomux").unwrap();
-    cmd.args(["action", "--workspace", "target", "split-right"])
+    cmd.args(["action", "--workspace", "target one", "split-right"])
         .env("NOMUX_HOME", home.path())
         .env("PATH", fake_zellij.path())
         .env("ZELLIJ", "0")
@@ -1144,7 +1166,8 @@ fn pane_action_rejects_workspace_that_is_not_current_zellij_session() {
         .assert()
         .failure()
         .stderr(contains("current Zellij session is nomux-current"))
-        .stderr(contains("selected workspace target uses nomux-target"));
+        .stderr(contains("selected workspace target one uses nomux-target"))
+        .stderr(contains("`nomux attach 'target one'`"));
 
     let log = std::fs::read_to_string(log_path).unwrap_or_default();
     assert!(log.contains("list-sessions"));
@@ -1202,7 +1225,7 @@ fn command_run_rejects_workspace_that_is_not_current_zellij_session() {
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-target\nnomux-current\n"));
     let log_path = fake_zellij.path().join("zellij.log");
     let metadata_dir = home.path().join("workspaces");
-    let mut target = WorkspaceMetadata::new("target".to_string(), None, "simple".to_string());
+    let mut target = WorkspaceMetadata::new("target one".to_string(), None, "simple".to_string());
     target.backend_session = "nomux-target".to_string();
     write_metadata(&metadata_dir.join(format!("{}.json", target.id)), &target).unwrap();
     std::fs::write(
@@ -1215,7 +1238,7 @@ command = "printf hello"
     .unwrap();
 
     let mut cmd = Command::cargo_bin("nomux").unwrap();
-    cmd.args(["command", "run", "say", "--workspace", "target"])
+    cmd.args(["command", "run", "say", "--workspace", "target one"])
         .env("NOMUX_HOME", home.path())
         .env("PATH", fake_zellij.path())
         .env("ZELLIJ", "0")
@@ -1224,7 +1247,8 @@ command = "printf hello"
         .assert()
         .failure()
         .stderr(contains("current Zellij session is nomux-current"))
-        .stderr(contains("selected workspace target uses nomux-target"));
+        .stderr(contains("selected workspace target one uses nomux-target"))
+        .stderr(contains("`nomux attach 'target one'`"));
 
     let log = std::fs::read_to_string(log_path).unwrap_or_default();
     assert!(log.contains("list-sessions"));

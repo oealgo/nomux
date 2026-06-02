@@ -4,6 +4,7 @@ use crate::{
     metadata::{
         read_metadata, reconcile, write_metadata, PaneMetadata, ReconciledState, WorkspaceMetadata,
     },
+    shell::quote_command_arg,
 };
 use anyhow::{bail, Context};
 use std::{
@@ -125,7 +126,7 @@ impl<B: Backend> WorkspaceManager<B> {
                 "refusing to kill workspace {}\nProject: {}\nThis will terminate running commands in the workspace.\nConfirm with: nomux kill {} --yes",
                 metadata.display_name,
                 project,
-                metadata.display_name
+                quote_command_arg(&metadata.display_name)
             );
         }
 
@@ -154,7 +155,7 @@ impl<B: Backend> WorkspaceManager<B> {
                 "refusing to clean up workspace {}\nProject: {}\nThis only removes stale NoMux metadata; it does not kill running commands.\nConfirm with: nomux cleanup {} --yes",
                 metadata.display_name,
                 project,
-                metadata.display_name
+                quote_command_arg(&metadata.display_name)
             );
         }
 
@@ -164,9 +165,9 @@ impl<B: Backend> WorkspaceManager<B> {
             .any(|session| session.name == metadata.backend_session)
         {
             bail!(
-                "workspace {} is still running; use `nomux kill {}` to stop it",
+                "workspace {} is still running; use `nomux kill {} --yes` to stop it",
                 metadata.display_name,
-                metadata.display_name
+                quote_command_arg(&metadata.display_name)
             );
         }
 

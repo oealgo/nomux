@@ -20,6 +20,7 @@ use nomux::{
     },
     metadata::ReconciledState,
     paths::NomuxPaths,
+    shell::quote_command_arg,
 };
 use std::io::IsTerminal;
 
@@ -262,7 +263,7 @@ pub fn run(cli: Cli) -> Result<()> {
             if detach {
                 println!(
                     "Reconnect with: nomux attach {}",
-                    shell_quote(&metadata.display_name)
+                    quote_command_arg(&metadata.display_name)
                 );
                 print_first_run_tip();
             }
@@ -312,7 +313,7 @@ pub fn run(cli: Cli) -> Result<()> {
             if detach {
                 println!(
                     "Reconnect with: nomux attach {}",
-                    shell_quote(&metadata.display_name)
+                    quote_command_arg(&metadata.display_name)
                 );
                 print_first_run_tip();
             }
@@ -909,7 +910,7 @@ fn palette_entries(config: &Config, sessions: &[WorkspaceSummary]) -> Vec<Palett
         label: command.name.clone(),
         command: format!(
             "nomux command run {} --workspace <workspace>",
-            shell_quote(&command.name)
+            quote_command_arg(&command.name)
         ),
         executable: PaletteExecutable::SavedCommand(command.name.clone()),
     }));
@@ -918,7 +919,7 @@ fn palette_entries(config: &Config, sessions: &[WorkspaceSummary]) -> Vec<Palett
         label: preset.name.clone(),
         command: format!(
             "nomux preset run {} --workspace <workspace>",
-            shell_quote(&preset.name)
+            quote_command_arg(&preset.name)
         ),
         executable: PaletteExecutable::PanePreset(preset.name.clone()),
     }));
@@ -945,21 +946,9 @@ fn session_palette_entry(session: &WorkspaceSummary) -> Option<PaletteEntry> {
     (session.state == ReconciledState::Normal).then(|| PaletteEntry {
         kind: "session",
         label: session.display_name.clone(),
-        command: format!("nomux attach {}", shell_quote(&session.display_name)),
+        command: format!("nomux attach {}", quote_command_arg(&session.display_name)),
         executable: PaletteExecutable::AttachSession(session.display_name.clone()),
     })
-}
-
-fn shell_quote(value: &str) -> String {
-    if !value.is_empty()
-        && value
-            .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.' | '/' | ':'))
-    {
-        return value.to_string();
-    }
-
-    format!("'{}'", value.replace('\'', "'\\''"))
 }
 
 fn action_palette_entries() -> Vec<PaletteEntry> {
@@ -1404,7 +1393,7 @@ fn ensure_current_zellij_session_matches(
         "current Zellij session is {current}, but selected workspace {} uses {}; run this command inside the selected workspace or attach it with `nomux attach {}`",
         metadata.display_name,
         metadata.backend_session,
-        metadata.display_name
+        quote_command_arg(&metadata.display_name)
     )
 }
 
@@ -1473,7 +1462,7 @@ fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
             } else {
                 let sessions = manager.sessions()?;
                 print_sessions(&sessions);
-                println!("Attach with: nomux attach {}", shell_quote(&name));
+                println!("Attach with: nomux attach {}", quote_command_arg(&name));
             }
         }
         DefaultAction::Lobby(sessions) => {
@@ -1582,29 +1571,29 @@ fn print_lobby_session(session: &WorkspaceSummary) {
         ReconciledState::Normal => {
             println!(
                 "  Attach: nomux attach {}",
-                shell_quote(&session.display_name)
+                quote_command_arg(&session.display_name)
             );
         }
         ReconciledState::ExitedBackendSession => {
             println!(
                 "  Resurrect: nomux attach {}",
-                shell_quote(&session.display_name)
+                quote_command_arg(&session.display_name)
             );
             println!(
                 "  Remove backend: nomux kill {} --yes",
-                shell_quote(&session.display_name)
+                quote_command_arg(&session.display_name)
             );
         }
         ReconciledState::StaleMetadata => {
             println!(
                 "  Clean up: nomux cleanup {} --yes",
-                shell_quote(&session.display_name)
+                quote_command_arg(&session.display_name)
             );
         }
         ReconciledState::UnmanagedBackendSession => {
             println!(
                 "  Inspect backend: zellij attach {}",
-                shell_quote(&session.backend_session)
+                quote_command_arg(&session.backend_session)
             );
         }
     }
