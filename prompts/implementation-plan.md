@@ -933,13 +933,10 @@ pub struct Config {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct WorkspaceConfig {
     pub default_layout: String,
-    pub show_help_bar: bool,
-    pub resume_last_session: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct UiConfig {
-    pub control_entry: String,
     pub show_action_bar: bool,
     pub mouse: String,
     pub unicode: String,
@@ -958,8 +955,6 @@ impl Default for WorkspaceConfig {
     fn default() -> Self {
         Self {
             default_layout: "simple".to_string(),
-            show_help_bar: true,
-            resume_last_session: false,
         }
     }
 }
@@ -967,7 +962,6 @@ impl Default for WorkspaceConfig {
 impl Default for UiConfig {
     fn default() -> Self {
         Self {
-            control_entry: "auto".to_string(),
             show_action_bar: true,
             mouse: "auto".to_string(),
             unicode: "auto".to_string(),
@@ -991,11 +985,8 @@ pub fn load_config(path: &Path) -> anyhow::Result<Config> {
 ```toml
 [workspace]
 default_layout = "simple"
-show_help_bar = true
-resume_last_session = false
 
 [ui]
-control_entry = "auto"
 show_action_bar = true
 mouse = "auto"
 unicode = "auto"
@@ -1020,13 +1011,13 @@ use std::path::Path;
 fn missing_config_uses_defaults() {
     let loaded = config::load_config(Path::new("/definitely/missing/nomux/config.toml")).unwrap();
     assert_eq!(loaded.workspace.default_layout, "simple");
-    assert_eq!(loaded.ui.control_entry, "auto");
+    assert!(loaded.ui.show_action_bar);
 }
 
 #[test]
 fn valid_config_parses() {
     let loaded = config::load_config(Path::new("tests/fixtures/config/valid.toml")).unwrap();
-    assert!(loaded.workspace.show_help_bar);
+    assert!(loaded.ui.show_action_bar);
     assert_eq!(loaded.ui.mouse, "auto");
 }
 
