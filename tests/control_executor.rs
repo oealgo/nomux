@@ -51,6 +51,35 @@ impl ActionBackend for MockActionBackend {
         Ok(())
     }
 
+    fn new_tab(&self, session: &str) -> anyhow::Result<()> {
+        self.calls.borrow_mut().push(format!("new-tab:{session}"));
+        Ok(())
+    }
+
+    fn next_tab(&self, session: &str) -> anyhow::Result<()> {
+        self.calls.borrow_mut().push(format!("next-tab:{session}"));
+        Ok(())
+    }
+
+    fn previous_tab(&self, session: &str) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("previous-tab:{session}"));
+        Ok(())
+    }
+
+    fn close_tab(&self, session: &str) -> anyhow::Result<()> {
+        self.calls.borrow_mut().push(format!("close-tab:{session}"));
+        Ok(())
+    }
+
+    fn rename_tab(&self, session: &str, label: &str) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("rename-tab:{session}:{label}"));
+        Ok(())
+    }
+
     fn resize_pane(
         &self,
         session: &str,
@@ -204,6 +233,56 @@ fn executor_dispatches_resize_zoom_and_focus_actions() {
 }
 
 #[test]
+fn executor_dispatches_safe_tab_actions() {
+    let backend = MockActionBackend::default();
+
+    assert_eq!(
+        execute_action(&backend, "s1", Action::NewTab, false).unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(
+        execute_action(&backend, "s1", Action::NextTab, false).unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(
+        execute_action(&backend, "s1", Action::PreviousTab, false).unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(
+        execute_action(&backend, "s1", Action::RenameTab("work".to_string()), false).unwrap(),
+        ActionOutcome::Performed
+    );
+
+    assert_eq!(
+        backend.calls(),
+        vec![
+            "new-tab:s1".to_string(),
+            "next-tab:s1".to_string(),
+            "previous-tab:s1".to_string(),
+            "rename-tab:s1:work".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn close_tab_requires_confirmation() {
+    let backend = MockActionBackend::default();
+
+    let error = execute_action(&backend, "s1", Action::CloseTab, false)
+        .expect_err("close tab must require confirmation");
+    let message = error.to_string();
+    assert!(message.contains("refusing to close the current tab"));
+    assert!(message.contains("may terminate commands in that tab"));
+    assert!(message.contains("nomux action close-tab --yes"));
+
+    assert_eq!(
+        execute_action(&backend, "s1", Action::CloseTab, true).unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(backend.calls(), vec!["close-tab:s1".to_string()]);
+}
+
+#[test]
 fn help_returns_discoverable_actions() {
     let backend = MockActionBackend::default();
     let outcome = execute_action(&backend, "s1", Action::Help, false).unwrap();
@@ -232,42 +311,47 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
     let actions = nomux::control::actions::essential_actions();
 
     let wide = render_action_bar(&actions, 180, GlyphMode::Unicode);
-    assert!(wide.contains("F3 Split Right"));
-    assert!(wide.contains("F4 Split Down"));
-    assert!(wide.contains("F5 Rename"));
-    assert!(wide.contains("F6 Close Pane..."));
-    assert!(wide.contains("F10 Leave"));
+    assert!(wide.contains("Session | Pane | Tabs | Layout | Commands | Help"));
+    assert!(wide.contains("[F10] Detach"));
+    assert!(wide.contains("nomux = attach/switch"));
+    assert!(wide.contains("nomux new = new workspace"));
+    assert!(wide.contains("[F1/?] Help"));
+    assert!(wide.contains("[F2] New"));
+    assert!(wide.contains("[F3] Split→"));
+    assert!(wide.contains("[F4] Split↓"));
     assert!(!wide.contains("• Resize •"));
     assert!(!wide.contains("F3 R"));
     assert!(!wide.contains("F4 D"));
     assert!(!wide.contains("F5 Ren •"));
-    assert!(!wide.contains("F10 Detach"));
+    assert!(!wide.to_lowercase().contains("click"));
 
     let default_width = render_action_bar(&actions, 80, GlyphMode::Unicode);
     assert!(default_width.lines().all(|line| line.chars().count() <= 80));
     for label in [
-        "F1 Help",
-        "F2 New Pane",
-        "F3 Split Right",
-        "F4 Split Down",
-        "F6 Close Pane...",
-        "F7 Focus Next",
-        "F8 Zoom",
-        "F9 Layouts",
-        "F10 Leave",
-        "F12 Mouse",
+        "Session",
+        "Pane",
+        "Layout",
+        "Help",
+        "[F2] New",
+        "[F3] Split→",
+        "[F4] Split↓",
+        "[F10] Detach",
     ] {
         assert!(default_width.contains(label), "missing {label}");
     }
     assert!(!default_width.contains("F3 R"));
     assert!(!default_width.contains("F4 D"));
     assert!(!default_width.contains("F5 Ren"));
-    assert!(!default_width.contains("F10 Detach"));
+    assert!(!default_width.contains("F10 Leave"));
 
     let narrow = render_action_bar(&actions, 20, GlyphMode::Ascii);
     assert!(narrow.chars().count() <= 20);
-    assert!(narrow.contains("NoMux"));
+    assert!(narrow.contains("F1"));
     assert!(narrow.contains("F10"));
+
+    let ascii = render_action_bar(&actions, 120, GlyphMode::Ascii);
+    assert!(ascii.contains("[F3] Split>"));
+    assert!(ascii.contains("[F4] Splitv"));
 }
 
 #[test]
@@ -285,9 +369,9 @@ fn action_bar_shows_truthful_workspace_context() {
 
     assert!(bar.contains("NoMux dev"));
     assert!(bar.contains("3 panes"));
-    assert!(bar.contains("mouse on"));
-    assert!(bar.contains("F1 Help"));
-    assert!(bar.contains("F10 Leave"));
+    assert!(bar.contains("mouse:on"));
+    assert!(bar.contains("[F1/?] Help"));
+    assert!(bar.contains("[F10] Detach"));
 }
 
 #[test]
@@ -305,6 +389,6 @@ fn action_bar_does_not_show_unknown_pane_count() {
 
     assert!(bar.contains("NoMux dev"));
     assert!(!bar.contains("panes"));
-    assert!(bar.contains("F1 Help"));
-    assert!(bar.contains("F10 Leave"));
+    assert!(bar.contains("[F1/?] Help"));
+    assert!(bar.contains("[F10] Detach"));
 }

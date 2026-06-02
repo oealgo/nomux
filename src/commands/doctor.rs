@@ -1,6 +1,7 @@
 use crate::{
     backend::{zellij::ZellijBackend, Backend, BackendSession},
     config::{load_config_with_project, MouseMode},
+    layouts::app_shell_plugin_path,
     metadata::read_metadata,
     paths::NomuxPaths,
 };
@@ -11,6 +12,7 @@ use std::{env, fs, path::PathBuf};
 pub struct DoctorReport {
     pub zellij: String,
     pub config: String,
+    pub app_shell: String,
     pub mouse: String,
     pub metadata: String,
     pub terminal: String,
@@ -24,24 +26,50 @@ pub fn build_report() -> DoctorReport {
     };
 
     let backend_sessions = backend.list_sessions().ok();
-    let (config, mouse, metadata) = match NomuxPaths::resolve() {
+    let (config, app_shell, mouse, metadata) = match NomuxPaths::resolve() {
         Ok(paths) => (
             config_summary(&paths),
+            app_shell_summary(&paths),
             mouse_summary(&paths),
             metadata_summary(&paths, backend_sessions.as_deref()),
         ),
         Err(err) => {
             let message = format!("path resolution failed: {err}");
-            (message.clone(), message.clone(), message)
+            (message.clone(), message.clone(), message.clone(), message)
         }
     };
 
     DoctorReport {
         zellij,
         config,
+        app_shell,
         mouse,
         metadata,
         terminal: terminal_summary(),
+    }
+}
+
+fn app_shell_summary(paths: &NomuxPaths) -> String {
+    let plugin_path = app_shell_plugin_path(paths);
+    match load_config_with_project(&paths.config_path, &project_config_path()) {
+        Ok(config) => {
+            let mode = format!("{:?}", config.ui.app_shell).to_ascii_lowercase();
+            if plugin_path.exists() {
+                format!(
+                    "mode={mode}; plugin artifact found at {}; new sessions use clickable app shell",
+                    plugin_path.display()
+                )
+            } else {
+                format!(
+                    "mode={mode}; plugin artifact missing at {}; new sessions use fallback strip",
+                    plugin_path.display()
+                )
+            }
+        }
+        Err(err) => format!(
+            "unknown; config invalid: {err:#}; expected plugin artifact path {}",
+            plugin_path.display()
+        ),
     }
 }
 
@@ -56,10 +84,14 @@ fn config_summary(paths: &NomuxPaths) -> String {
     }
 
     match load_config_with_project(&paths.config_path, &project_config_path) {
-        Ok(_) => format!(
-            "ok at {} and {}",
+        Ok(config) => format!(
+            "ok at {} and {} (saved_commands={} menu_entries={} saved_prompts={} pane_presets={})",
             paths.config_path.display(),
-            project_config_path.display()
+            project_config_path.display(),
+            config.saved_commands.len(),
+            config.menu_entries.len(),
+            config.saved_prompts.len(),
+            config.pane_presets.len()
         ),
         Err(err) => format!("invalid: {err:#}"),
     }
@@ -180,6 +212,7 @@ fn terminal_summary() -> String {
 pub fn print_report(report: &DoctorReport) {
     println!("Zellij: {}", report.zellij);
     println!("Config: {}", report.config);
+    println!("App Shell: {}", report.app_shell);
     println!("Mouse: {}", report.mouse);
     println!("Metadata: {}", report.metadata);
     println!("Terminal: {}", report.terminal);

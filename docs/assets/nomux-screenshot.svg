@@ -10,7 +10,7 @@
 
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="24">
     <text x="64" y="118" fill="#d7e1ea">$ nomux</text>
-    <text x="64" y="166" fill="#f7fafc">NoMux workspaces</text>
+    <text x="64" y="166" fill="#f7fafc">NoMux Sessions</text>
     <text x="64" y="202" fill="#8fa3b5">Reconnect to what is already alive, or start a new workspace.</text>
 
     <rect x="60" y="236" width="1000" height="64" rx="8" fill="#202833"/>
@@ -36,7 +36,7 @@
     <text x="64" y="548" fill="#8fa3b5">New:</text>
     <text x="170" y="548" fill="#d7e1ea">nomux new app</text>
     <text x="64" y="592" fill="#8fa3b5">Inside a workspace:</text>
-    <text x="330" y="592" fill="#d7e1ea">F2 New Pane  F3 Split Right  F4 Split Down</text>
-    <text x="330" y="628" fill="#d7e1ea">F6 Close Pane...  F10 Leave</text>
+    <text x="330" y="592" fill="#d7e1ea">Session | Pane | Tabs | Layout | Commands | Help</text>
+    <text x="330" y="628" fill="#d7e1ea">F10 Detach  F2 New Pane  nomux new = new workspace</text>
   </g>
 </svg>

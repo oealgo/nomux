@@ -29,6 +29,7 @@ Do not implement behavior that contradicts the spec. If backend limitations forc
 | 1.5 Dogfood hardening | Validate and fix real terminal/SSH usability. | Validation matrix passes or documented scope is narrowed. |
 | 2 Workflow breadth | Add better pane operations, layouts, saved commands, and project config. | Real dev workflows are smooth without changing product identity. |
 | 3 Rich in-session UI | Upgrade action menu into richer command palette/control layer. | Common operations are faster, still discoverable, and mouse/fuzzy search are optional. |
+| 3.5 App shell menu | Add compact top menu, bottom status, and optional Zellij plugin mouse controls. | NoMux feels like a discoverable terminal app while preserving compact fallback mode. |
 | 4 Daemon only if needed | Add daemon only for needs proven impossible otherwise. | Concrete need exists for activity/notification/status tracking. |
 | 5 Optional commercial layer | Add sync/team/companion features without weakening local core. | Local open core remains complete and trustworthy. |
 
@@ -41,6 +42,10 @@ below are retained as implementation history; the real open work is:
 - complete manual terminal validation from Phase 1.5,
 - validate SSH, small terminals, and nested mux behavior with a human-attached
   session,
+- use `prompts/phase3-5-app-shell-menu.md` as the next product phase for a
+  top menu, compact bottom status strip, and optional Zellij plugin mouse UI,
+- use `prompts/phase3-5-implementation-plan.md` for the detailed Phase 3.5
+  task breakdown and test/validation gates,
 - use `scripts/manual/phase0_validation.sh` and
   `scripts/manual/ssh_validation.md` as the repeatable validation path,
 - keep Phase 4 closed as "no daemon now" unless the criteria in

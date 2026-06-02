@@ -4,15 +4,17 @@ fn built_in_layouts_show_nomux_action_help_pane() {
         let layout_path = format!("layouts/{layout_name}.kdl");
         let layout = std::fs::read_to_string(&layout_path).expect("read layout");
 
-        assert!(layout.contains("nomux action bar"), "{layout_name}");
-        assert!(layout.contains("F3 Split Right"), "{layout_name}");
-        assert!(layout.contains("F4 Split Down"), "{layout_name}");
-        assert!(layout.contains("F6 Close Pane..."), "{layout_name}");
-        assert!(layout.contains("F8 Zoom"), "{layout_name}");
-        assert!(layout.contains("F12 Mouse"), "{layout_name}");
-        assert!(layout.contains("F10 Leave"), "{layout_name}");
-        assert!(layout.contains("F1/F9 require nomux"), "{layout_name}");
+        assert!(layout.contains("nomux action bar --watch"), "{layout_name}");
+        assert!(
+            layout.contains("Session | Pane | Tabs | Layout | Commands | Help"),
+            "{layout_name}"
+        );
+        assert!(layout.contains("[F3] Split>"), "{layout_name}");
+        assert!(layout.contains("[F4] Splitv"), "{layout_name}");
+        assert!(layout.contains("[F10] Detach"), "{layout_name}");
+        assert!(layout.contains("nomux = attach/switch"), "{layout_name}");
         assert!(layout.contains("borderless=true"), "{layout_name}");
-        assert!(layout.contains("size=8"), "{layout_name}");
+        assert!(layout.contains("size=2"), "{layout_name}");
+        assert!(!layout.contains("--width 80"), "{layout_name}");
     }
 }

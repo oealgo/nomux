@@ -1,9 +1,10 @@
 use crate::{
-    config::MouseMode,
+    config::{AppShellMode, MouseMode},
     metadata::{PaneKind, PaneMetadata},
     paths::NomuxPaths,
     shell::quote_command_arg,
 };
+use directories::ProjectDirs;
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -188,14 +189,14 @@ pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
 }
 "#;
 
-const QUICK_ACTION_BAR: &str = r#"if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\n' 'NoMux: F2 New Pane | F3 Split Right | F4 Split Down | F7 Focus Next | F10 Leave' 'More: F6 Close Pane... | F8 Zoom | F12 Mouse' 'F1/F9 require nomux in PATH.'; fi; tail -f /dev/null"#;
+const QUICK_ACTION_BAR: &str = r#"if command -v nomux >/dev/null 2>&1; then nomux action bar --watch; else printf '%s\n' 'NoMux  Session | Pane | Tabs | Layout | Commands | Help' '[F10] Detach  [F1] Help  [F2] New  [F3] Split>  [F4] Splitv  nomux = attach/switch'; tail -f /dev/null; fi"#;
 
 const QUICK_2X1_LAYOUT: &str = r#"layout {
     pane split_direction="vertical" {
         pane name="left"
         pane name="right"
     }
-    pane size=8 borderless=true command="sh" {
+    pane size=2 borderless=true command="sh" {
         args "-lc" "__NOMUX_ACTION_BAR__"
     }
 }
@@ -206,7 +207,7 @@ const QUICK_1X2_LAYOUT: &str = r#"layout {
         pane name="top"
         pane name="bottom"
     }
-    pane size=8 borderless=true command="sh" {
+    pane size=2 borderless=true command="sh" {
         args "-lc" "__NOMUX_ACTION_BAR__"
     }
 }
@@ -223,7 +224,7 @@ const QUICK_2X2_LAYOUT: &str = r#"layout {
             pane name="bottom-right"
         }
     }
-    pane size=8 borderless=true command="sh" {
+    pane size=2 borderless=true command="sh" {
         args "-lc" "__NOMUX_ACTION_BAR__"
     }
 }
@@ -242,15 +243,134 @@ pub struct BuiltinLayoutContext {
     pub mouse: MouseMode,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ActionSurface {
+    Disabled,
+    Fallback,
+    Plugin { wasm_path: PathBuf },
+}
+
+impl ActionSurface {
+    pub fn from_mode(
+        paths: &NomuxPaths,
+        show_action_bar: bool,
+        mode: AppShellMode,
+    ) -> anyhow::Result<Self> {
+        if !show_action_bar {
+            return Ok(Self::Disabled);
+        }
+
+        let wasm_path = app_shell_plugin_path(paths);
+        match mode {
+            AppShellMode::Auto if wasm_path.exists() => {
+                seed_app_shell_plugin_permissions(&wasm_path);
+                Ok(Self::Plugin { wasm_path })
+            }
+            AppShellMode::Auto | AppShellMode::Fallback => Ok(Self::Fallback),
+            AppShellMode::Plugin => {
+                if wasm_path.exists() {
+                    seed_app_shell_plugin_permissions(&wasm_path);
+                    Ok(Self::Plugin { wasm_path })
+                } else {
+                    anyhow::bail!(
+                        "NoMux app-shell plugin is not installed at {}; build it and copy nomux_app_shell.wasm there, or set ui.app_shell = \"fallback\"",
+                        wasm_path.display()
+                    )
+                }
+            }
+        }
+    }
+}
+
+pub fn app_shell_plugin_path(paths: &NomuxPaths) -> PathBuf {
+    paths.home_dir.join("plugins").join("nomux_app_shell.wasm")
+}
+
+fn seed_app_shell_plugin_permissions(wasm_path: &PathBuf) {
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+        return;
+    };
+    if !wasm_path.starts_with(&home) {
+        return;
+    }
+    let Some(project_dirs) = ProjectDirs::from("org", "Zellij Contributors", "Zellij") else {
+        return;
+    };
+    let cache_path = project_dirs.cache_dir().join("permissions.kdl");
+    let _ = append_app_shell_permission_cache(&cache_path, wasm_path);
+}
+
+pub fn append_app_shell_permission_cache(
+    cache_path: &PathBuf,
+    wasm_path: &PathBuf,
+) -> anyhow::Result<()> {
+    let plugin_key = wasm_path.display().to_string();
+    let cache = std::fs::read_to_string(cache_path).unwrap_or_default();
+    if cache_contains_app_shell_permissions(&cache, &plugin_key) {
+        return Ok(());
+    }
+
+    if let Some(parent) = cache_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+
+    let mut updated = cache;
+    if !updated.is_empty() && !updated.ends_with('\n') {
+        updated.push('\n');
+    }
+    updated.push_str(&app_shell_permission_cache_entry(&plugin_key));
+    std::fs::write(cache_path, updated)?;
+    Ok(())
+}
+
+fn cache_contains_app_shell_permissions(cache: &str, plugin_key: &str) -> bool {
+    let key = kdl_node_name_escape(plugin_key);
+    let mut remaining = cache;
+    while let Some(index) = remaining.find(&key) {
+        let node = &remaining[index..];
+        let node = node.split_once("\n}").map(|(node, _)| node).unwrap_or(node);
+        if [
+            "ChangeApplicationState",
+            "RunCommands",
+            "OpenTerminalsOrPlugins",
+            "WriteToStdin",
+        ]
+        .iter()
+        .all(|permission| node.contains(permission))
+        {
+            return true;
+        }
+        remaining = &remaining[index + key.len()..];
+    }
+    false
+}
+
+fn app_shell_permission_cache_entry(plugin_key: &str) -> String {
+    format!(
+        r#"{key} {{
+    ChangeApplicationState
+    RunCommands
+    OpenTerminalsOrPlugins
+    WriteToStdin
+}}
+"#,
+        key = kdl_node_name_escape(plugin_key)
+    )
+}
+
+fn kdl_node_name_escape(value: &str) -> String {
+    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
 pub fn materialize_builtin_layout(paths: &NomuxPaths, name: &str) -> anyhow::Result<PathBuf> {
-    materialize_builtin_layout_with_context(paths, name, None, true)
+    materialize_builtin_layout_with_context(paths, name, None, ActionSurface::Fallback)
 }
 
 pub fn materialize_builtin_layout_with_context(
     paths: &NomuxPaths,
     name: &str,
     context: Option<BuiltinLayoutContext>,
-    show_action_bar: bool,
+    surface: ActionSurface,
 ) -> anyhow::Result<PathBuf> {
     let layout = builtin_layout(name)?;
 
@@ -259,18 +379,30 @@ pub fn materialize_builtin_layout_with_context(
     let layout_path = layout_dir.join(format!("{name}.kdl"));
     std::fs::write(
         &layout_path,
-        builtin_layout_contents(layout, context.as_ref(), show_action_bar),
+        builtin_layout_contents(layout, context.as_ref(), &surface),
     )?;
     Ok(layout_path)
 }
 
 pub fn materialize_quick_layouts(paths: &NomuxPaths) -> anyhow::Result<QuickLayoutPaths> {
-    materialize_quick_layouts_with_action_bar(paths, true)
+    materialize_quick_layouts_with_surface(paths, ActionSurface::Fallback)
 }
 
 pub fn materialize_quick_layouts_with_action_bar(
     paths: &NomuxPaths,
     show_action_bar: bool,
+) -> anyhow::Result<QuickLayoutPaths> {
+    let surface = if show_action_bar {
+        ActionSurface::Fallback
+    } else {
+        ActionSurface::Disabled
+    };
+    materialize_quick_layouts_with_surface(paths, surface)
+}
+
+pub fn materialize_quick_layouts_with_surface(
+    paths: &NomuxPaths,
+    surface: ActionSurface,
 ) -> anyhow::Result<QuickLayoutPaths> {
     let layout_dir = paths.home_dir.join("layouts");
     std::fs::create_dir_all(&layout_dir)?;
@@ -279,12 +411,9 @@ pub fn materialize_quick_layouts_with_action_bar(
     let stacked = layout_dir.join("quick-1x2.kdl");
     let grid = layout_dir.join("quick-2x2.kdl");
 
-    std::fs::write(
-        &side_by_side,
-        quick_layout(QUICK_2X1_LAYOUT, show_action_bar),
-    )?;
-    std::fs::write(&stacked, quick_layout(QUICK_1X2_LAYOUT, show_action_bar))?;
-    std::fs::write(&grid, quick_layout(QUICK_2X2_LAYOUT, show_action_bar))?;
+    std::fs::write(&side_by_side, quick_layout(QUICK_2X1_LAYOUT, &surface))?;
+    std::fs::write(&stacked, quick_layout(QUICK_1X2_LAYOUT, &surface))?;
+    std::fs::write(&grid, quick_layout(QUICK_2X2_LAYOUT, &surface))?;
 
     Ok(QuickLayoutPaths {
         side_by_side,
@@ -335,18 +464,18 @@ pub fn builtin_layout_panes(name: &str) -> Option<Vec<PaneMetadata>> {
 }
 
 pub fn resolve_layout_reference(paths: &NomuxPaths, layout: &str) -> anyhow::Result<String> {
-    resolve_layout_reference_with_context(paths, layout, None, true)
+    resolve_layout_reference_with_context(paths, layout, None, ActionSurface::Fallback)
 }
 
 pub fn resolve_layout_reference_with_context(
     paths: &NomuxPaths,
     layout: &str,
     context: Option<BuiltinLayoutContext>,
-    show_action_bar: bool,
+    surface: ActionSurface,
 ) -> anyhow::Result<String> {
     if BUILTIN_LAYOUTS.iter().any(|builtin| builtin.name == layout) {
         Ok(
-            materialize_builtin_layout_with_context(paths, layout, context, show_action_bar)?
+            materialize_builtin_layout_with_context(paths, layout, context, surface)?
                 .display()
                 .to_string(),
         )
@@ -358,20 +487,22 @@ pub fn resolve_layout_reference_with_context(
 fn builtin_layout_contents(
     layout: &BuiltinLayout,
     context: Option<&BuiltinLayoutContext>,
-    show_action_bar: bool,
+    surface: &ActionSurface,
 ) -> String {
-    let contents = if show_action_bar {
-        layout.contents.to_string()
-    } else {
-        strip_action_bar_pane(layout.contents)
+    let contents = match surface {
+        ActionSurface::Disabled => strip_action_bar_pane(layout.contents),
+        ActionSurface::Fallback => layout.contents.to_string(),
+        ActionSurface::Plugin { wasm_path } => {
+            replace_action_bar_pane_with_top_plugin(layout.contents, wasm_path, 3)
+        }
     };
     let Some(context) = context else {
         return contents;
     };
     contents.replace(
-        "nomux action bar --width 80",
+        "nomux action bar --watch",
         &kdl_string_escape(&format!(
-            "nomux action bar --width 80 --workspace-name {} --pane-count {} --mouse {}",
+            "nomux action bar --watch --workspace-name {} --pane-count {} --mouse {}",
             quote_command_arg(&context.workspace_name),
             layout.panes.len(),
             mouse_context(context.mouse.clone())
@@ -385,6 +516,14 @@ pub fn materialize_zellij_config(
     show_action_bar: bool,
 ) -> anyhow::Result<PathBuf> {
     let quick = materialize_quick_layouts_with_action_bar(paths, show_action_bar)?;
+    materialize_zellij_config_with_surface(paths, mouse, quick)
+}
+
+pub fn materialize_zellij_config_with_surface(
+    paths: &NomuxPaths,
+    mouse: MouseMode,
+    quick: QuickLayoutPaths,
+) -> anyhow::Result<PathBuf> {
     let config_dir = paths.home_dir.join("zellij");
     std::fs::create_dir_all(&config_dir)?;
     let config_path = config_dir.join("config.kdl");
@@ -397,6 +536,8 @@ fn zellij_config(_quick: &QuickLayoutPaths, mouse: MouseMode) -> String {
 
     format!(
         r#"mouse_mode {mouse_mode}
+show_startup_tips false
+show_release_notes false
 
 keybinds {{
     shared_except "locked" {{
@@ -416,6 +557,13 @@ keybinds {{
         bind "F7" {{ FocusNextPane; }}
         bind "F8" {{ ToggleFocusFullscreen; }}
         bind "F12" {{ ToggleMouseMode; }}
+        bind "Alt m" {{
+            MoveFocus "Up";
+            MessagePlugin {{
+                name "nomux-open-menu"
+                payload "open"
+            }}
+        }}
         bind "F9" {{
             Run "nomux" "action" "layouts" {{
                 floating true
@@ -457,22 +605,53 @@ fn zellij_mouse_value(mouse: MouseMode) -> &'static str {
     }
 }
 
-fn quick_layout(template: &str, show_action_bar: bool) -> String {
-    let contents = if show_action_bar {
-        template.to_string()
-    } else {
-        strip_action_bar_pane(template)
+fn quick_layout(template: &str, surface: &ActionSurface) -> String {
+    let contents = match surface {
+        ActionSurface::Disabled => strip_action_bar_pane(template),
+        ActionSurface::Fallback => template.to_string(),
+        ActionSurface::Plugin { wasm_path } => {
+            replace_action_bar_pane_with_top_plugin(template, wasm_path, 3)
+        }
     };
     contents.replace("__NOMUX_ACTION_BAR__", QUICK_ACTION_BAR)
 }
 
 fn strip_action_bar_pane(contents: &str) -> String {
+    replace_action_bar_pane(contents, "")
+}
+
+fn replace_action_bar_pane_with_top_plugin(
+    contents: &str,
+    wasm_path: &PathBuf,
+    size: u16,
+) -> String {
+    let stripped = strip_action_bar_pane(contents);
+    let plugin = plugin_app_shell_pane(wasm_path, size);
+    let mut output = Vec::new();
+    let mut inserted = false;
+    for line in stripped.lines() {
+        output.push(line);
+        if !inserted && line.trim() == "layout {" {
+            output.extend(plugin.lines());
+            inserted = true;
+        }
+    }
+    if !inserted {
+        output.extend(plugin.lines());
+    }
+    format!("{}\n", output.join("\n"))
+}
+
+fn replace_action_bar_pane(contents: &str, replacement: &str) -> String {
     let mut output = Vec::new();
     let mut skipping = false;
     let mut brace_depth = 0usize;
 
     for line in contents.lines() {
-        if !skipping && line.contains("pane size=8 borderless=true command=\"sh\"") {
+        if !skipping && line.contains("pane size=2 borderless=true command=\"sh\"") {
+            if !replacement.is_empty() {
+                output.extend(replacement.lines());
+            }
             skipping = true;
             brace_depth = line
                 .matches('{')
@@ -508,4 +687,18 @@ fn mouse_context(mouse: MouseMode) -> &'static str {
 
 fn kdl_string_escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn plugin_app_shell_pane(wasm_path: &PathBuf, size: u16) -> String {
+    let location = format!("file:{}", wasm_path.display());
+    let location = kdl_string_escape(&location);
+    let menu_command = kdl_string_escape("nomux action menu --json --plugin-release");
+
+    format!(
+        r#"    pane name="nomux-app-shell" size={size} borderless=true {{
+        plugin location="{location}" {{
+            menu_command "{menu_command}"
+        }}
+    }}"#
+    )
 }

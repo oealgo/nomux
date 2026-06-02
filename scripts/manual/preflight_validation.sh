@@ -78,6 +78,7 @@ commands=(
   "scripts/manual/validation_report.sh --self-test"
   "scripts/manual/interactive_validation.sh --self-test"
   "scripts/manual/apply_validation_result.py --self-test"
+  "scripts/manual/plugin_runtime_probe.sh --self-test"
   "scripts/manual/release_gate.sh --self-test"
 )
 
@@ -111,6 +112,7 @@ if [[ "$self_test" == "1" ]]; then
   grep -Fq "scripts/manual/validation_report.sh --self-test" <<<"$plan"
   grep -Fq "scripts/manual/interactive_validation.sh --self-test" <<<"$plan"
   grep -Fq "scripts/manual/apply_validation_result.py --self-test" <<<"$plan"
+  grep -Fq "scripts/manual/plugin_runtime_probe.sh --self-test" <<<"$plan"
   grep -Fq "scripts/manual/release_gate.sh --self-test" <<<"$plan"
   grep -Fq "human-attached validation" <<<"$plan"
   printf 'preflight_validation self-test ok\n'
@@ -131,6 +133,7 @@ run_step "scripts/manual/pty_small_terminal_smoke.py" scripts/manual/pty_small_t
 run_step "scripts/manual/validation_report.sh --self-test" scripts/manual/validation_report.sh --self-test
 run_step "scripts/manual/interactive_validation.sh --self-test" scripts/manual/interactive_validation.sh --self-test
 run_step "scripts/manual/apply_validation_result.py --self-test" scripts/manual/apply_validation_result.py --self-test
+run_step "scripts/manual/plugin_runtime_probe.sh --self-test" scripts/manual/plugin_runtime_probe.sh --self-test
 run_step "scripts/manual/release_gate.sh --self-test" scripts/manual/release_gate.sh --self-test
 if [[ -n "$ssh_host" ]]; then
   run_step \

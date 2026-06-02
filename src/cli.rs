@@ -10,19 +10,30 @@ use nomux::{
     control::{
         actions::{essential_actions, Action},
         executor::{execute_action, ActionOutcome},
+        menu::{
+            menu_bar_with_config_entries, DangerLevel, MenuAction, MenuBar, MenuCategory, MenuItem,
+        },
         panels::{render_help_panel, render_layout_panel, PanelGlyphMode},
         render::{render_action_bar, render_action_bar_with_context, ActionBarContext, GlyphMode},
+        session_picker::{
+            SessionPickerAction, SessionPickerFooterMode, SessionPickerRow, SessionPickerTable,
+        },
     },
     history::{append_history, read_history, CommandHistoryEntry},
     layouts::{
-        builtin_layout, materialize_zellij_config, quick_layout_path_with_action_bar,
-        resolve_layout_reference_with_context, BuiltinLayoutContext, BUILTIN_LAYOUTS,
+        builtin_layout, materialize_quick_layouts_with_surface,
+        materialize_zellij_config_with_surface, quick_layout_path_with_action_bar,
+        resolve_layout_reference_with_context, ActionSurface, BuiltinLayoutContext,
+        BUILTIN_LAYOUTS,
     },
     metadata::ReconciledState,
     paths::NomuxPaths,
     shell::quote_command_arg,
 };
 use std::io::IsTerminal;
+use std::io::Write;
+
+use serde::Serialize;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -48,7 +59,10 @@ pub enum Command {
     Attach {
         workspace: Option<String>,
     },
-    Sessions,
+    Sessions {
+        #[arg(long)]
+        json: bool,
+    },
     Start {
         template: String,
         #[arg(long)]
@@ -120,6 +134,16 @@ pub enum ActionCommand {
     Focus {
         direction: String,
     },
+    NewTab,
+    NextTab,
+    PreviousTab,
+    CloseTab {
+        #[arg(long)]
+        yes: bool,
+    },
+    RenameTab {
+        label: String,
+    },
     Layout {
         shape: String,
     },
@@ -132,8 +156,10 @@ pub enum ActionCommand {
     },
     Detach,
     Bar {
-        #[arg(long, default_value_t = 80)]
-        width: usize,
+        #[arg(long)]
+        width: Option<usize>,
+        #[arg(long)]
+        watch: bool,
         #[arg(long)]
         ascii: bool,
         #[arg(long)]
@@ -144,6 +170,12 @@ pub enum ActionCommand {
         mouse: Option<String>,
     },
     Layouts,
+    Menu {
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        plugin_release: bool,
+    },
     Help,
 }
 
@@ -222,7 +254,13 @@ pub fn run(cli: Cli) -> Result<()> {
             .as_ref()
             .map(|config| config.ui.show_action_bar)
             .unwrap_or(true);
-        let zellij_config = materialize_zellij_config(&paths, mouse, show_action_bar)?;
+        let app_shell = config
+            .as_ref()
+            .map(|config| config.ui.app_shell.clone())
+            .unwrap_or_default();
+        let surface = ActionSurface::from_mode(&paths, show_action_bar, app_shell)?;
+        let quick = materialize_quick_layouts_with_surface(&paths, surface)?;
+        let zellij_config = materialize_zellij_config_with_surface(&paths, mouse, quick)?;
         ZellijBackend::with_config("zellij", zellij_config)
     };
     let manager = WorkspaceManager::new(backend.clone(), paths.metadata_dir.clone());
@@ -255,11 +293,12 @@ pub fn run(cli: Cli) -> Result<()> {
                         .mouse
                         .clone(),
                 }),
-                config
-                    .as_ref()
-                    .expect("config is loaded for workspace commands")
-                    .ui
-                    .show_action_bar,
+                action_surface_for_config(
+                    &paths,
+                    config
+                        .as_ref()
+                        .expect("config is loaded for workspace commands"),
+                )?,
             )?;
             if !detach {
                 print_first_run_tip();
@@ -292,11 +331,15 @@ pub fn run(cli: Cli) -> Result<()> {
             println!("Attached workspace {}", metadata.display_name);
             Ok(())
         }
-        Some(Command::Sessions) => {
+        Some(Command::Sessions { json }) => {
             let report = manager.session_report()?;
             print_backend_warning(report.backend_warning.as_deref());
-            print_sessions(&report.sessions);
-            print_session_guidance(&report.sessions);
+            if json {
+                print_sessions_json(&report.sessions)?;
+            } else {
+                print_sessions(&report.sessions);
+                print_session_guidance(&report.sessions);
+            }
             Ok(())
         }
         Some(Command::Start { template, detach }) => {
@@ -319,11 +362,12 @@ pub fn run(cli: Cli) -> Result<()> {
                         .mouse
                         .clone(),
                 }),
-                config
-                    .as_ref()
-                    .expect("config is loaded for workspace commands")
-                    .ui
-                    .show_action_bar,
+                action_surface_for_config(
+                    &paths,
+                    config
+                        .as_ref()
+                        .expect("config is loaded for workspace commands"),
+                )?,
             )?;
             if !detach {
                 print_first_run_tip();
@@ -475,7 +519,14 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  Resize Pane       nomux action resize increase right");
             println!("  F9 Layouts        nomux action layouts");
             println!("  Apply Layout      nomux action layout 2x1|1x2|2x2");
-            println!("  F10 Leave         Return later with: nomux");
+            println!("  F10 Detach        Return later with: nomux");
+            println!("  Attach / Switch   nomux");
+            println!("  Attach by name    nomux attach <name>");
+            println!("  New Tab           nomux action new-tab");
+            println!("  Next Tab          nomux action next-tab");
+            println!("  Previous Tab      nomux action previous-tab");
+            println!("  Rename Tab        nomux action rename-tab <label>");
+            println!("  Close Tab...      nomux action close-tab --yes");
             println!("  F6 Close Pane...  nomux action close-pane --yes");
             println!("  F6 close pane may terminate the command running there");
             println!("  CLI close still requires: nomux action close-pane --yes");
@@ -494,6 +545,11 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux command add tests -- cargo test");
             println!("  nomux command run tests --workspace <workspace>");
             println!("  nomux command remove tests");
+            println!(
+                "  [[menu_entries]] add configured workflow rows to the Commands menu and palette"
+            );
+            println!("  [[saved_prompts]] add text-template prompt rows to the Commands menu and palette");
+            println!("  palette shows workflows and prompts but does not run them yet");
             Ok(())
         }
         "panes" => {
@@ -513,7 +569,10 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux palette --query f12");
             println!("  nomux palette --query running");
             println!("  nomux palette --run logs --workspace <workspace>");
-            println!("  rows show type, label, and the exact command to run");
+            println!("  rows show type, label, and the exact command or recovery text");
+            println!(
+                "  workflow and prompt rows are discoverable-only until confirmation/prompt UI exists"
+            );
             Ok(())
         }
         "terminal" => {
@@ -542,7 +601,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
                 "  NoMux cannot detect live mouse capture state from a detached CLI command yet."
             );
             println!(
-                "  This is keybinding-only; Zellij 0.43.1 has no `zellij action toggle-mouse-mode` CLI fallback."
+                "  This is keybinding-only; current Zellij releases have no `zellij action toggle-mouse-mode` CLI fallback."
             );
             println!("  copy and scrollback stay with the terminal emulator.");
             println!("Compatibility checks:");
@@ -577,6 +636,10 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  2. .nomux/config.toml");
             println!("  3. user config under NOMUX_HOME or platform data directory");
             println!("  4. built-in defaults");
+            println!("  [[menu_entries]] expose configured workflow commands");
+            println!("  menu = \"Commands\"");
+            println!("  danger = \"destructive\" requires confirm = true");
+            println!("  [[saved_prompts]] are text templates, not shell commands");
             Ok(())
         }
         other => {
@@ -821,6 +884,8 @@ enum PaletteExecutable {
     HelpTopic(String),
     LayoutPreview(String),
     Instruction(String),
+    ConfiguredWorkflow { label: String, confirm: bool },
+    SavedPrompt(String),
     None,
 }
 
@@ -902,6 +967,19 @@ fn run_palette_entry(
             run_layout_command(LayoutCommand::Preview { name: name.clone() })
         }
         PaletteExecutable::Instruction(instruction) => anyhow::bail!("{instruction}"),
+        PaletteExecutable::ConfiguredWorkflow { label, confirm } => {
+            if *confirm {
+                anyhow::bail!(
+                    "configured workflow '{label}' is discoverable only; confirmation UI is not implemented yet"
+                );
+            }
+            anyhow::bail!(
+                "configured workflow '{label}' is discoverable only; run the shown command manually"
+            )
+        }
+        PaletteExecutable::SavedPrompt(name) => {
+            anyhow::bail!("saved prompt '{name}' is a text template; prompt insertion UI is not implemented yet")
+        }
         PaletteExecutable::None => anyhow::bail!(
             "palette entry '{}' is discoverable only; run {} manually",
             entry.label,
@@ -957,6 +1035,21 @@ fn palette_entries(config: &Config, sessions: &[WorkspaceSummary]) -> Vec<Palett
         ),
         executable: PaletteExecutable::SavedCommand(command.name.clone()),
     }));
+    entries.extend(config.menu_entries.iter().map(|entry| PaletteEntry {
+        kind: "workflow",
+        label: entry.label.clone(),
+        command: configured_workflow_palette_command(entry),
+        executable: PaletteExecutable::ConfiguredWorkflow {
+            label: entry.label.clone(),
+            confirm: entry.confirm,
+        },
+    }));
+    entries.extend(config.saved_prompts.iter().map(|prompt| PaletteEntry {
+        kind: "prompt",
+        label: prompt.name.clone(),
+        command: format!("text template: {}", prompt.text),
+        executable: PaletteExecutable::SavedPrompt(prompt.name.clone()),
+    }));
     entries.extend(config.pane_presets.iter().map(|preset| PaletteEntry {
         kind: "preset",
         label: preset.name.clone(),
@@ -995,6 +1088,17 @@ fn palette_entries(config: &Config, sessions: &[WorkspaceSummary]) -> Vec<Palett
         executable: PaletteExecutable::HelpTopic("terminal".to_string()),
     });
     entries
+}
+
+fn configured_workflow_palette_command(entry: &nomux::config::MenuEntry) -> String {
+    if entry.confirm {
+        format!(
+            "configured command: {} (confirmation required)",
+            entry.command
+        )
+    } else {
+        format!("configured command: {}", entry.command)
+    }
 }
 
 fn session_palette_entry(session: &WorkspaceSummary) -> Option<PaletteEntry> {
@@ -1078,6 +1182,36 @@ fn action_palette_entries() -> Vec<PaletteEntry> {
                 amount: "increase".to_string(),
                 direction: Some("right".to_string()),
             }),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "new-tab".to_string(),
+            command: "nomux action new-tab".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::NewTab),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "next-tab".to_string(),
+            command: "nomux action next-tab".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::NextTab),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "previous-tab".to_string(),
+            command: "nomux action previous-tab".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::PreviousTab),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "rename-tab".to_string(),
+            command: "nomux action rename-tab <label>".to_string(),
+            executable: PaletteExecutable::None,
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "close-tab".to_string(),
+            command: "nomux action close-tab --yes".to_string(),
+            executable: PaletteExecutable::None,
         },
         PaletteEntry {
             kind: "action",
@@ -1346,8 +1480,16 @@ fn run_action(
         println!("{}", render_layout_panel(glyphs));
         return Ok(());
     }
+    if let ActionCommand::Menu {
+        json,
+        plugin_release,
+    } = command
+    {
+        return print_action_menu(config, json, plugin_release);
+    }
     if let ActionCommand::Bar {
         width,
+        watch,
         ascii,
         workspace_name,
         pane_count,
@@ -1356,6 +1498,7 @@ fn run_action(
     {
         print_action_bar(
             width,
+            watch,
             ascii || config.ui.unicode == UnicodeMode::Ascii,
             workspace_name,
             pane_count,
@@ -1393,12 +1536,18 @@ fn run_action(
         ActionCommand::Focus { direction } => {
             (Action::MoveFocus(parse_pane_direction(&direction)?), false)
         }
+        ActionCommand::NewTab => (Action::NewTab, false),
+        ActionCommand::NextTab => (Action::NextTab, false),
+        ActionCommand::PreviousTab => (Action::PreviousTab, false),
+        ActionCommand::CloseTab { yes } => (Action::CloseTab, yes),
+        ActionCommand::RenameTab { label } => (Action::RenameTab(label), false),
         ActionCommand::ClosePane { yes } => (Action::ClosePane, yes),
         ActionCommand::Rename { label } => (Action::RenamePane(label), false),
         ActionCommand::Detach => (Action::Detach, false),
         ActionCommand::Bar { .. } => unreachable!("handled before workspace lookup"),
         ActionCommand::Layout { .. } => unreachable!("handled before action dispatch"),
         ActionCommand::Layouts => unreachable!("handled before workspace lookup"),
+        ActionCommand::Menu { .. } => unreachable!("handled before workspace lookup"),
         ActionCommand::Help => unreachable!("handled before workspace lookup"),
     };
 
@@ -1472,8 +1621,315 @@ fn print_action_labels(actions: &[nomux::control::actions::ActionLabel]) {
     }
 }
 
+#[derive(Debug, Serialize)]
+struct MenuExport {
+    categories: Vec<MenuCategoryExport>,
+}
+
+#[derive(Debug, Serialize)]
+struct MenuCategoryExport {
+    label: String,
+    shortcut: Option<String>,
+    items: Vec<MenuItemExport>,
+}
+
+#[derive(Debug, Serialize)]
+struct MenuItemExport {
+    label: String,
+    shortcut: Option<String>,
+    palette_query: Option<String>,
+    danger: &'static str,
+    disabled_reason: Option<&'static str>,
+    action: Option<MenuActionExport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plugin_release: Option<PluginReleaseExport>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum MenuActionExport {
+    Control { command: String },
+    ConfirmThenControl { command: String },
+    PromptedControl { prompt: &'static str },
+    Layout { name: &'static str },
+    CommandPicker,
+    SessionLobby,
+    UserCommand { command: String, confirm: bool },
+    SavedPrompt { text: String },
+}
+
+#[derive(Debug, Serialize)]
+struct PluginReleaseExport {
+    availability: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hint: Option<String>,
+}
+
+fn print_action_menu(config: &Config, json: bool, plugin_release: bool) -> Result<()> {
+    let menu = menu_bar_with_config_entries(&config.menu_entries, &config.saved_prompts);
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&menu_export(&menu, plugin_release))?
+        );
+        return Ok(());
+    }
+
+    for category in &menu.categories {
+        println!("{}", category.label);
+        for item in &category.items {
+            if plugin_release {
+                let projection = plugin_release_export(item);
+                if let Some(hint) = projection.hint {
+                    println!("  {} [{}: {}]", item.label, projection.availability, hint);
+                } else {
+                    println!("  {} [{}]", item.label, projection.availability);
+                }
+            } else {
+                println!("  {}", item.label);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn menu_export(menu: &MenuBar, plugin_release: bool) -> MenuExport {
+    MenuExport {
+        categories: menu
+            .categories
+            .iter()
+            .map(|category| menu_category_export(category, plugin_release))
+            .collect(),
+    }
+}
+
+fn menu_category_export(category: &MenuCategory, plugin_release: bool) -> MenuCategoryExport {
+    MenuCategoryExport {
+        label: category.label.to_string(),
+        shortcut: category
+            .shortcut
+            .as_ref()
+            .map(|shortcut| shortcut.label.to_string()),
+        items: category
+            .items
+            .iter()
+            .map(|item| menu_item_export(item, plugin_release))
+            .collect(),
+    }
+}
+
+fn menu_item_export(item: &MenuItem, plugin_release: bool) -> MenuItemExport {
+    MenuItemExport {
+        label: item.label.clone(),
+        shortcut: item
+            .shortcut
+            .as_ref()
+            .map(|shortcut| shortcut.label.to_string()),
+        palette_query: item.palette_query.clone(),
+        danger: danger_export_label(item.danger),
+        disabled_reason: item.disabled_reason,
+        action: item.action.as_ref().map(menu_action_export),
+        plugin_release: plugin_release.then(|| plugin_release_export(item)),
+    }
+}
+
+fn danger_export_label(danger: DangerLevel) -> &'static str {
+    match danger {
+        DangerLevel::Safe => "safe",
+        DangerLevel::Caution => "caution",
+        DangerLevel::Destructive => "destructive",
+    }
+}
+
+fn menu_action_export(action: &MenuAction) -> MenuActionExport {
+    match action {
+        MenuAction::Control(action) => MenuActionExport::Control {
+            command: action_export_name(action),
+        },
+        MenuAction::ConfirmThenControl(action) => MenuActionExport::ConfirmThenControl {
+            command: action_export_name(action),
+        },
+        MenuAction::PromptedControl { prompt, .. } => MenuActionExport::PromptedControl { prompt },
+        MenuAction::Layout(name) => MenuActionExport::Layout { name },
+        MenuAction::CommandPicker => MenuActionExport::CommandPicker,
+        MenuAction::SessionLobby => MenuActionExport::SessionLobby,
+        MenuAction::UserCommand { command, confirm } => MenuActionExport::UserCommand {
+            command: command.clone(),
+            confirm: *confirm,
+        },
+        MenuAction::SavedPrompt { text } => MenuActionExport::SavedPrompt { text: text.clone() },
+    }
+}
+
+fn plugin_release_export(item: &MenuItem) -> PluginReleaseExport {
+    match item.action.as_ref() {
+        Some(MenuAction::Control(action)) if plugin_enabled_control_action(action) => {
+            PluginReleaseExport {
+                availability: "enabled",
+                hint: None,
+            }
+        }
+        Some(MenuAction::ConfirmThenControl(_)) => PluginReleaseExport {
+            availability: "confirmation_required",
+            hint: Some("confirmation UI not validated".to_string()),
+        },
+        Some(MenuAction::PromptedControl { prompt, .. }) => PluginReleaseExport {
+            availability: "prompt_required",
+            hint: Some(format!("{prompt} prompt UI not validated")),
+        },
+        Some(MenuAction::SessionLobby) => PluginReleaseExport {
+            availability: "enabled",
+            hint: None,
+        },
+        Some(MenuAction::CommandPicker) => PluginReleaseExport {
+            availability: "enabled",
+            hint: None,
+        },
+        Some(MenuAction::Layout(shape)) => PluginReleaseExport {
+            availability: "hint_only",
+            hint: Some(format!("Run: nomux action layout {shape}")),
+        },
+        Some(MenuAction::Control(action)) => PluginReleaseExport {
+            availability: "hint_only",
+            hint: Some(format!("Run: {}", action_cli_hint(action))),
+        },
+        Some(MenuAction::UserCommand { .. }) | Some(MenuAction::SavedPrompt { .. }) => {
+            PluginReleaseExport {
+                availability: "enabled",
+                hint: None,
+            }
+        }
+        None if item.label == "Detach" => PluginReleaseExport {
+            availability: "enabled",
+            hint: None,
+        },
+        None => PluginReleaseExport {
+            availability: "unsupported_for_plugin",
+            hint: item
+                .disabled_reason
+                .map(str::to_string)
+                .or_else(|| Some("no plugin runtime action".to_string())),
+        },
+    }
+}
+
+fn plugin_enabled_control_action(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::Help
+            | Action::NewShell
+            | Action::Split(_)
+            | Action::ToggleZoom
+            | Action::FocusNextPane
+            | Action::NewTab
+            | Action::NextTab
+            | Action::PreviousTab
+    )
+}
+
+fn action_export_name(action: &Action) -> String {
+    match action {
+        Action::OpenActions => "actions".to_string(),
+        Action::NewShell => "new_shell".to_string(),
+        Action::RunCommand(_) => "run_command".to_string(),
+        Action::Split(SplitDirection::Right) => "split_right".to_string(),
+        Action::Split(SplitDirection::Down) => "split_down".to_string(),
+        Action::Resize { amount, direction } => resize_export_name(amount, direction.as_ref()),
+        Action::ToggleZoom => "zoom".to_string(),
+        Action::FocusNextPane => "focus_next".to_string(),
+        Action::FocusPreviousPane => "focus_previous".to_string(),
+        Action::MoveFocus(direction) => format!("focus_{}", pane_direction_label(direction)),
+        Action::ClosePane => "close_pane".to_string(),
+        Action::RenamePane(_) => "rename_pane".to_string(),
+        Action::NewTab => "new_tab".to_string(),
+        Action::NextTab => "next_tab".to_string(),
+        Action::PreviousTab => "previous_tab".to_string(),
+        Action::CloseTab => "close_tab".to_string(),
+        Action::RenameTab(_) => "rename_tab".to_string(),
+        Action::Detach => "detach".to_string(),
+        Action::Help => "help".to_string(),
+        Action::Cancel => "cancel".to_string(),
+    }
+}
+
+fn action_cli_hint(action: &Action) -> String {
+    match action {
+        Action::OpenActions => "nomux action layouts".to_string(),
+        Action::NewShell => "nomux action new-shell".to_string(),
+        Action::RunCommand(command) => {
+            if command.is_empty() {
+                "nomux action run <command>".to_string()
+            } else {
+                format!("nomux action run {}", shell_words(command))
+            }
+        }
+        Action::Split(SplitDirection::Right) => "nomux action split-right".to_string(),
+        Action::Split(SplitDirection::Down) => "nomux action split-down".to_string(),
+        Action::Resize { amount, direction } => match direction {
+            Some(direction) => format!(
+                "nomux action resize {} {}",
+                resize_amount_label(amount),
+                pane_direction_label(direction)
+            ),
+            None => format!("nomux action resize {}", resize_amount_label(amount)),
+        },
+        Action::ToggleZoom => "nomux action zoom".to_string(),
+        Action::FocusNextPane => "nomux action focus-next".to_string(),
+        Action::FocusPreviousPane => "nomux action focus-previous".to_string(),
+        Action::MoveFocus(direction) => {
+            format!("nomux action focus {}", pane_direction_label(direction))
+        }
+        Action::ClosePane => "nomux action close-pane --yes".to_string(),
+        Action::RenamePane(_) => "nomux action rename <label>".to_string(),
+        Action::NewTab => "nomux action new-tab".to_string(),
+        Action::NextTab => "nomux action next-tab".to_string(),
+        Action::PreviousTab => "nomux action previous-tab".to_string(),
+        Action::CloseTab => "nomux action close-tab --yes".to_string(),
+        Action::RenameTab(_) => "nomux action rename-tab <label>".to_string(),
+        Action::Detach => "nomux action detach".to_string(),
+        Action::Help => "nomux action help".to_string(),
+        Action::Cancel => "nomux action help".to_string(),
+    }
+}
+
+fn shell_words(command: &[String]) -> String {
+    command
+        .iter()
+        .map(|part| quote_command_arg(part))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn resize_amount_label(amount: &ResizeAmount) -> &'static str {
+    match amount {
+        ResizeAmount::Increase => "increase",
+        ResizeAmount::Decrease => "decrease",
+    }
+}
+
+fn resize_export_name(amount: &ResizeAmount, direction: Option<&PaneDirection>) -> String {
+    let amount = match amount {
+        ResizeAmount::Increase => "increase",
+        ResizeAmount::Decrease => "decrease",
+    };
+    match direction {
+        Some(direction) => format!("resize_{amount}_{}", pane_direction_label(direction)),
+        None => format!("resize_{amount}"),
+    }
+}
+
+fn pane_direction_label(direction: &PaneDirection) -> &'static str {
+    match direction {
+        PaneDirection::Left => "left",
+        PaneDirection::Right => "right",
+        PaneDirection::Up => "up",
+        PaneDirection::Down => "down",
+    }
+}
+
 fn print_action_bar(
-    width: usize,
+    width: Option<usize>,
+    watch: bool,
     ascii: bool,
     workspace_name: Option<String>,
     pane_count: Option<usize>,
@@ -1485,26 +1941,98 @@ fn print_action_bar(
         GlyphMode::Unicode
     };
     let actions = essential_actions();
-    if workspace_name.is_some() || pane_count.is_some() || mouse_enabled.is_some() {
-        println!(
-            "{}",
-            render_action_bar_with_context(
+
+    if watch {
+        let mut last = String::new();
+        loop {
+            let output = render_action_bar_output(
                 &actions,
-                ActionBarContext {
-                    workspace: workspace_name,
-                    pane_count,
-                    mouse_enabled,
-                },
                 width,
                 glyphs,
-            )
-        );
-    } else {
-        println!("{}", render_action_bar(&actions, width, glyphs));
+                workspace_name.clone(),
+                pane_count,
+                mouse_enabled,
+            );
+            if output != last {
+                print!("\x1b[2J\x1b[H{output}");
+                if !output.ends_with('\n') {
+                    println!();
+                }
+                let _ = std::io::stdout().flush();
+                last = output;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
     }
+
     println!(
-        "Run `nomux action help` for details. In NoMux sessions, F10 leaves the workspace running."
+        "{}",
+        render_action_bar_output(
+            &actions,
+            width,
+            glyphs,
+            workspace_name,
+            pane_count,
+            mouse_enabled
+        )
     );
+}
+
+fn resolve_action_bar_width(explicit: Option<usize>) -> usize {
+    explicit
+        .or_else(terminal_width)
+        .or_else(|| {
+            std::env::var("COLUMNS")
+                .ok()
+                .and_then(|value| value.parse::<usize>().ok())
+                .filter(|width| *width > 0)
+        })
+        .unwrap_or(80)
+}
+
+fn render_action_bar_output(
+    actions: &[nomux::control::actions::ActionLabel],
+    width: Option<usize>,
+    glyphs: GlyphMode,
+    workspace_name: Option<String>,
+    pane_count: Option<usize>,
+    mouse_enabled: Option<bool>,
+) -> String {
+    let width = resolve_action_bar_width(width);
+    if workspace_name.is_some() || pane_count.is_some() || mouse_enabled.is_some() {
+        render_action_bar_with_context(
+            actions,
+            ActionBarContext {
+                workspace: workspace_name,
+                pane_count,
+                mouse_enabled,
+            },
+            width,
+            glyphs,
+        )
+    } else {
+        render_action_bar(actions, width, glyphs)
+    }
+}
+
+#[cfg(unix)]
+fn terminal_width() -> Option<usize> {
+    use std::os::fd::AsRawFd;
+
+    let stdout = std::io::stdout();
+    let mut size = std::mem::MaybeUninit::<libc::winsize>::zeroed();
+    let result = unsafe { libc::ioctl(stdout.as_raw_fd(), libc::TIOCGWINSZ, size.as_mut_ptr()) };
+    if result != 0 {
+        return None;
+    }
+    let size = unsafe { size.assume_init() };
+    let width = usize::from(size.ws_col);
+    (width > 0).then_some(width)
+}
+
+#[cfg(not(unix))]
+fn terminal_width() -> Option<usize> {
+    None
 }
 
 fn parse_mouse_context(value: &str) -> Result<bool> {
@@ -1513,6 +2041,14 @@ fn parse_mouse_context(value: &str) -> Result<bool> {
         "off" | "disabled" | "false" => Ok(false),
         other => bail!("unknown mouse context '{other}'; expected on or off"),
     }
+}
+
+fn action_surface_for_config(paths: &NomuxPaths, config: &Config) -> Result<ActionSurface> {
+    ActionSurface::from_mode(
+        paths,
+        config.ui.show_action_bar,
+        config.ui.app_shell.clone(),
+    )
 }
 
 fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
@@ -1566,7 +2102,7 @@ fn print_backend_warning(warning: Option<&str>) {
 }
 
 fn print_first_run_tip() {
-    println!("Tip: NoMux sessions show F-key actions. Press F10 to leave the workspace running.");
+    println!("Tip: NoMux sessions show F-key actions. Press F10 to detach and leave the workspace running.");
 }
 
 fn print_start_screen() {
@@ -1580,7 +2116,7 @@ fn print_start_screen() {
     println!("  nomux attach dev");
     println!();
     println!("Inside a workspace:");
-    println!("  F1 Help    F9 Layouts    F10 Leave");
+    println!("  F1 Help    F9 Layouts    F10 Detach");
     println!();
     println!("More starts:");
     println!("  nomux new [name]");
@@ -1596,74 +2132,49 @@ fn print_lobby(sessions: &[WorkspaceSummary]) {
         return;
     }
 
-    println!("NoMux workspaces");
+    let current_project = current_project_path_for_lobby();
+    let table = SessionPickerTable::from_summaries_for_project(
+        sessions.to_vec(),
+        current_project.as_deref(),
+    );
+
+    println!("NoMux Sessions");
     println!("Run one of the shown commands to continue.");
-    let mut sorted: Vec<_> = sessions.iter().collect();
-    sorted.sort_by(|left, right| {
-        lobby_state_rank(&left.state)
-            .cmp(&lobby_state_rank(&right.state))
-            .then_with(|| left.display_name.cmp(&right.display_name))
-    });
-    for session in sorted {
-        print_lobby_session(session);
+    for row in &table.rows {
+        print_lobby_session(row);
     }
-    println!("New: nomux new [name]");
-    println!("Help: nomux help");
+    let footer_mode = if std::io::stdout().is_terminal() {
+        SessionPickerFooterMode::Interactive
+    } else {
+        SessionPickerFooterMode::Commands
+    };
+    for line in SessionPickerTable::footer(footer_mode).lines {
+        println!("{line}");
+    }
     print_session_guidance(sessions);
 }
 
-fn lobby_state_rank(state: &ReconciledState) -> u8 {
-    match state {
-        ReconciledState::Normal => 0,
-        ReconciledState::ExitedBackendSession => 1,
-        ReconciledState::StaleMetadata => 2,
-        ReconciledState::UnmanagedBackendSession => 3,
-    }
-}
-
-fn print_lobby_session(session: &WorkspaceSummary) {
-    let panes = session
-        .pane_count
-        .map(known_pane_label)
-        .unwrap_or_else(|| "unknown panes".to_string());
-    let pane_summary = session.pane_summary.as_deref().unwrap_or("unknown");
+fn print_lobby_session(row: &SessionPickerRow) {
+    let pane_summary = row.pane_summary.as_deref().unwrap_or("unknown");
     println!();
     println!(
         "{}  {}  {}  {}",
-        session.display_name,
-        state_label(&session.state),
-        panes,
-        pane_summary
+        row.name, row.state_label, row.panes, pane_summary
     );
-    match session.state {
-        ReconciledState::Normal => {
-            println!(
-                "  Attach: nomux attach {}",
-                quote_command_arg(&session.display_name)
-            );
-        }
-        ReconciledState::ExitedBackendSession => {
-            println!(
-                "  Resurrect: nomux attach {}",
-                quote_command_arg(&session.display_name)
-            );
+    if let Some(project_path) = &row.project_path {
+        println!("  Project: {project_path}");
+    }
+    match &row.primary_action {
+        SessionPickerAction::Attach { command } => println!("  Attach: {command}"),
+        SessionPickerAction::Resurrect { command } => {
+            println!("  Resurrect: {command}");
             println!(
                 "  Remove backend: nomux kill {} --yes",
-                quote_command_arg(&session.display_name)
+                quote_command_arg(&row.name)
             );
         }
-        ReconciledState::StaleMetadata => {
-            println!(
-                "  Clean up: nomux cleanup {} --yes",
-                quote_command_arg(&session.display_name)
-            );
-        }
-        ReconciledState::UnmanagedBackendSession => {
-            println!(
-                "  Inspect backend: zellij attach {}",
-                quote_command_arg(&session.backend_session)
-            );
-        }
+        SessionPickerAction::Cleanup { command } => println!("  Clean up: {command}"),
+        SessionPickerAction::InspectBackend { command } => println!("  Inspect backend: {command}"),
     }
 }
 
@@ -1689,6 +2200,40 @@ fn print_sessions(sessions: &[WorkspaceSummary]) {
             pane_summary
         );
     }
+}
+
+#[derive(Serialize)]
+struct SessionJsonRow<'a> {
+    display_name: &'a str,
+    backend_session: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project_path: Option<&'a str>,
+    state: &'static str,
+    layout: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pane_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pane_summary: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    last_used_at: Option<&'a str>,
+}
+
+fn print_sessions_json(sessions: &[WorkspaceSummary]) -> Result<()> {
+    let rows: Vec<_> = sessions
+        .iter()
+        .map(|session| SessionJsonRow {
+            display_name: &session.display_name,
+            backend_session: &session.backend_session,
+            project_path: session.project_path.as_deref(),
+            state: state_label(&session.state),
+            layout: &session.layout,
+            pane_count: session.pane_count,
+            pane_summary: session.pane_summary.as_deref(),
+            last_used_at: session.last_used_at.as_deref(),
+        })
+        .collect();
+    println!("{}", serde_json::to_string_pretty(&rows)?);
+    Ok(())
 }
 
 fn pane_label(count: usize) -> &'static str {
@@ -1749,6 +2294,12 @@ fn default_workspace_name() -> String {
         })
         .filter(|name| !name.trim().is_empty())
         .unwrap_or_else(|| "default".to_string())
+}
+
+fn current_project_path_for_lobby() -> Option<String> {
+    std::env::current_dir()
+        .ok()
+        .and_then(|path| path.to_str().map(str::to_string))
 }
 
 fn project_config_path() -> std::path::PathBuf {

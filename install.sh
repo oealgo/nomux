@@ -8,11 +8,27 @@ bin_dir="${NOMUX_BIN_DIR:-$HOME/.local/bin}"
 dry_run=0
 from_source=0
 
+nomux_data_home() {
+  if [ "${NOMUX_HOME:-}" ]; then
+    printf '%s\n' "$NOMUX_HOME"
+    return
+  fi
+
+  case "$(uname -s 2>/dev/null || printf unknown)" in
+    Darwin)
+      printf '%s\n' "$HOME/Library/Application Support/nomux"
+      ;;
+    *)
+      printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/nomux"
+      ;;
+  esac
+}
+
 usage() {
   cat <<'USAGE'
 Usage: install.sh [options]
 
-Installs the prebuilt NoMux binary from GitHub Releases.
+Installs the prebuilt NoMux binary and clickable app-shell plugin from GitHub Releases.
 
 Options:
   --bin-dir <dir>   Install directory. Default: $HOME/.local/bin
@@ -132,8 +148,33 @@ download() {
 install_from_source() {
   need cargo
   need git
+  need rustup
   echo "Building and installing NoMux from source."
-  run cargo install --git "$repo_url" --locked --force nomux
+  if [ "$dry_run" -eq 1 ]; then
+    src_dir="${TMPDIR:-/tmp}/nomux-source"
+  else
+    tmp_dir="$(mktemp -d 2>/dev/null || mktemp -d -t nomux-source)"
+    trap 'rm -rf "$tmp_dir"' EXIT INT TERM
+    src_dir="${tmp_dir}/src"
+  fi
+  run git clone --depth 1 "$repo_url" "$src_dir"
+  run cargo install --path "$src_dir" --locked --force
+  install_app_shell_plugin_from_source "$src_dir"
+}
+
+install_app_shell_plugin_from_source() {
+  src_dir="$1"
+  plugin_target="wasm32-wasip1"
+  plugin_manifest="${src_dir}/plugins/nomux-app-shell/Cargo.toml"
+  plugin_artifact="${src_dir}/plugins/nomux-app-shell/target/${plugin_target}/release/nomux_app_shell.wasm"
+  plugin_dir="$(nomux_data_home)/plugins"
+
+  echo "Building and installing NoMux clickable app-shell plugin."
+  run rustup target add "$plugin_target"
+  run cargo build --manifest-path "$plugin_manifest" --target "$plugin_target" --release
+  run mkdir -p "$plugin_dir"
+  run install -m 644 "$plugin_artifact" "${plugin_dir}/nomux_app_shell.wasm"
+  echo "Installed ${plugin_dir}/nomux_app_shell.wasm"
 }
 
 install_release_binary() {
@@ -171,6 +212,14 @@ MSG
   fi
   run tar -xzf "$archive" -C "$tmp_dir"
   run install -m 755 "${tmp_dir}/nomux" "${bin_dir}/nomux"
+  if [ "$dry_run" -eq 1 ] || [ -f "${tmp_dir}/nomux_app_shell.wasm" ]; then
+    plugin_dir="$(nomux_data_home)/plugins"
+    run mkdir -p "$plugin_dir"
+    run install -m 644 "${tmp_dir}/nomux_app_shell.wasm" "${plugin_dir}/nomux_app_shell.wasm"
+    echo "Installed ${plugin_dir}/nomux_app_shell.wasm"
+  else
+    echo "No clickable app-shell plugin artifact found in this release archive; NoMux will use the fallback action strip."
+  fi
 
   echo "Installed ${bin_dir}/nomux"
 }

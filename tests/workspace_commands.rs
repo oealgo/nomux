@@ -422,6 +422,25 @@ fn attach_without_selector_uses_only_attachable_metadata() {
 }
 
 #[test]
+fn attach_updates_workspace_last_used_timestamp() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let metadata = setup_manager
+        .create_workspace("dev".to_string(), "simple".to_string(), true)
+        .unwrap();
+    let path = temp_dir.path().join(format!("{}.json", metadata.id));
+    let before = read_metadata(&path).unwrap().updated_at;
+
+    let backend = MockBackend::with_sessions(vec![&metadata.backend_session]);
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+    manager.attach_workspace(Some("dev")).unwrap();
+
+    let after = read_metadata(&path).unwrap().updated_at;
+    assert_ne!(after, "1970-01-01T00:00:00Z");
+    assert!(after >= before);
+}
+
+#[test]
 fn attach_rejects_stale_workspace_before_backend_attach() {
     let temp_dir = tempfile::tempdir().unwrap();
     let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());

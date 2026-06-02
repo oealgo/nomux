@@ -1,4 +1,8 @@
-use nomux::{config::MouseMode, layouts, paths::NomuxPaths};
+use nomux::{
+    config::{AppShellMode, MouseMode},
+    layouts::{self, ActionSurface},
+    paths::NomuxPaths,
+};
 
 #[test]
 fn simple_layout_is_materialized_into_nomux_home() {
@@ -12,9 +16,106 @@ fn simple_layout_is_materialized_into_nomux_home() {
         layout_path,
         temp_dir.path().join("layouts").join("simple.kdl")
     );
-    assert!(layout.contains("nomux action bar"));
+    assert!(layout.contains("nomux action bar --watch"));
     assert!(layout.contains("tail -f /dev/null"));
     assert!(!layout.contains("sleep infinity"));
+}
+
+#[test]
+fn builtin_layout_uses_plugin_app_shell_when_artifact_exists() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+    let plugin_path = layouts::app_shell_plugin_path(&paths);
+    std::fs::create_dir_all(plugin_path.parent().unwrap()).unwrap();
+    std::fs::write(&plugin_path, b"wasm").unwrap();
+
+    let layout_path = layouts::materialize_builtin_layout_with_context(
+        &paths,
+        "simple",
+        None,
+        ActionSurface::from_mode(&paths, true, AppShellMode::Auto).unwrap(),
+    )
+    .unwrap();
+    let layout = std::fs::read_to_string(layout_path).unwrap();
+
+    assert!(layout.contains("pane name=\"nomux-app-shell\" size=3 borderless=true"));
+    assert!(layout.contains(&format!(
+        "plugin location=\"file:{}\"",
+        plugin_path.display()
+    )));
+    assert!(layout.contains("nomux action menu --json --plugin-release"));
+    assert!(layout.contains("pane name=\"shell\""));
+    assert!(
+        layout.find("pane name=\"nomux-app-shell\"").unwrap()
+            < layout.find("pane name=\"shell\"").unwrap()
+    );
+    assert!(!layout.contains("nomux action bar --watch"));
+}
+
+#[test]
+fn app_shell_permission_cache_is_seeded_for_plugin_path() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let cache_path = temp_dir.path().join("zellij").join("permissions.kdl");
+    let plugin_path = temp_dir.path().join("plugins").join("nomux_app_shell.wasm");
+
+    layouts::append_app_shell_permission_cache(&cache_path, &plugin_path).unwrap();
+    let cache = std::fs::read_to_string(&cache_path).unwrap();
+
+    assert!(cache.contains(&format!("\"{}\"", plugin_path.display())));
+    assert!(cache.contains("ChangeApplicationState"));
+    assert!(cache.contains("RunCommands"));
+    assert!(cache.contains("OpenTerminalsOrPlugins"));
+    assert!(cache.contains("WriteToStdin"));
+}
+
+#[test]
+fn app_shell_permission_cache_preserves_existing_entries() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let cache_path = temp_dir.path().join("permissions.kdl");
+    let plugin_path = temp_dir.path().join("plugins").join("nomux_app_shell.wasm");
+    std::fs::write(
+        &cache_path,
+        "\"file:/some/other/plugin.wasm\" {\n    ReadApplicationState\n}\n",
+    )
+    .unwrap();
+
+    layouts::append_app_shell_permission_cache(&cache_path, &plugin_path).unwrap();
+    let cache = std::fs::read_to_string(&cache_path).unwrap();
+
+    assert!(cache.contains("\"file:/some/other/plugin.wasm\""));
+    assert!(cache.contains(&format!("\"{}\"", plugin_path.display())));
+}
+
+#[test]
+fn builtin_layout_auto_falls_back_when_plugin_artifact_is_missing() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+
+    let layout_path = layouts::materialize_builtin_layout_with_context(
+        &paths,
+        "simple",
+        None,
+        ActionSurface::from_mode(&paths, true, AppShellMode::Auto).unwrap(),
+    )
+    .unwrap();
+    let layout = std::fs::read_to_string(layout_path).unwrap();
+
+    assert!(layout.contains("nomux action bar --watch"));
+    assert!(!layout.contains("nomux-app-shell"));
+}
+
+#[test]
+fn builtin_layout_plugin_mode_requires_installed_artifact() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+
+    let error = ActionSurface::from_mode(&paths, true, AppShellMode::Plugin)
+        .expect_err("forced plugin mode should require the wasm artifact");
+
+    assert!(error
+        .to_string()
+        .contains("NoMux app-shell plugin is not installed"));
+    assert!(error.to_string().contains("nomux_app_shell.wasm"));
 }
 
 #[test]
@@ -30,7 +131,7 @@ fn monitor_layout_is_materialized_into_nomux_home() {
         temp_dir.path().join("layouts").join("monitor.kdl")
     );
     assert!(layout.contains("pane name=\"monitor\""));
-    assert!(layout.contains("nomux action bar"));
+    assert!(layout.contains("nomux action bar --watch"));
     assert!(layout.contains("tail -f /dev/null"));
     assert!(!layout.contains("sleep infinity"));
 }
@@ -48,7 +149,7 @@ fn workflow_layouts_are_materialized_into_nomux_home() {
             layout_path,
             temp_dir.path().join("layouts").join(format!("{name}.kdl"))
         );
-        assert!(layout.contains("nomux action bar"));
+        assert!(layout.contains("nomux action bar --watch"));
         assert!(layout.contains("tail -f /dev/null"));
         assert!(!layout.contains("sleep infinity"));
     }
@@ -68,8 +169,33 @@ fn quick_layouts_are_materialized_into_nomux_home() {
     let grid = std::fs::read_to_string(&quick.grid).unwrap();
     assert!(grid.contains("pane split_direction=\"vertical\""));
     assert!(grid.contains("pane split_direction=\"horizontal\""));
-    assert!(grid.contains("F6 Close Pane..."));
+    assert!(grid.contains("Session | Pane | Tabs | Layout | Commands | Help"));
+    assert!(grid.contains("nomux = attach/switch"));
     assert!(!grid.contains("F6 Close |"));
+}
+
+#[test]
+fn quick_layouts_use_plugin_app_shell_when_artifact_exists() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+    let plugin_path = layouts::app_shell_plugin_path(&paths);
+    std::fs::create_dir_all(plugin_path.parent().unwrap()).unwrap();
+    std::fs::write(&plugin_path, b"wasm").unwrap();
+
+    let quick = layouts::materialize_quick_layouts_with_surface(
+        &paths,
+        ActionSurface::from_mode(&paths, true, AppShellMode::Auto).unwrap(),
+    )
+    .unwrap();
+    let grid = std::fs::read_to_string(quick.grid).unwrap();
+
+    assert!(grid.contains("pane name=\"nomux-app-shell\" size=3 borderless=true"));
+    assert!(grid.contains(&format!(
+        "plugin location=\"file:{}\"",
+        plugin_path.display()
+    )));
+    assert!(grid.contains("pane name=\"top-left\""));
+    assert!(!grid.contains("nomux action bar --watch"));
 }
 
 #[test]
@@ -82,7 +208,7 @@ fn quick_layouts_can_omit_action_bar_pane() {
 
     assert!(grid.contains("pane name=\"top-left\""));
     assert!(!grid.contains("nomux action bar"));
-    assert!(!grid.contains("pane size=8 borderless=true command=\"sh\""));
+    assert!(!grid.contains("pane size=2 borderless=true command=\"sh\""));
 }
 
 #[test]
@@ -136,6 +262,9 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
     assert!(config.contains("NoMux Layout 2x1"));
     assert!(!config.contains("OverrideLayout"));
     assert!(config.contains("bind \"F10\" { Detach; }"));
+    assert!(config.contains("bind \"Alt m\""));
+    assert!(config.contains("MoveFocus \"Up\""));
+    assert!(config.contains("name \"nomux-open-menu\""));
 }
 
 #[test]
@@ -170,4 +299,17 @@ fn zellij_config_binds_f12_to_toggle_mouse_mode() {
     let config = std::fs::read_to_string(config_path).unwrap();
 
     assert!(config.contains("bind \"F12\" { ToggleMouseMode; }"));
+}
+
+#[test]
+fn zellij_config_disables_zellij_startup_overlays() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+
+    let config_path =
+        layouts::materialize_zellij_config(&paths, MouseMode::Auto, true).expect("config");
+    let config = std::fs::read_to_string(config_path).unwrap();
+
+    assert!(config.contains("show_startup_tips false"));
+    assert!(config.contains("show_release_notes false"));
 }

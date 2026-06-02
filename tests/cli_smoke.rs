@@ -1,6 +1,7 @@
 use assert_cmd::Command;
 use nomux::{
     config::load_config,
+    layouts,
     metadata::{read_metadata, write_metadata, PaneKind, PaneMetadata, WorkspaceMetadata},
 };
 use predicates::prelude::PredicateBooleanExt;
@@ -17,6 +18,9 @@ fn doctor_prints_actionable_sections() {
         .success()
         .stdout(contains("Zellij:"))
         .stdout(contains("Config:"))
+        .stdout(contains("App Shell:"))
+        .stdout(contains("plugin artifact missing"))
+        .stdout(contains("new sessions use fallback strip"))
         .stdout(contains("Mouse:"))
         .stdout(contains("configured mouse mode: auto"))
         .stdout(contains("live capture: unknown"))
@@ -76,6 +80,153 @@ fn sessions_show_metadata_backed_pane_summary() {
         .stdout(contains(
             "running\trunning\tdev\tnomux-running\t2 known panes\tshell, tests: cargo test",
         ));
+}
+
+#[test]
+fn sessions_json_emits_structured_reliable_fields_without_fake_live_state() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new(
+        "running".to_string(),
+        Some("/work/running".to_string()),
+        "dev".to_string(),
+    );
+    metadata.backend_session = "nomux-running".to_string();
+    metadata.panes.push(PaneMetadata {
+        id: "pane-tests".to_string(),
+        label: "tests".to_string(),
+        kind: PaneKind::Command,
+        command: Some("cargo test".to_string()),
+    });
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let output = cmd
+        .args(["sessions", "--json"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let value: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    let rows = value.as_array().expect("sessions JSON should be an array");
+
+    assert_eq!(rows.len(), 1);
+    let row = &rows[0];
+    assert_eq!(row["display_name"], "running");
+    assert_eq!(row["backend_session"], "nomux-running");
+    assert_eq!(row["project_path"], "/work/running");
+    assert_eq!(row["state"], "running");
+    assert_eq!(row["layout"], "dev");
+    assert_eq!(row["pane_count"], 2);
+    assert_eq!(row["pane_summary"], "shell, tests: cargo test");
+    assert!(row.get("attached").is_none());
+    assert!(row.get("last_used").is_none());
+}
+
+#[test]
+fn sessions_json_includes_real_last_used_when_known() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(Some("nomux-session\n"));
+    let metadata_dir = home.path().join("workspaces");
+    std::fs::create_dir_all(&metadata_dir).unwrap();
+    let mut metadata = WorkspaceMetadata::new(
+        "dev".to_string(),
+        Some("/work/dev".to_string()),
+        "simple".to_string(),
+    );
+    metadata.backend_session = "nomux-session".to_string();
+    metadata.updated_at = "unix:200".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let output = cmd
+        .args(["sessions", "--json"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let json: serde_json::Value = serde_json::from_slice(&output).unwrap();
+
+    assert_eq!(json[0]["display_name"], "dev");
+    assert_eq!(json[0]["last_used_at"], "unix:200");
+}
+
+#[test]
+fn sessions_json_includes_recovery_states_without_fake_live_fields() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(
+        "nomux-exited [Created 0s ago] (EXITED - attach to resurrect)\nnomux-unmanaged\n",
+    ));
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut exited = WorkspaceMetadata::new("exited".to_string(), None, "simple".to_string());
+    exited.backend_session = "nomux-exited".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", exited.id)), &exited).unwrap();
+
+    let mut stale = WorkspaceMetadata::new(
+        "stale".to_string(),
+        Some("/work/stale".to_string()),
+        "dev".to_string(),
+    );
+    stale.backend_session = "nomux-missing".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", stale.id)), &stale).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let output = cmd
+        .args(["sessions", "--json"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let value: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    let rows = value.as_array().expect("sessions JSON should be an array");
+
+    let by_name: std::collections::HashMap<_, _> = rows
+        .iter()
+        .map(|row| (row["display_name"].as_str().unwrap(), row))
+        .collect();
+
+    assert_eq!(rows.len(), 3);
+    assert_eq!(by_name["exited"]["state"], "exited");
+    assert_eq!(by_name["exited"]["backend_session"], "nomux-exited");
+    assert_eq!(by_name["exited"]["pane_count"], 1);
+
+    assert_eq!(by_name["stale"]["state"], "stale");
+    assert_eq!(by_name["stale"]["backend_session"], "nomux-missing");
+    assert_eq!(by_name["stale"]["project_path"], "/work/stale");
+    assert_eq!(by_name["stale"]["layout"], "dev");
+
+    assert_eq!(by_name["nomux-unmanaged"]["state"], "unmanaged");
+    assert_eq!(
+        by_name["nomux-unmanaged"]["backend_session"],
+        "nomux-unmanaged"
+    );
+    assert_eq!(by_name["nomux-unmanaged"]["layout"], "unknown");
+    assert!(by_name["nomux-unmanaged"].get("project_path").is_none());
+    assert!(by_name["nomux-unmanaged"].get("pane_count").is_none());
+
+    for row in rows {
+        assert!(row.get("attached").is_none());
+        assert!(row.get("last_used").is_none());
+    }
 }
 
 #[test]
@@ -190,10 +341,12 @@ fn default_lobby_shows_attach_commands_for_multiple_running_workspaces() {
 
     let mut app = WorkspaceMetadata::new("app one".to_string(), None, "simple".to_string());
     app.backend_session = "nomux-app".to_string();
+    app.project_path = Some("/work/app one".to_string());
     write_metadata(&metadata_dir.join(format!("{}.json", app.id)), &app).unwrap();
 
     let mut monitor = WorkspaceMetadata::new("monitor".to_string(), None, "monitor".to_string());
     monitor.backend_session = "nomux-monitor".to_string();
+    monitor.project_path = Some("/work/monitor".to_string());
     write_metadata(&metadata_dir.join(format!("{}.json", monitor.id)), &monitor).unwrap();
 
     let mut cmd = Command::cargo_bin("nomux").unwrap();
@@ -201,10 +354,12 @@ fn default_lobby_shows_attach_commands_for_multiple_running_workspaces() {
         .env("PATH", fake_zellij.path())
         .assert()
         .success()
-        .stdout(contains("NoMux workspaces"))
+        .stdout(contains("NoMux Sessions"))
         .stdout(contains("app one"))
+        .stdout(contains("/work/app one"))
         .stdout(contains("Attach: nomux attach 'app one'"))
         .stdout(contains("monitor"))
+        .stdout(contains("/work/monitor"))
         .stdout(contains("Attach: nomux attach monitor"))
         .stdout(contains("New: nomux new [name]"))
         .stdout(contains("Help: nomux help"));
@@ -352,7 +507,7 @@ fn show_action_bar_false_omits_generated_action_pane() {
 
     let layout = std::fs::read_to_string(home.path().join("layouts").join("dev.kdl")).unwrap();
     assert!(!layout.contains("nomux action bar"));
-    assert!(!layout.contains("pane size=8 borderless=true command=\"sh\""));
+    assert!(!layout.contains("pane size=2 borderless=true command=\"sh\""));
 
     let metadata = only_workspace_metadata(home.path());
     assert_eq!(metadata.panes.len(), 3);
@@ -387,7 +542,7 @@ fn first_run_hint_names_owned_detach_binding() {
         .stdout(contains("nomux start monitor --detach"))
         .stdout(contains("nomux doctor"))
         .stdout(contains("F-key actions"))
-        .stdout(contains("F10 to leave the workspace running"))
+        .stdout(contains("F10 to detach and leave the workspace running"))
         .stdout(is_match("Ctrl-o").unwrap().not());
 }
 
@@ -409,7 +564,8 @@ fn default_empty_state_shows_onboarding_workflow() {
         .stdout(contains("Inside a workspace:"))
         .stdout(contains("F1 Help"))
         .stdout(contains("F9 Layouts"))
-        .stdout(contains("F10 Leave"));
+        .stdout(contains("F10 Detach"))
+        .stdout(contains("F10 Leave").not());
 }
 
 #[test]
@@ -441,6 +597,17 @@ command = "tail -f app.log"
 [[pane_presets]]
 name = "log pane"
 command = "tail -f app.log"
+
+[[menu_entries]]
+label = "Deploy staging"
+menu = "Commands"
+command = "./deploy staging"
+danger = "destructive"
+confirm = true
+
+[[saved_prompts]]
+name = "Review PR"
+text = "Review this diff."
 "#,
     )
     .unwrap();
@@ -459,6 +626,14 @@ command = "tail -f app.log"
             "unit tests",
             "command\tunit tests\tnomux command run 'unit tests' --workspace <workspace>",
         ),
+        (
+            "deploy",
+            "workflow\tDeploy staging\tconfigured command: ./deploy staging (confirmation required)",
+        ),
+        (
+            "review pr",
+            "prompt\tReview PR\ttext template: Review this diff.",
+        ),
         ("dev", "layout\tdev\tnomux new --layout dev [name]"),
         (
             "layout grid",
@@ -475,6 +650,70 @@ command = "tail -f app.log"
             .success()
             .stdout(contains(expected));
     }
+}
+
+#[test]
+fn palette_run_does_not_execute_configured_workflow_metadata() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "dev".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[menu_entries]]
+label = "Deploy staging"
+menu = "Commands"
+command = "./deploy staging"
+danger = "destructive"
+confirm = true
+
+[[saved_prompts]]
+name = "Review PR"
+text = "Review this diff."
+"#,
+    )
+    .unwrap();
+
+    let mut workflow = Command::cargo_bin("nomux").unwrap();
+    workflow
+        .args([
+            "palette",
+            "--run",
+            "Deploy staging",
+            "--workspace",
+            "running",
+        ])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .failure()
+        .stderr(contains(
+            "configured workflow 'Deploy staging' is discoverable only",
+        ));
+
+    let mut prompt = Command::cargo_bin("nomux").unwrap();
+    prompt
+        .args(["palette", "--run", "Review PR"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .failure()
+        .stderr(contains("saved prompt 'Review PR' is a text template"));
+
+    let log = std::fs::read_to_string(log_path).unwrap_or_default();
+    assert!(
+        !log.contains("./deploy staging"),
+        "palette must not execute configured workflow metadata yet"
+    );
 }
 
 #[test]
@@ -584,6 +823,46 @@ fn doctor_reports_invalid_project_config_without_failing() {
         .stdout(contains("Config: invalid"))
         .stdout(contains(config_path.display().to_string()))
         .stdout(contains("workspace.default_layout must not be empty"));
+}
+
+#[test]
+fn doctor_summarizes_configured_workflow_metadata_counts() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[saved_commands]]
+name = "tests"
+command = "cargo test"
+
+[[menu_entries]]
+label = "Deploy staging"
+menu = "Commands"
+command = "./deploy staging"
+danger = "destructive"
+confirm = true
+
+[[saved_prompts]]
+name = "Review PR"
+text = "Review this diff."
+
+[[pane_presets]]
+name = "logs"
+command = "tail -f app.log"
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("doctor")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("Config: ok"))
+        .stdout(contains("saved_commands=1"))
+        .stdout(contains("menu_entries=1"))
+        .stdout(contains("saved_prompts=1"))
+        .stdout(contains("pane_presets=1"));
 }
 
 #[test]
@@ -698,7 +977,7 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .stdout(contains("F1 Help"))
         .stdout(contains("Alt+Arrow Focus"))
         .stdout(contains("F7 Focus Next"))
-        .stdout(contains("F10 Leave"))
+        .stdout(contains("F10 Detach"))
         .stdout(contains(
             "F6 close pane may terminate the command running there",
         ))
@@ -715,7 +994,12 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .assert()
         .success()
         .stdout(contains("nomux command pick --query test"))
-        .stdout(contains("nomux command run tests --workspace"));
+        .stdout(contains("nomux command run tests --workspace"))
+        .stdout(contains("[[menu_entries]]"))
+        .stdout(contains("[[saved_prompts]]"))
+        .stdout(contains(
+            "palette shows workflows and prompts but does not run them yet",
+        ));
 
     let mut palette = Command::cargo_bin("nomux").unwrap();
     palette
@@ -727,7 +1011,22 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .stdout(contains("nomux palette --query split"))
         .stdout(contains("nomux palette --query mouse"))
         .stdout(contains("nomux palette --query f12"))
-        .stdout(contains("nomux palette --run logs --workspace"));
+        .stdout(contains("nomux palette --run logs --workspace"))
+        .stdout(contains(
+            "workflow and prompt rows are discoverable-only until confirmation/prompt UI exists",
+        ));
+
+    let mut config = Command::cargo_bin("nomux").unwrap();
+    config
+        .args(["help", "config"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("[[menu_entries]]"))
+        .stdout(contains("danger = \"destructive\" requires confirm = true"))
+        .stdout(contains("[[saved_prompts]]"))
+        .stdout(contains("text templates, not shell commands"));
 
     let mut layouts = Command::cargo_bin("nomux").unwrap();
     layouts
@@ -768,8 +1067,20 @@ fn visible_controls_have_cli_and_help_fallbacks() {
         .stdout(contains("F9 Layouts"))
         .stdout(contains("nomux action layouts"))
         .stdout(contains("nomux action layout 2x1|1x2|2x2"))
-        .stdout(contains("F10 Leave"))
+        .stdout(contains("F10 Detach"))
         .stdout(contains("Return later with: nomux"))
+        .stdout(contains("Attach / Switch"))
+        .stdout(contains("nomux attach <name>"))
+        .stdout(contains("New Tab"))
+        .stdout(contains("nomux action new-tab"))
+        .stdout(contains("Next Tab"))
+        .stdout(contains("nomux action next-tab"))
+        .stdout(contains("Previous Tab"))
+        .stdout(contains("nomux action previous-tab"))
+        .stdout(contains("Rename Tab"))
+        .stdout(contains("nomux action rename-tab <label>"))
+        .stdout(contains("Close Tab..."))
+        .stdout(contains("nomux action close-tab --yes"))
         .stdout(contains("F6 Close Pane..."))
         .stdout(contains("nomux action close-pane --yes"));
 }
@@ -801,6 +1112,29 @@ fn palette_exposes_visible_layout_and_focus_actions() {
         .stdout(contains("nomux action focus right"))
         .stdout(contains("nomux action focus up"))
         .stdout(contains("nomux action focus down"));
+}
+
+#[test]
+fn palette_exposes_tab_actions() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut tabs = Command::cargo_bin("nomux").unwrap();
+    tabs.args(["palette", "--query", "tab"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("new-tab"))
+        .stdout(contains("nomux action new-tab"))
+        .stdout(contains("next-tab"))
+        .stdout(contains("nomux action next-tab"))
+        .stdout(contains("previous-tab"))
+        .stdout(contains("nomux action previous-tab"))
+        .stdout(contains("rename-tab"))
+        .stdout(contains("nomux action rename-tab <label>"))
+        .stdout(contains("close-tab"))
+        .stdout(contains("nomux action close-tab --yes"));
 }
 
 #[test]
@@ -938,7 +1272,7 @@ fn action_help_prints_discoverable_operations() {
         .stdout(contains("F1 Help"))
         .stdout(contains("F2 New Pane"))
         .stdout(contains("Alt+Arrow Focus"))
-        .stdout(contains("F10 Leave Running"))
+        .stdout(contains("F10 Detach"))
         .stdout(contains("Dangerous"))
         .stdout(contains("F6 Close Pane may terminate"));
 }
@@ -961,6 +1295,194 @@ fn action_layouts_prints_discoverable_layout_panel() {
 }
 
 #[test]
+fn action_menu_json_exports_shared_config_aware_menu_model() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[menu_entries]]
+label = "Deploy staging"
+menu = "Commands"
+command = "./deploy staging"
+danger = "destructive"
+confirm = true
+
+[[saved_prompts]]
+name = "Review PR"
+text = "Review this diff."
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let output = cmd
+        .args(["action", "menu", "--json"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let value: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    let categories = value["categories"]
+        .as_array()
+        .expect("menu JSON should contain categories");
+
+    let labels: Vec<_> = categories
+        .iter()
+        .map(|category| category["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        labels,
+        vec!["Session", "Pane", "Tabs", "Layout", "Commands", "Help"]
+    );
+
+    let commands = categories
+        .iter()
+        .find(|category| category["label"] == "Commands")
+        .expect("Commands category");
+    let items = commands["items"]
+        .as_array()
+        .expect("Commands should contain items");
+    let item_labels: Vec<_> = items
+        .iter()
+        .map(|item| item["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        item_labels,
+        vec!["Saved Commands", "Deploy staging", "Prompt: Review PR"]
+    );
+
+    let deploy = items
+        .iter()
+        .find(|item| item["label"] == "Deploy staging")
+        .expect("Deploy staging item");
+    assert_eq!(deploy["danger"], "destructive");
+    assert_eq!(deploy["action"]["type"], "user_command");
+    assert_eq!(deploy["action"]["command"], "./deploy staging");
+    assert_eq!(deploy["action"]["confirm"], true);
+
+    let prompt = items
+        .iter()
+        .find(|item| item["label"] == "Prompt: Review PR")
+        .expect("prompt item");
+    assert_eq!(prompt["danger"], "safe");
+    assert_eq!(prompt["action"]["type"], "saved_prompt");
+    assert_eq!(prompt["action"]["text"], "Review this diff.");
+}
+
+#[test]
+fn action_menu_json_plugin_release_projection_never_advertises_unvalidated_clicks() {
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(
+        home.path().join("config.toml"),
+        r#"[[menu_entries]]
+label = "Deploy staging"
+menu = "Commands"
+command = "./deploy staging"
+danger = "destructive"
+confirm = true
+
+[[saved_prompts]]
+name = "Review PR"
+text = "Review this diff."
+"#,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let output = cmd
+        .args(["action", "menu", "--json", "--plugin-release"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let value: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    let categories = value["categories"]
+        .as_array()
+        .expect("menu JSON should contain categories");
+
+    let session = categories
+        .iter()
+        .find(|category| category["label"] == "Session")
+        .expect("Session category");
+    let session_items = session["items"].as_array().unwrap();
+    let attach = session_items
+        .iter()
+        .find(|item| item["label"] == "Attach / Switch...")
+        .unwrap();
+    let detach = session_items
+        .iter()
+        .find(|item| item["label"] == "Detach")
+        .unwrap();
+    assert_eq!(attach["plugin_release"]["availability"], "enabled");
+    assert!(attach["plugin_release"]["hint"].is_null());
+    assert_eq!(detach["plugin_release"]["availability"], "enabled");
+    assert!(detach["plugin_release"]["hint"].is_null());
+
+    let pane = categories
+        .iter()
+        .find(|category| category["label"] == "Pane")
+        .expect("Pane category");
+    let pane_items = pane["items"].as_array().unwrap();
+    let split_right = pane_items
+        .iter()
+        .find(|item| item["label"] == "Split Right")
+        .unwrap();
+    let close_pane = pane_items
+        .iter()
+        .find(|item| item["label"] == "Close Pane...")
+        .unwrap();
+    let rename_pane = pane_items
+        .iter()
+        .find(|item| item["label"] == "Rename Pane")
+        .unwrap();
+    assert_eq!(split_right["plugin_release"]["availability"], "enabled");
+    assert!(split_right["plugin_release"]["hint"].is_null());
+    assert_eq!(
+        close_pane["plugin_release"]["availability"],
+        "confirmation_required"
+    );
+    assert_eq!(
+        rename_pane["plugin_release"]["availability"],
+        "prompt_required"
+    );
+
+    let commands = categories
+        .iter()
+        .find(|category| category["label"] == "Commands")
+        .expect("Commands category");
+    let command_items = commands["items"].as_array().unwrap();
+    let deploy = command_items
+        .iter()
+        .find(|item| item["label"] == "Deploy staging")
+        .unwrap();
+    let prompt = command_items
+        .iter()
+        .find(|item| item["label"] == "Prompt: Review PR")
+        .unwrap();
+    assert_eq!(deploy["plugin_release"]["availability"], "enabled");
+    assert!(deploy["plugin_release"]["hint"].is_null());
+    assert_eq!(prompt["plugin_release"]["availability"], "enabled");
+    assert!(prompt["plugin_release"]["hint"].is_null());
+
+    let help = categories
+        .iter()
+        .find(|category| category["label"] == "Help")
+        .expect("Help category");
+    let help_item = help["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["label"] == "Help")
+        .unwrap();
+    assert_eq!(help_item["plugin_release"]["availability"], "enabled");
+}
+
+#[test]
 fn action_bar_renders_discoverable_actions() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();
@@ -970,15 +1492,19 @@ fn action_bar_renders_discoverable_actions() {
         .assert()
         .success()
         .stdout(contains("NoMux"))
-        .stdout(contains("F3 Split Right"))
-        .stdout(contains("F4 Split Down"))
-        .stdout(contains("F5 Rename"))
-        .stdout(contains("F7 Focus Next"))
-        .stdout(contains("F8 Zoom"))
-        .stdout(contains("F6 Close Pane..."))
-        .stdout(contains("F10 Leave"))
+        .stdout(contains("Session | Pane | Tabs | Layout | Commands | Help"))
+        .stdout(contains("nomux = attach/switch"))
+        .stdout(contains("nomux new = new workspace"))
+        .stdout(contains("[F1/?] Help"))
+        .stdout(contains("[F3] Split"))
+        .stdout(contains("[F4] Split"))
+        .stdout(contains("[F5] Rename"))
+        .stdout(contains("[F7] Focus"))
+        .stdout(contains("[F8] Zoom"))
+        .stdout(contains("[F6] Close"))
+        .stdout(contains("[F10] Detach"))
         .stdout(contains("• Resize •").not())
-        .stdout(contains("nomux action help"));
+        .stdout(contains("nomux action help").not());
 }
 
 #[test]
@@ -996,18 +1522,7 @@ fn default_action_bar_surfaces_secondary_controls_without_overflow() {
         .clone();
     let stdout = String::from_utf8(output).unwrap();
 
-    for label in [
-        "F1 Help",
-        "F2 New Pane",
-        "F3 Split Right",
-        "F4 Split Down",
-        "F6 Close Pane...",
-        "F7 Focus Next",
-        "F8 Zoom",
-        "F9 Layouts",
-        "F10 Leave",
-        "F12 Mouse",
-    ] {
+    for label in ["Session", "Pane", "[F1/?] Help", "[F2] New", "[F10] Detach"] {
         assert!(stdout.contains(label), "missing {label}");
     }
     assert!(stdout
@@ -1020,12 +1535,13 @@ fn default_action_bar_surfaces_secondary_controls_without_overflow() {
 fn screenshot_asset_uses_current_visible_control_labels() {
     let screenshot = include_str!("../docs/assets/nomux-screenshot.svg");
 
+    assert!(screenshot.contains("Session | Pane | Tabs | Layout | Commands | Help"));
     assert!(screenshot.contains("F2 New Pane"));
-    assert!(screenshot.contains("F6 Close Pane..."));
-    assert!(screenshot.contains("F10 Leave"));
+    assert!(screenshot.contains("F10 Detach"));
+    assert!(screenshot.contains("nomux new = new workspace"));
     assert!(!screenshot.contains("F2 New  "));
     assert!(!screenshot.contains("F6 Close  "));
-    assert!(!screenshot.contains("F10 Detach"));
+    assert!(!screenshot.contains("F10 Leave"));
 }
 
 #[test]
@@ -1150,9 +1666,9 @@ fn action_bar_supports_ascii_and_small_width() {
         .env("PATH", "")
         .assert()
         .success()
-        .stdout(contains("NoMux"))
+        .stdout(contains("[F1] Help"))
         .stdout(contains("F10"))
-        .stdout(contains("|"));
+        .stdout(contains("→").not());
 }
 
 #[test]
@@ -1170,8 +1686,9 @@ fn action_bar_uses_ascii_when_config_requests_it() {
         .env("PATH", "")
         .assert()
         .success()
-        .stdout(contains(" | "))
-        .stdout(is_match("•").unwrap().not());
+        .stdout(contains("[F3] Split>"))
+        .stdout(contains("[F4] Splitv"))
+        .stdout(is_match("→|↓").unwrap().not());
 }
 
 #[test]
@@ -1189,10 +1706,10 @@ fn action_bar_remains_keyboard_first_when_mouse_is_disabled() {
         .env("PATH", "")
         .assert()
         .success()
-        .stdout(contains("F2 New Pane"))
-        .stdout(contains("F3 Split Right"))
-        .stdout(contains("F4 Split Down"))
-        .stdout(contains("F10 Leave"))
+        .stdout(contains("[F2] New"))
+        .stdout(contains("[F3] Split"))
+        .stdout(contains("[F4] Split"))
+        .stdout(contains("[F10] Detach"))
         .stdout(contains("F3 R").not())
         .stdout(contains("F4 D").not())
         .stdout(contains("F5 Ren").not())
@@ -1219,9 +1736,75 @@ fn action_bar_accepts_explicit_workspace_context() {
     .success()
     .stdout(contains("NoMux dev"))
     .stdout(contains("3 panes"))
-    .stdout(contains("mouse on"))
-    .stdout(contains("F1 Help"))
-    .stdout(contains("F10 Leave"));
+    .stdout(contains("mouse:on"))
+    .stdout(contains("[F1/?] Help"))
+    .stdout(contains("[F10] Detach"));
+}
+
+#[test]
+fn action_bar_uses_columns_when_width_is_omitted() {
+    let home = tempfile::tempdir().unwrap();
+    let output = Command::cargo_bin("nomux")
+        .unwrap()
+        .args(["action", "bar"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .env("COLUMNS", "42")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let stdout = String::from_utf8(output).unwrap();
+
+    assert!(stdout
+        .lines()
+        .filter(|line| line.starts_with("NoMux")
+            || line.starts_with("More")
+            || line.starts_with("["))
+        .all(|line| line.chars().count() <= 42));
+    assert!(stdout.contains("[F10] Detach") || stdout.contains("F10"));
+}
+
+#[test]
+fn action_bar_explicit_width_overrides_columns() {
+    let home = tempfile::tempdir().unwrap();
+    let output = Command::cargo_bin("nomux")
+        .unwrap()
+        .args(["action", "bar", "--width", "120"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .env("COLUMNS", "20")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let stdout = String::from_utf8(output).unwrap();
+
+    assert!(stdout.contains("Session | Pane | Tabs | Layout | Commands | Help"));
+    assert!(stdout.contains("[F3] Split"));
+    assert!(stdout.lines().all(|line| line.chars().count() <= 120));
+}
+
+#[test]
+fn action_bar_invalid_columns_falls_back_without_error() {
+    let home = tempfile::tempdir().unwrap();
+    let output = Command::cargo_bin("nomux")
+        .unwrap()
+        .args(["action", "bar"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .env("COLUMNS", "not-a-number")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let stdout = String::from_utf8(output).unwrap();
+
+    assert!(stdout.contains("[F10] Detach") || stdout.contains("F10"));
+    assert!(stdout.lines().all(|line| line.chars().count() <= 80));
 }
 
 #[test]
@@ -1249,7 +1832,7 @@ fn workspace_creation_applies_mouse_config_to_zellij_config() {
     let metadata = only_workspace_metadata(home.path());
     let layout = std::fs::read_to_string(metadata.layout).unwrap();
     assert!(layout.contains(
-        "nomux action bar --width 80 --workspace-name mouse-off --pane-count 2 --mouse off"
+        "nomux action bar --watch --workspace-name mouse-off --pane-count 2 --mouse off"
     ));
 }
 
@@ -1347,6 +1930,58 @@ fn pane_navigation_and_resize_actions_call_zellij() {
 }
 
 #[test]
+fn tab_actions_dispatch_to_zellij_and_close_requires_confirmation() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut close_without_confirmation = Command::cargo_bin("nomux").unwrap();
+    close_without_confirmation
+        .args(["action", "--workspace", "running", "close-tab"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .failure()
+        .stderr(contains("refusing to close the current tab"))
+        .stderr(contains("nomux action close-tab --yes"));
+
+    for args in [
+        vec!["action", "--workspace", "running", "new-tab"],
+        vec!["action", "--workspace", "running", "next-tab"],
+        vec!["action", "--workspace", "running", "previous-tab"],
+        vec!["action", "--workspace", "running", "rename-tab", "work"],
+        vec!["action", "--workspace", "running", "close-tab", "--yes"],
+    ] {
+        let mut cmd = Command::cargo_bin("nomux").unwrap();
+        cmd.args(args)
+            .env("NOMUX_HOME", home.path())
+            .env("PATH", fake_zellij.path())
+            .env("ZELLIJ", "0")
+            .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+            .assert()
+            .success()
+            .stdout(contains("Action applied to running"));
+    }
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action new-tab"));
+    assert!(log.contains("action go-to-next-tab"));
+    assert!(log.contains("action go-to-previous-tab"));
+    assert!(log.contains("action rename-tab work"));
+    assert!(log.contains("action close-tab"));
+}
+
+#[test]
 fn command_run_rejects_workspace_that_is_not_current_zellij_session() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-target\nnomux-current\n"));
@@ -1403,12 +2038,42 @@ fn start_monitor_detached_uses_monitor_layout() {
 
     let layout = std::fs::read_to_string(expected_layout).unwrap();
     assert!(layout.contains("pane name=\"monitor\""));
-    assert!(layout.contains("nomux action bar"));
+    assert!(layout.contains("nomux action bar --watch"));
     assert!(layout.contains("tail -f /dev/null"));
 
     let zellij_config = std::fs::read_to_string(home.path().join("zellij").join("config.kdl"))
         .expect("zellij config should be materialized");
     assert!(zellij_config.contains("bind \"F10\" { Detach; }"));
+}
+
+#[test]
+fn new_workspace_uses_plugin_app_shell_when_artifact_is_installed() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(None);
+    let plugin_path = layouts::app_shell_plugin_path(&nomux::paths::NomuxPaths::from_home(
+        home.path().to_path_buf(),
+    ));
+    std::fs::create_dir_all(plugin_path.parent().unwrap()).unwrap();
+    std::fs::write(&plugin_path, b"wasm").unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["new", "--detach", "plugin-ui"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("Created workspace plugin-ui"))
+        .stdout(contains("nomux attach plugin-ui"));
+
+    let metadata = only_workspace_metadata(home.path());
+    let layout = std::fs::read_to_string(metadata.layout).unwrap();
+    assert!(layout.contains("pane name=\"nomux-app-shell\" size=3 borderless=true"));
+    assert!(layout.contains(&format!(
+        "plugin location=\"file:{}\"",
+        plugin_path.display()
+    )));
+    assert!(layout.contains("nomux action menu --json --plugin-release"));
+    assert!(!layout.contains("nomux action bar --watch"));
 }
 
 #[test]
@@ -1500,7 +2165,7 @@ fn new_workspace_accepts_dev_builtin_layout() {
     assert!(layout.contains("pane name=\"server\""));
     assert!(layout.contains("pane name=\"tests\""));
     assert!(layout.contains(
-        "nomux action bar --width 80 --workspace-name dev-layout --pane-count 4 --mouse on"
+        "nomux action bar --watch --workspace-name dev-layout --pane-count 4 --mouse on"
     ));
 }
 
@@ -1519,7 +2184,7 @@ fn builtin_layout_action_bar_quotes_workspace_context() {
     let metadata = only_workspace_metadata(home.path());
     let layout = std::fs::read_to_string(metadata.layout).unwrap();
     assert!(layout.contains(
-        "nomux action bar --width 80 --workspace-name 'dev \\\"space'\\\\''s\\\"' --pane-count 2 --mouse on"
+        "nomux action bar --watch --workspace-name 'dev \\\"space'\\\\''s\\\"' --pane-count 2 --mouse on"
     ));
 }
 

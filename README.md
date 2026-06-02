@@ -18,15 +18,23 @@ memory.
 
 ## Install
 
-Install NoMux with one command:
+Install NoMux with one command from a public release:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh
 ```
 
-The installer downloads a prebuilt `nomux` binary from GitHub Releases and
-places it in `~/.local/bin`. You do not need Rust, Cargo, Git, or build tools
-for the normal install path.
+The installer downloads a prebuilt `nomux` binary and the clickable app-shell
+plugin from GitHub Releases. It places `nomux` in `~/.local/bin` and installs
+`nomux_app_shell.wasm` in the NoMux data home so new sessions show the top
+clickable menu by default. You do not need Rust, Cargo, Git, or build tools for
+the normal install path. The repository and release assets must be public for
+anonymous `curl` installs; private development checkouts can run `./install.sh`
+locally.
+
+NoMux still has a fallback: if the plugin artifact is missing or you force
+`ui.app_shell = "fallback"`, sessions use the compact keyboard-first menu
+strip instead of the clickable app shell.
 
 Supported release binaries:
 
@@ -39,6 +47,9 @@ If you intentionally want to build from source:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh -s -- --from-source
 ```
+
+Source install requires Rust/Cargo/Git/rustup and builds both the CLI and the
+app-shell plugin.
 
 NoMux uses `zellij` as its backend. The installer checks whether `zellij` is on
 your `PATH` and points you to the next step if it is missing.
@@ -99,7 +110,9 @@ Later:
   nomux attach dev
 
 Inside a workspace:
-  F1 Help    F9 Layouts    F10 Leave
+  [F1/?] Help    [F9] Layouts    [F10] Detach
+  nomux          Attach or switch later
+  nomux new      Start another workspace
 ```
 
 Start a detached monitor workspace:
@@ -112,8 +125,8 @@ Inside a NoMux-created workspace, visible actions are available through
 function keys:
 
 ```text
-NoMux: F2 New Pane   F3 Split Right   F4 Split Down   F7 Focus Next   F10 Leave
-More:  F1 Help       F6 Close Pane... F8 Zoom          F9 Layouts      F12 Mouse
+NoMux  Session | Pane | Tabs | Layout | Commands | Help  nomux = attach/switch  nomux new = new workspace
+[F10] Detach  [F1/?] Help  [F2] New  [F3] Split→  [F4] Split↓  [F6] Close…  [F5] Rename  [F7] Focus  [F8] Zoom  [F9] Layouts
 ```
 
 Need help from anywhere:
@@ -143,9 +156,9 @@ workspaces, and it writes metadata under `NOMUX_HOME` or the platform data
 directory. It uses `zellij` from `PATH`.
 
 NoMux-created sessions use a generated Zellij config with visible F-key
-bindings for common actions, including `F10 Leave` to leave the workspace
+bindings for common actions, including `[F10] Detach` to leave the workspace
 running. The CLI command `nomux action detach` intentionally reports unsupported
-because Zellij 0.43.1 does not expose detach through `zellij action`; press
+because current Zellij releases do not expose detach through `zellij action`; press
 `F10` in a NoMux-created session instead.
 
 ## Workspaces
@@ -254,6 +267,23 @@ name = "server"
 command = "npm run dev"
 long_running = true
 
+[[menu_entries]]
+label = "Run tests"
+menu = "Commands"
+command = "cargo test"
+confirm = false
+
+[[menu_entries]]
+label = "Deploy staging"
+menu = "Commands"
+command = "./deploy staging"
+danger = "destructive"
+confirm = true
+
+[[saved_prompts]]
+name = "Review PR"
+text = "Review this diff for correctness, regressions, and missing tests."
+
 [[pane_presets]]
 name = "scratch"
 
@@ -272,6 +302,9 @@ and quick layouts. Function-key bindings and `nomux action help` remain
 available.
 
 Unknown keys and invalid values are rejected with the config path in the error.
+`nomux doctor` reports whether config loaded successfully and summarizes how
+many saved commands, workflow menu entries, saved prompts, and pane presets it
+found.
 
 ## Saved Commands
 
@@ -308,12 +341,66 @@ special-case any tool or agent brand.
 stores the saved command name, requested workspace, and command text; it does
 not store command output, terminal output, environment variables, or secrets.
 
+## Workflow Menu Metadata
+
+`[[menu_entries]]` lets user or project config describe common workflow actions
+for the future app-shell `Commands` menu without editing Zellij config:
+
+```toml
+[[menu_entries]]
+label = "Run tests"
+menu = "Commands"
+command = "cargo test"
+confirm = false
+
+[[menu_entries]]
+label = "Deploy staging"
+menu = "Commands"
+command = "./deploy staging"
+danger = "destructive"
+confirm = true
+```
+
+Destructive entries must set `confirm = true`. NoMux does not guess danger from
+the command text, and opening a menu never runs the command.
+
+Saved prompts are text templates, not shell commands:
+
+```toml
+[[saved_prompts]]
+name = "Review PR"
+text = "Review this diff for correctness, regressions, and missing tests."
+```
+
+NoMux stores saved prompts as local config metadata. It does not run prompts as shell commands.
+When the app-shell plugin is installed, the Commands menu can
+load configured commands and saved prompts from the shared menu JSON. Safe
+configured commands open in a new command pane, destructive/config-confirmed
+commands ask for Enter confirmation, and saved prompts are inserted as text.
+Live focus and terminal-specific mouse behavior still need attached-terminal
+validation.
+
+For app-shell development and tests, the shared menu model can be exported as
+JSON without opening a workspace:
+
+```bash
+nomux action menu --json
+nomux action menu --json --plugin-release
+```
+
+That output includes built-in menu categories, configured workflow entries, and
+saved prompts. The app-shell plugin consumes this model for the Commands menu.
+The `--plugin-release` variant still marks unvalidated runtime actions as
+hint-only, confirmation-required, prompt-required, or unsupported instead of
+over-promising click behavior.
+
 ## Palette
 
 `palette` is the broad, keyboard-first discovery surface for users who remember
 only `nomux`. It fuzzy-searches core actions, running workspaces, saved
-commands, pane presets, built-in layouts, and help topics. Rows show the type,
-label, and exact command to run.
+commands, configured workflow entries, saved prompts, pane presets, built-in
+layouts, and help topics. Rows show the type, label, and exact command or
+recovery text.
 
 ```bash
 nomux palette
@@ -324,7 +411,8 @@ nomux palette --run logs --workspace my-workspace
 
 `--run` executes matching saved commands, pane presets, safe action rows,
 workspace attach rows, help topics, and layout previews through the same code
-paths as their explicit commands.
+paths as their explicit commands. Configured workflow entries and saved prompts
+are handled by the app-shell Commands menu when the plugin is installed.
 
 ## Pane Presets
 
@@ -343,8 +431,11 @@ Project config can add or override presets through `.nomux/config.toml`.
 
 ## In-Session Actions
 
-NoMux-created sessions show an action bar generated from the same action model
-as `nomux action help`.
+NoMux-created sessions show a compact watched menu strip generated from the
+same action model as `nomux action help`. The default strip is deliberately
+menu-like even before the optional clickable plugin is enabled: it shows the
+main operation groups (`Session`, `Pane`, `Tabs`, `Layout`, `Commands`,
+`Help`) and the highest-value actions directly.
 `nomux help actions` lists the visible keys beside their CLI fallbacks, so
 users can still act when F-keys, Alt keys, SSH, or a nested multiplexer
 intercepts a shortcut.
@@ -399,7 +490,9 @@ is inconsistent, `Alt+Arrow` or `F7` changes pane focus without mouse support.
 Hold Shift when selecting or copying terminal text, or set `mouse = "disabled"`
 when a terminal needs normal selection by default. `nomux doctor` reports the
 configured mouse mode, but it cannot detect live per-client mouse capture from a
-detached CLI command. NoMux action-bar labels are not clickable yet.
+detached CLI command. Static NoMux fallback labels are not clickable; the
+app-shell plugin is the clickable path when its WASM artifact is installed.
+Without that artifact, NoMux automatically keeps the compact fallback UI.
 
 Copy and scrollback stay with the terminal emulator. If a full-screen pane
 program captures keys, use the terminal emulator's copy mode or scrollback, and
@@ -409,7 +502,8 @@ check fallback rendering with:
 NO_COLOR=1 nomux doctor
 TERM=dumb nomux doctor
 nomux action bar --width 40 --ascii
-nomux action bar --workspace-name dev --pane-count 3 --mouse on --width 120
+nomux action bar --workspace-name dev --mouse on --width 120
+timeout 2s nomux action bar --watch --width 80
 ```
 
 Use:
@@ -444,7 +538,8 @@ session.
 
 Leaving is available as the visible `F10` binding in NoMux-created sessions.
 It detaches from Zellij while the workspace keeps running.
-`nomux action detach` intentionally reports unsupported because Zellij 0.43.1
+`nomux action detach` intentionally reports unsupported because current Zellij
+releases
 does not expose detach through `zellij action`.
 
 ## Development

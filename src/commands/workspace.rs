@@ -17,10 +17,12 @@ use std::{
 pub struct WorkspaceSummary {
     pub display_name: String,
     pub backend_session: String,
+    pub project_path: Option<String>,
     pub layout: String,
     pub state: ReconciledState,
     pub pane_count: Option<usize>,
     pub pane_summary: Option<String>,
+    pub last_used_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,10 +115,14 @@ impl<B: Backend> WorkspaceManager<B> {
     }
 
     pub fn attach_workspace(&self, selector: Option<&str>) -> anyhow::Result<WorkspaceMetadata> {
-        let metadata = self.select_attachable_workspace(selector)?;
+        let mut metadata = self.select_attachable_workspace(selector)?;
         self.backend
             .attach_session(&metadata.backend_session)
             .with_context(|| format!("failed to attach workspace {}", metadata.display_name))?;
+        metadata.mark_used_now();
+        let path = self.metadata_path(&metadata);
+        write_metadata(&path, &metadata)
+            .with_context(|| format!("failed to update metadata at {}", path.display()))?;
         Ok(metadata)
     }
 
@@ -210,6 +216,7 @@ impl<B: Backend> WorkspaceManager<B> {
             summaries.push(WorkspaceSummary {
                 display_name: item.metadata.display_name.clone(),
                 backend_session: item.metadata.backend_session.clone(),
+                project_path: item.metadata.project_path.clone(),
                 layout: item.metadata.layout.clone(),
                 state: if backend_session.is_some_and(|session| session.exited) {
                     ReconciledState::ExitedBackendSession
@@ -218,6 +225,7 @@ impl<B: Backend> WorkspaceManager<B> {
                 },
                 pane_count: Some(item.metadata.panes.len()),
                 pane_summary: pane_summary(&item.metadata.panes),
+                last_used_at: last_used_at(&item.metadata),
             });
         }
 
@@ -228,6 +236,7 @@ impl<B: Backend> WorkspaceManager<B> {
                 summaries.push(WorkspaceSummary {
                     display_name: session.name.clone(),
                     backend_session: session.name.clone(),
+                    project_path: None,
                     layout: "unknown".to_string(),
                     state: if session.exited {
                         ReconciledState::ExitedBackendSession
@@ -236,6 +245,7 @@ impl<B: Backend> WorkspaceManager<B> {
                     },
                     pane_count: None,
                     pane_summary: None,
+                    last_used_at: None,
                 });
             }
         }
@@ -388,6 +398,13 @@ impl<B: Backend> WorkspaceManager<B> {
 
     fn metadata_path(&self, metadata: &WorkspaceMetadata) -> PathBuf {
         self.metadata_dir.join(format!("{}.json", metadata.id))
+    }
+}
+
+fn last_used_at(metadata: &WorkspaceMetadata) -> Option<String> {
+    match metadata.updated_at.as_str() {
+        "" | "1970-01-01T00:00:00Z" => None,
+        value => Some(value.to_string()),
     }
 }
 

@@ -8,7 +8,7 @@ fn help_panel_uses_boxed_unicode_layout() {
     assert!(panel.contains("Common actions"));
     assert!(panel.contains("F2 New Pane"));
     assert!(panel.contains("F9 Layouts"));
-    assert!(panel.contains("F10 Leave Running"));
+    assert!(panel.contains("F10 Detach"));
     assert!(panel.contains("Dangerous"));
     assert!(panel.contains("F6 Close Pane may terminate"));
     assert!(panel.contains("Hold Shift"));

@@ -28,6 +28,11 @@ pub trait ActionBackend {
     fn move_focus(&self, session: &str, direction: PaneDirection) -> anyhow::Result<()>;
     fn close_pane(&self, session: &str) -> anyhow::Result<()>;
     fn rename_pane(&self, session: &str, label: &str) -> anyhow::Result<()>;
+    fn new_tab(&self, session: &str) -> anyhow::Result<()>;
+    fn next_tab(&self, session: &str) -> anyhow::Result<()>;
+    fn previous_tab(&self, session: &str) -> anyhow::Result<()>;
+    fn close_tab(&self, session: &str) -> anyhow::Result<()>;
+    fn rename_tab(&self, session: &str, label: &str) -> anyhow::Result<()>;
     fn detach(&self, session: &str) -> anyhow::Result<()>;
 }
 
@@ -91,6 +96,34 @@ pub fn execute_action<B: ActionBackend>(
             backend.rename_pane(session, &label)?;
             Ok(ActionOutcome::Performed)
         }
+        Action::NewTab => {
+            backend.new_tab(session)?;
+            Ok(ActionOutcome::Performed)
+        }
+        Action::NextTab => {
+            backend.next_tab(session)?;
+            Ok(ActionOutcome::Performed)
+        }
+        Action::PreviousTab => {
+            backend.previous_tab(session)?;
+            Ok(ActionOutcome::Performed)
+        }
+        Action::CloseTab => {
+            if !confirmed {
+                bail!(
+                    "refusing to close the current tab\nThis may terminate commands in that tab.\nConfirm with: nomux action close-tab --yes"
+                );
+            }
+            backend.close_tab(session)?;
+            Ok(ActionOutcome::Performed)
+        }
+        Action::RenameTab(label) => {
+            if label.trim().is_empty() {
+                bail!("tab label must not be empty");
+            }
+            backend.rename_tab(session, &label)?;
+            Ok(ActionOutcome::Performed)
+        }
         Action::Detach => match backend.detach(session) {
             Ok(()) => Ok(ActionOutcome::Performed),
             Err(err) => Ok(ActionOutcome::Unsupported(err.to_string())),
@@ -142,6 +175,26 @@ impl ActionBackend for ZellijBackend {
 
     fn rename_pane(&self, session: &str, label: &str) -> anyhow::Result<()> {
         self.rename_active_pane(session, label)
+    }
+
+    fn new_tab(&self, session: &str) -> anyhow::Result<()> {
+        self.new_active_tab(session)
+    }
+
+    fn next_tab(&self, session: &str) -> anyhow::Result<()> {
+        self.go_to_next_tab(session)
+    }
+
+    fn previous_tab(&self, session: &str) -> anyhow::Result<()> {
+        self.go_to_previous_tab(session)
+    }
+
+    fn close_tab(&self, session: &str) -> anyhow::Result<()> {
+        self.close_active_tab(session)
+    }
+
+    fn rename_tab(&self, session: &str, label: &str) -> anyhow::Result<()> {
+        self.rename_active_tab(session, label)
     }
 
     fn detach(&self, session: &str) -> anyhow::Result<()> {

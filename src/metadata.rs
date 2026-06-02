@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::Path,
+    time::{SystemTime, UNIX_EPOCH},
+};
 use uuid::Uuid;
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
@@ -46,6 +50,7 @@ impl WorkspaceMetadata {
     pub fn new(display_name: String, project_path: Option<String>, layout: String) -> Self {
         let id = Uuid::new_v4();
         let backend_session = format!("nomux-{id}");
+        let timestamp = current_timestamp();
         Self {
             schema_version: CURRENT_SCHEMA_VERSION,
             id,
@@ -55,8 +60,8 @@ impl WorkspaceMetadata {
             project_path,
             branch: None,
             layout,
-            created_at: "1970-01-01T00:00:00Z".to_string(),
-            updated_at: "1970-01-01T00:00:00Z".to_string(),
+            created_at: timestamp.clone(),
+            updated_at: timestamp,
             panes: vec![PaneMetadata {
                 id: "pane-shell".to_string(),
                 label: "shell".to_string(),
@@ -65,6 +70,18 @@ impl WorkspaceMetadata {
             }],
         }
     }
+
+    pub fn mark_used_now(&mut self) {
+        self.updated_at = current_timestamp();
+    }
+}
+
+pub fn current_timestamp() -> String {
+    let seconds = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+    format!("unix:{seconds}")
 }
 
 pub fn write_metadata(path: &Path, metadata: &WorkspaceMetadata) -> anyhow::Result<()> {

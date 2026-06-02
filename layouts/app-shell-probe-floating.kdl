@@ -1,0 +1,15 @@
+layout {
+    pane split_direction="vertical" {
+        pane name="left" command="sh" {
+            args "-lc" "printf 'left probe shell\n'; exec sh"
+        }
+        pane name="right" command="sh" {
+            args "-lc" "printf 'right probe shell\n'; exec sh"
+        }
+    }
+    floating_panes {
+        pane name="nomux-plugin-probe-floating" x=5 y=3 width=60 height=8 {
+            plugin location="zellij:tab-bar"
+        }
+    }
+}

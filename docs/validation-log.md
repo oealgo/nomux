@@ -19,6 +19,348 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 - Release impact: none / blocks MVP / narrows supported scope
 - Follow-up: issue, commit, or explicit no-action decision
 
+## 2026-06-02 Phase 3.5A Static Bar Polish
+
+Result:
+
+- Overall: Pass for automated coverage and bounded local smoke checks.
+- Release impact: improves the default generated layouts by replacing the
+  8-row one-shot help pane with a 2-row watched action/status pane.
+
+Environment:
+
+- OS environment: Linux non-interactive test run
+- Terminal width evidence: `COLUMNS` and explicit-width CLI checks
+- NoMux version: `0.1.14`
+
+Commands:
+
+```bash
+cargo test
+cargo test --test cli_smoke action_bar -- --nocapture
+for width in 120 80 42 24 10; do COLUMNS=$width target/debug/nomux action bar; done
+timeout 2s target/debug/nomux action bar --watch --width 80
+```
+
+Observed:
+
+- Wide and 80-column bars render as two rows with `[Alt] Menu`,
+  `[F1/?] Help`, split controls, close/focus/zoom, layouts, mouse, and
+  `[F10] Detach`.
+- Narrow bars degrade to `[F1] Help  [F10] Detach`, then `F1 F10`.
+- Generated built-in and quick layouts now use `nomux action bar --watch`,
+  `size=2`, and no hardcoded `--width 80`.
+- Watch mode redraws the pane and uses live terminal width when stdout exposes
+  it, falling back to `COLUMNS` and then 80.
+- Pane count is intentionally omitted from the rendered fallback bar because
+  the generated value is not live after splits/closes.
+
+## 2026-06-02 Phase 3.5B Plugin Feasibility Start
+
+Result:
+
+- Overall: Pass for B1 layout probe, B2 local WASM build, and code-side B3
+  typed event handling.
+- Remaining: Blocked for B3 human-attached input/focus validation in this
+  Codex process because `ZELLIJ_SESSION_NAME` is not set.
+- Release impact: plugin mode remains non-default; static fallback remains the
+  shippable one-command path.
+
+Environment:
+
+- Zellij: 0.43.1
+- Rust: 1.96.0 stable
+- WASM target: `wasm32-wasip1`
+- Plugin API crate: `zellij-tile` 0.44.3
+
+Commands:
+
+```bash
+cargo test --test manual_validation_scripts plugin -- --nocapture
+scripts/manual/plugin_layout_probe.sh --timeout 3 --session nomux-plugin-probe-test-2
+cd plugins/nomux-app-shell
+rustup target add wasm32-wasip1
+cargo build --target wasm32-wasip1
+```
+
+Observed:
+
+- `layouts/app-shell-probe.kdl` starts a bounded Zellij session with built-in
+  top `zellij:tab-bar`, normal terminal panes, and bottom `zellij:status-bar`.
+- `scripts/manual/plugin_layout_probe.sh` launches through `script(1)` and
+  deletes the throwaway session after timeout.
+- `plugins/nomux-app-shell` builds
+  `target/wasm32-wasip1/debug/nomux_app_shell.wasm`.
+- The plugin subscribes to key and mouse events and has explicit idle, menu,
+  help, and confirmation states.
+- `scripts/manual/plugin_mouse_probe.md` records the required real-terminal
+  observations for click, `Alt+H`/`F1`, arrows, Enter, Esc, typing after Esc,
+  focus return, and resize.
+- `scripts/manual/plugin_layout_probe.sh --placement <name>` supports
+  `top-bottom`, `top-only`, `bottom-only`, and `floating`; each variant was
+  launched under a bounded timeout and cleaned up.
+
+Remaining limitation:
+
+- Real mouse delivery, dropdown focus return, and resize rendering still need
+  a human-attached Zellij terminal. Do not enable plugin mode by default until
+  that checklist passes and packaging is solved.
+
+## 2026-06-02 Phase 3.5 Plan Readiness Review
+
+Result:
+
+- Overall: Pass for plan-readiness documentation; superseded in part by later
+  F2/F3 shared metadata implementation and the shared menu JSON export below.
+- Release impact: no product behavior change; reduces autonomous-worker risk by
+  clarifying current implementation state, plugin gates, and the next safe
+  non-plugin task.
+
+Observed:
+
+- The implementation plan is detailed enough for autonomous package execution.
+- Plugin menu/status/session-picker implementation remains correctly gated on
+  real attached-terminal evidence for mouse delivery, focus return, resize
+  rendering, dropdown placement, and top/bottom plugin placement.
+- The plan originally recorded Phase 3.5F F1 as implemented and F2
+  shared-menu rendering as the next safe autonomous task. Later entries below
+  close F2/F3 shared metadata; plugin runtime execution remains gated.
+- A historical `StatusContext` note was clarified so future workers use the
+  implemented shared status model instead of treating the older sequencing note
+  as a current restriction.
+- F2 now has a concrete checklist for config-aware menu construction,
+  confirmation/destructive metadata, non-execution on menu open/hover, and test
+  expectations.
+
+Remaining limitation:
+
+- This review does not close any human-attached plugin validation items.
+
+## 2026-06-02 Shared Menu Metadata JSON Export
+
+Result:
+
+- Overall: Pass for CLI/shared-model coverage.
+- Release impact: gives future app-shell/plugin work a tested config-aware menu
+  snapshot without making the optional Zellij plugin crate depend on the full
+  CLI crate.
+
+Command:
+
+```bash
+cargo test --test cli_smoke action_menu_json_exports_shared_config_aware_menu_model -- --nocapture
+```
+
+Observed:
+
+- `nomux action menu --json` exports the shared menu categories in product
+  order: `Session`, `Pane`, `Tabs`, `Layout`, `Commands`, `Help`.
+- The JSON includes built-in menu actions plus configured `[[menu_entries]]`
+  and `[[saved_prompts]]` metadata.
+- Configured command rows preserve their command text, confirmation flag, and
+  danger level. Saved prompt rows preserve prompt text as metadata only.
+- This command does not require an attached Zellij client and does not execute
+  configured commands or saved prompts.
+- The older C1 warning about unwired shared-model `Tabs` entries is superseded:
+  tab actions are now wired and tested in the CLI menu model. Plugin release
+  rendering must still hide or disable anything its runtime bridge cannot
+  dispatch.
+
+Remaining limitation:
+
+- This does not validate plugin click handling, dropdown placement, focus
+  return, resize behavior, or top/bottom plugin pane placement in a real
+  attached terminal.
+
+## 2026-06-02 Plugin Runtime Probe Helper
+
+Result:
+
+- Overall: Pass for automated helper self-test and dry-run coverage.
+- Release impact: makes Phase 3.5B attached-terminal validation easier to run
+  repeatably, but does not close the human-observation gate.
+
+Commands:
+
+```bash
+cargo test --test manual_validation_scripts plugin_runtime_probe -- --nocapture
+scripts/manual/plugin_runtime_probe.sh --dry-run
+```
+
+Observed:
+
+- The helper documents that it must be run from a real attached Zellij client
+  for runtime validation.
+- Dry-run output prints the exact build command, artifact path, and
+  `zellij action start-or-reload-plugin file:...` launch command.
+- Normal mode builds the `wasm32-wasip1` plugin artifact unless `--skip-build`
+  is passed.
+- Outside an attached Zellij client, the helper refuses to claim validation and
+  directs the tester to `scripts/manual/plugin_mouse_probe.md`.
+- `scripts/manual/preflight_validation.sh --self-test` now includes the helper
+  self-test only, not the real attached launch.
+
+Remaining limitation:
+
+- Real plugin mouse delivery, keyboard activation, focus return, resize
+  rendering, and placement acceptability still require a human-attached terminal
+  run.
+
+## 2026-06-02 Plugin Release Menu Projection
+
+Result:
+
+- Overall: Pass for CLI/shared-model coverage.
+- Release impact: future plugin rendering can consume a conservative menu
+  projection without advertising unvalidated click behavior.
+
+Command:
+
+```bash
+cargo test --test cli_smoke action_menu_json_plugin_release_projection_never_advertises_unvalidated_clicks -- --nocapture
+```
+
+Observed:
+
+- `nomux action menu --json --plugin-release` exports the same shared menu model
+  with a `plugin_release` object on each menu item.
+- Internal Help is the only enabled plugin item in the current conservative
+  projection.
+- Session attach/switch, detach, split, layout, and command-picker items are
+  represented as fallback hints such as `Run: nomux`, `Press F10 to detach`, or
+  exact `nomux action ...` commands.
+- Close actions are marked `confirmation_required`; rename actions are marked
+  `prompt_required`.
+- Configured workflow commands and saved prompts are marked
+  `unsupported_for_plugin` until runtime confirmation/prompt UI is implemented
+  and validated.
+
+Remaining limitation:
+
+- This is a metadata projection only. It does not implement or validate the
+  plugin runtime dispatch bridge.
+
+## 2026-06-02 Plugin Projection Fixture Preview
+
+Result:
+
+- Overall: Pass for plugin-crate fixture parsing and non-shipped preview
+  rendering.
+- Release impact: gives future plugin rendering code a tested conservative
+  projection contract without adding runtime JSON parsing or coupling the plugin
+  crate to the full CLI crate.
+
+Command:
+
+```bash
+cd plugins/nomux-app-shell
+cargo test -- --nocapture
+```
+
+Observed:
+
+- `fixtures/menu-plugin-release.json` covers representative
+  `plugin_release.availability` states: `enabled`, `hint_only`,
+  `confirmation_required`, `prompt_required`, and `unsupported_for_plugin`.
+- Test-only parsing uses `serde_json` as a dev dependency.
+- The preview renderer hides `unsupported_for_plugin` items, renders fallback
+  hints for hint-only rows, and renders gated confirmation/prompt text for
+  unvalidated destructive or prompted rows.
+- The preview output is width-bounded with the same `fit_line` helper used by
+  plugin rendering.
+
+Remaining limitation:
+
+- This is not wired to runtime plugin rendering, generated layouts, mouse
+  handlers, or dispatch. Those remain gated by real attached-terminal
+  validation.
+
+## 2026-06-02 Attached Plugin Runtime Probe Attempt From Codex
+
+Result:
+
+- Overall: Blocked for attached-terminal runtime validation in this Codex
+  process.
+- Release impact: confirms the helper builds the plugin artifact and refuses to
+  claim runtime validation outside an attached Zellij client.
+
+Environment:
+
+- Terminal evidence: `TERM=dumb`
+- Zellij client evidence: no `ZELLIJ` or `ZELLIJ_SESSION_NAME` environment
+  variable present.
+
+Command:
+
+```bash
+scripts/manual/plugin_runtime_probe.sh
+```
+
+Observed:
+
+- `rustup target add wasm32-wasip1` reported the target up to date.
+- The plugin crate built successfully for `wasm32-wasip1`.
+- The helper printed the exact launch command:
+  `zellij action start-or-reload-plugin file:plugins/nomux-app-shell/target/wasm32-wasip1/debug/nomux_app_shell.wasm`.
+- The helper exited with code `1` and the explicit message:
+  `BLOCKED: not inside an attached Zellij client.`
+
+Remaining validation:
+
+- Run `scripts/manual/plugin_runtime_probe.sh --skip-build` from a real
+  attached Zellij terminal.
+- Complete `scripts/manual/plugin_mouse_probe.md`, including mouse delivery,
+  keyboard activation, focus return, resize behavior, floating-pane behavior,
+  and placement acceptability.
+
+## 2026-06-02 Default Fallback App-Menu Strip
+
+Result:
+
+- Overall: Pass for automated renderer, CLI, layout-template, and screenshot
+  checks.
+- Release impact: makes the shipped default UI closer to the intended app-shell
+  mission without enabling the still-unvalidated clickable plugin.
+
+Commands:
+
+```bash
+cargo test --test control_executor action_bar_shortens_to_fit_width_and_ascii_mode -- --nocapture
+cargo test --test cli_smoke action_bar -- --nocapture
+cargo test --test cli_smoke screenshot_asset_uses_current_visible_control_labels -- --nocapture
+cargo test --test layout_contract
+cargo test --test layout_resolution quick_layouts_are_materialized_into_nomux_home -- --nocapture
+cargo run --quiet -- action bar --width 180
+cargo run --quiet -- action bar --width 80
+```
+
+Observed:
+
+- At wide widths, `nomux action bar` now renders:
+
+```text
+NoMux  Session | Pane | Tabs | Layout | Commands | Help  nomux = attach/switch  nomux new = new workspace
+[F10] Detach  [F1/?] Help  [F2] New  [F3] Split→  [F4] Split↓  [F6] Close…  [F5] Rename  [F7] Focus  [F8] Zoom  [F9] Layouts
+```
+
+- At 80 columns it keeps the menu groups and the most important direct actions:
+
+```text
+NoMux  Session | Pane | Tabs | Layout | Commands | Help
+[F10] Detach  [F1/?] Help  [F2] New  [F3] Split→  [F4] Split↓
+```
+
+- The no-`nomux` fallback embedded in built-in and quick layouts uses the same
+  menu-strip vocabulary.
+- The README and screenshot asset now show the menu-strip default and explicit
+  `nomux new = new workspace` path.
+
+Remaining limitation:
+
+- The menu strip is still keyboard/command discoverability, not a clickable
+  plugin menu. Clickable top menu/dropdowns remain gated by real attached
+  Zellij validation.
+
 ## 2026-06-02 Default-Width Action Bar Discoverability
 
 Result:
@@ -1270,3 +1612,543 @@ Result:
 - Scoped matrix cells now require an explicit `- Scoped: ...` decision line;
   the scoped value appearing only inside the Matrix Cell Evidence table is not
   enough. `scripts/manual/release_gate.sh --self-test` covers the same rule.
+
+## 2026-06-02 Phase 3.5B B5 Harmless Plugin Dispatch Code Proof
+
+Automated verification:
+
+```bash
+cd plugins/nomux-app-shell
+cargo test -- --nocapture
+cargo build --target wasm32-wasip1
+```
+
+Result:
+
+- Overall: Partial pass
+- Release impact: proves the plugin has a compiled, tested harmless dispatch
+  plan, but does not close the attached-terminal plugin runtime gate.
+- `About Probe` maps to `zellij:about` via a floating plugin dispatch plan.
+- The top-bar click region for `About Probe` maps to the same dispatch plan.
+- The plugin requests only `OpenTerminalsOrPlugins` and
+  `MessageAndLaunchOtherPlugins` for this proof.
+- The plugin still needs human-attached validation to confirm keyboard
+  activation, mouse activation, floating-pane placement, and focus return.
+
+## 2026-06-02 Phase 3.5B B6 Plugin Packaging Decision
+
+Superseded on 2026-06-02 by **App-Shell Plugin Auto/Fallback Integration**:
+current code uses `ui.app_shell = "auto"`, which enables the plugin only when
+`$NOMUX_HOME/plugins/nomux_app_shell.wasm` exists and otherwise keeps the
+fallback strip.
+
+Automated verification:
+
+```bash
+cargo test --test manual_validation_scripts app_shell_plugin_packaging_decision_keeps_fallback_default -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for packaging/default-enablement decision documentation.
+- Release impact: keeps the one-command install story honest while the app-shell
+  plugin remains unvalidated in a real attached terminal.
+- The plugin is optional spike work.
+- The plugin is not bundled with the one-command installer.
+- The plugin is not enabled by default.
+- The fallback UI remains the default product surface.
+- Advanced users may build the plugin locally for validation only.
+
+Remaining limitation:
+
+- Runtime mouse delivery, keyboard activation, floating-pane placement, focus
+  return, and release artifact packaging still need proof before plugin mode can
+  become a default or advertised clickable product surface.
+
+## 2026-06-02 Phase 3.5E E3 Reconnect Menu And Fallback Hints
+
+Automated verification:
+
+```bash
+cargo test --test control_menu session_menu_exposes_attach_switch_entry_for_reconnect -- --nocapture
+cargo test --test cli_smoke visible_controls_have_cli_and_help_fallbacks -- --nocapture
+```
+
+Result:
+
+- Overall: Partial pass for E3.
+- Release impact: reconnect is visible in the shared Session menu metadata and
+  fallback help now shows both `nomux` and `nomux attach <name>`.
+- `Session -> Attach / Switch...` maps to `MenuAction::SessionLobby`.
+- `nomux help actions` includes `Attach / Switch`, `nomux`, and
+  `nomux attach <name>` as fallback recovery commands.
+- Palette session rows already expose concrete `nomux attach <workspace>`
+  commands when sessions exist.
+
+Remaining limitation:
+
+- Plugin-mode Session menu behavior is still deferred until Task E4 provides a
+  structured session data path and a validated plugin picker surface.
+
+## 2026-06-02 Phase 3.5C C4 Conservative Tab Actions
+
+Automated verification:
+
+```bash
+zellij action --help
+cargo test --test control_executor -- --nocapture
+cargo test --test control_menu -- --nocapture
+cargo test --test cli_smoke tab_actions_dispatch_to_zellij_and_close_requires_confirmation -- --nocapture
+cargo test --test cli_smoke palette_exposes_tab_actions -- --nocapture
+cargo test --test cli_smoke visible_controls_have_cli_and_help_fallbacks -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for conservative CLI/backend tab actions.
+- Release impact: Tabs are now first-class in the NoMux action/menu metadata
+  without depending on the clickable plugin path.
+- Local Zellij 0.43.1 help exposes `new-tab`, `go-to-next-tab`,
+  `go-to-previous-tab`, `rename-tab`, and `close-tab`.
+- `nomux action new-tab`, `next-tab`, `previous-tab`, `rename-tab <label>`,
+  and `close-tab --yes` dispatch to those Zellij actions.
+- `close-tab` has a distinct confirmation message and does not reuse pane-close
+  wording.
+- The Tabs menu now exposes New Tab, Next Tab, Previous Tab, Rename Tab, and
+  Close Tab.
+- `nomux help actions` and `nomux palette --query tab` expose tab command
+  fallbacks.
+
+Deferred:
+
+- Advanced tab movement and tab list/go-to-tab flows remain out of scope until
+  their help text and UX are clearer.
+
+## 2026-06-02 Phase 3.5E E4 Structured Session Data Prerequisite
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke sessions_json_emits_structured_reliable_fields_without_fake_live_state -- --nocapture
+```
+
+Result:
+
+- Overall: Partial pass for E4 data-path prerequisites.
+- Release impact: future plugin/session-picker code can consume structured
+  session data instead of parsing human table output.
+- `nomux sessions --json` emits an array of rows with display name, backend
+  session, project path when known, state, layout, pane count, and pane summary.
+- JSON output does not include `attached` or `last_used`, because NoMux does
+  not yet have reliable evidence for those values.
+
+Remaining limitation:
+
+- The plugin session picker surface, row click handling, attach/switch
+  dispatch, and kill confirmation UI are still deferred until plugin runtime
+  validation and command-permission strategy are proven.
+
+## 2026-06-02 Phase 3.5D D1-D2 Shared Status Model And Fallback Integration
+
+Automated verification:
+
+```bash
+cargo test --test control_status -- --nocapture
+cargo test --test control_executor action_bar -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for CLI-side status model and fallback integration.
+- Release impact: current fallback bar and future plugin status can share the
+  same wording for reliable context and recovery hints.
+- `StatusContext` covers workspace, tab label/index, configured mouse state,
+  explicitly supplied pane count, and fallback hints.
+- Status rendering is width bounded and keeps `[Alt] Menu`, `[F1/?] Help`, and
+  `[F10] Detach` visible when possible.
+- The fallback action bar now uses `StatusContext` for its prefix.
+- Unknown pane count remains omitted. Explicitly supplied pane count appears as
+  reliable context.
+
+Remaining limitation:
+
+- Plugin bottom status/top-only mode is still deferred until the attached
+  plugin placement and focus behavior are validated.
+
+## 2026-06-02 Phase 3.5C C5 Plugin Dispatch Matrix
+
+Automated verification:
+
+```bash
+cargo test --test manual_validation_scripts app_shell_plugin_readme_documents_dispatch_matrix -- --nocapture
+```
+
+Result:
+
+- Overall: Partial pass for C5 bridge planning.
+- Release impact: prevents plugin dispatch from expanding without a documented
+  action-by-action bridge, permission, confirmation/prompt, and failure-message
+  plan.
+- The plugin README now includes a dispatch matrix for pane, tab, layout,
+  session, help, and user-defined command entries.
+- Safe non-destructive Zellij actions are candidates for direct plugin API
+  dispatch only after attached-terminal focus validation.
+- Close Pane and Close Tab remain confirmation-only until plugin confirmation UI
+  is implemented and manually validated.
+- Rename flows remain prompt-only until plugin prompt UI is implemented and
+  manually validated.
+- Detach stays a visible `F10` action instead of pretending plugin click detach
+  is currently proven.
+- User-defined commands are not wired before Phase 3.5F config validation and
+  confirmation metadata.
+
+Remaining limitation:
+
+- Actual plugin menu rendering and dispatch code still depend on real
+  attached-terminal validation for focus return, mouse delivery, and placement.
+
+## 2026-06-02 Phase 3.5E E3 Plugin Session Hint
+
+Automated verification:
+
+```bash
+cd plugins/nomux-app-shell
+cargo test -- --nocapture
+cargo build --target wasm32-wasip1
+cd ../..
+cargo test --test manual_validation_scripts plugin_mouse_probe_checklist_names_required_human_observations -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for code-level plugin Session fallback hint.
+- Release impact: the plugin no longer implies that the in-plugin session
+  picker exists before E4. It shows `Session picker: Run: nomux` instead.
+- Keyboard activation of the Session item is covered by plugin unit tests.
+- Top-bar click mapping for Session is covered by plugin unit tests.
+- Manual validation checklist now includes the Session hint observation.
+
+Remaining limitation:
+
+- Real click delivery and focus return for the Session hint still require an
+  attached Zellij terminal.
+
+## 2026-06-02 Phase 3.5C C5 Plugin Failure Messages
+
+Automated verification:
+
+```bash
+cd plugins/nomux-app-shell
+cargo test -- --nocapture
+cargo build --target wasm32-wasip1
+```
+
+Result:
+
+- Overall: Pass for code-level plugin failure messaging.
+- Release impact: plugin dispatch failures now show a short visible message
+  instead of implying success when the host does not return a pane id.
+- Native unit tests stub the Zellij host call and assert the plugin shows
+  `Could not open zellij:about`.
+- The WASM build still compiles against the real Zellij plugin API.
+
+Remaining limitation:
+
+- Real runtime success/failure behavior still requires attached Zellij
+  validation because this process is not an attached plugin host.
+
+## 2026-06-02 Phase 3.5F F1 User-Defined Menu Entry Config
+
+Automated verification:
+
+```bash
+cargo test --test config_state menu_entries -- --nocapture
+cargo test --test config_state project_menu_entries_extend_user_entries_by_label -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for user-defined menu entry config schema and validation.
+- Release impact: users can define future menu entries in config without
+  changing Zellij config, while rendering/execution remains deferred.
+- `[[menu_entries]]` supports `label`, `menu = "Commands"`, `command`,
+  `confirm`, and `danger = "destructive"`.
+- `confirm` defaults to `true`.
+- `danger = "destructive"` requires `confirm = true`.
+- NoMux does not infer danger from command text.
+- User/project configs merge by label, matching saved command and pane preset
+  behavior.
+
+Remaining limitation:
+
+- Rendering menu entries under Commands and executing them from plugin UI remain
+  Phase 3.5F F2/F3 work.
+
+## 2026-06-02 Phase 3.5F F2 User Entries In Commands Menu
+
+Automated verification:
+
+```bash
+cargo test --test control_menu -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for shared CLI/menu metadata rendering.
+- Release impact: config-defined menu entries can now appear under the shared
+  Commands menu model without changing Zellij config or executing anything
+  during menu construction.
+
+Observed:
+
+- `default_menu_bar()` remains built-in only for callers without loaded config.
+- `menu_bar_with_user_entries(&entries)` appends configured entries under
+  `Commands` after built-in `Saved Commands`.
+- User entries preserve the configured label, command string, confirmation
+  flag, and danger metadata.
+- Safe entries with `confirm = true` are marked as caution.
+- `danger = "destructive"` entries are marked destructive and keep
+  confirmation metadata.
+
+Remaining limitation:
+
+- Plugin UI rendering/execution for configured commands remains deferred until
+  plugin mouse/focus/resize validation and confirmation UI are proven.
+
+## 2026-06-02 Phase 3.5F F3 Saved Prompt Metadata
+
+Automated verification:
+
+```bash
+cargo test --test config_state saved_prompts -- --nocapture
+cargo test --test control_menu saved_prompts -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for shared config/menu saved-prompt metadata.
+- Release impact: saved prompts can be represented as named text templates and
+  made discoverable in the shared Commands menu model without executing shell
+  commands.
+
+Observed:
+
+- `[[saved_prompts]]` supports `name` and `text`.
+- Empty names, empty text, and duplicate prompt names are rejected with
+  actionable messages.
+- User/project configs merge prompts by name, matching other configured
+  workflow lists.
+- Saved prompts render after configured command entries as `Prompt: <name>` so
+  they are visually distinct from process-running command entries.
+- Prompt menu items carry `MenuAction::SavedPrompt { text }` metadata only and
+  are marked safe.
+
+Remaining limitation:
+
+- Plugin UI insertion/copy behavior for saved prompts remains deferred until
+  plugin prompt handling and confirmation flows are implemented and validated.
+
+## 2026-06-02 README Workflow Metadata Documentation
+
+Automated verification:
+
+```bash
+cargo test --test manual_validation_scripts readme_documents_user_workflow_config_metadata -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for README coverage of Phase 3.5F workflow metadata.
+- Release impact: keeps public docs aligned with the new config schema while
+  avoiding false claims about unvalidated clickable plugin behavior.
+
+Observed:
+
+- The config example now includes `[[menu_entries]]` and `[[saved_prompts]]`.
+- The README documents `menu = "Commands"`, `confirm`, and
+  `danger = "destructive"` for configured command entries.
+- The README explicitly says saved prompts are text templates and that NoMux
+  does not run prompts as shell commands.
+- Runtime plugin UI for configured command clicks, destructive confirmations,
+  and saved-prompt insertion/copy remains documented as deferred.
+
+## 2026-06-02 Palette Workflow Metadata Discoverability
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke palette -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for keyboard-first palette discoverability of Phase 3.5F
+  workflow metadata.
+- Release impact: users can now find configured workflow entries and saved
+  prompts through `nomux palette` while plugin runtime execution remains gated.
+
+Observed:
+
+- `[[menu_entries]]` appear as `workflow` palette rows.
+- Workflow rows show the configured command and mark confirmation-required
+  entries with `(confirmation required)`.
+- `[[saved_prompts]]` appear as `prompt` palette rows with text-template
+  recovery text.
+- `nomux palette --run <workflow>` refuses with a clear message instead of
+  executing configured workflow metadata.
+- `nomux palette --run <prompt>` refuses with a clear message because saved
+  prompts are text templates, not shell commands.
+
+Remaining limitation:
+
+- Confirmed execution of configured workflows and prompt insertion/copy remain
+  deferred until a validated confirmation/prompt UI exists.
+
+## 2026-06-02 Contextual Help For Workflow Metadata
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke contextual_help_actions_and_commands_are_discoverable -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for contextual CLI help discoverability.
+- Release impact: users can find configured workflow entries and saved prompts
+  through `nomux help commands`, `nomux help palette`, and `nomux help config`
+  without reading the README.
+
+Observed:
+
+- `nomux help commands` mentions `[[menu_entries]]`, `[[saved_prompts]]`, and
+  that palette workflow/prompt rows are not run yet.
+- `nomux help palette` explains that rows may show exact commands or recovery
+  text, and that workflow/prompt rows are discoverable-only until UI support is
+  implemented.
+- `nomux help config` documents `menu = "Commands"`,
+  `danger = "destructive" requires confirm = true`, and saved prompts as text
+  templates rather than shell commands.
+
+## 2026-06-02 Doctor Workflow Metadata Counts
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke doctor_summarizes_configured_workflow_metadata_counts -- --nocapture
+cargo test --test cli_smoke doctor_reports_invalid -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for doctor config visibility.
+- Release impact: users can confirm that NoMux sees their saved commands,
+  workflow menu entries, saved prompts, and pane presets without waiting for
+  plugin UI support.
+
+Observed:
+
+- Valid config now reports counts for `saved_commands`, `menu_entries`,
+  `saved_prompts`, and `pane_presets` in the `Config:` doctor line.
+- Invalid user/project config still reports `Config: invalid` and names the
+  config path and validation error.
+
+## 2026-06-02 Sessions JSON Recovery-State Coverage
+
+Automated verification:
+
+```bash
+cargo test --test cli_smoke sessions_json -- --nocapture
+```
+
+Result:
+
+- Overall: Pass for structured session JSON recovery-state coverage.
+- Release impact: future plugin/session-picker work has stronger evidence that
+  the existing `nomux sessions --json` data path exposes reliable states
+  without fake live fields.
+
+Observed:
+
+- Running metadata-backed sessions include reliable display name, backend
+  session, project path, layout, pane count, and pane summary.
+- Exited backend sessions serialize with `state = "exited"`.
+- Stale metadata serializes with `state = "stale"` and keeps metadata-backed
+  project/layout fields.
+- Unmanaged backend sessions serialize with `state = "unmanaged"` and omit
+  metadata-only fields such as project path and pane count.
+- JSON rows still omit `attached` and `last_used`.
+
+## 2026-06-02 App-Shell Plugin Auto/Fallback Integration
+
+Automated verification:
+
+```bash
+cargo test --test layout_resolution --test config_state --test cli_smoke
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
+```
+
+Result:
+
+- Overall: Pass for code-level plugin layout integration and plugin menu unit
+  behavior.
+- Release impact: generated layouts now use a real top app-shell plugin pane
+  when `$NOMUX_HOME/plugins/nomux_app_shell.wasm` exists, and automatically use
+  the compact fallback strip when it does not.
+
+Observed:
+
+- `ui.app_shell = "auto"` is the default.
+- `ui.app_shell = "plugin"` requires the WASM artifact and errors with the
+  expected install path if it is absent.
+- `ui.app_shell = "fallback"` keeps the non-clickable fallback strip.
+- The plugin renders a compact two-row top menu/status surface with `Session`,
+  `Pane`, `Tabs`, `Layout`, `Commands`, and `Help`.
+- Plugin unit tests cover keyboard menu navigation, mouse category selection,
+  visible pane shortcuts, session fallback hints, and close-pane confirmation.
+
+Remaining limitation:
+
+- This process is not an attached Zellij plugin host, so real mouse delivery,
+  focus return, and resize behavior still require
+  `scripts/manual/plugin_runtime_probe.sh --skip-build` in a live NoMux/Zellij
+  terminal.
+
+## 2026-06-02 Plugin Session And Commands Pickers
+
+Automated verification:
+
+```bash
+cargo test
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
+cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1
+```
+
+Result:
+
+- Overall: Pass for code-level recent-session metadata, structured session JSON,
+  plugin session picker, and plugin Commands picker behavior.
+- Release impact: the plugin no longer leaves `Session -> Attach / Switch...`
+  as a plain hint. It can load `nomux sessions --json`, render session rows,
+  and use Zellij session switching for running/exited rows.
+
+Observed:
+
+- Workspace metadata now updates `updated_at` on successful attach.
+- `nomux sessions --json` includes `last_used_at` when reliable metadata exists.
+- Session picker rows sort recent sessions before older sessions within the
+  same state.
+- The plugin parses session JSON, renders selected session rows, and maps rows
+  to attach/switch or recovery commands.
+- The plugin parses `nomux action menu --json --plugin-release`, renders
+  configured command and saved prompt rows, runs safe configured commands in a
+  new command pane, asks Enter confirmation for config-confirmed commands, and
+  inserts saved prompt text through `WriteToStdin`.
+
+Remaining limitation:
+
+- This is still not live attached-terminal proof. Mouse delivery, focus return,
+  prompt text insertion into the intended terminal pane, command-pane placement,
+  F10 detach behavior, resize rendering, SSH/nested mux behavior, and copy
+  behavior still need `scripts/manual/plugin_mouse_probe.md` in a real attached
+  Zellij client.

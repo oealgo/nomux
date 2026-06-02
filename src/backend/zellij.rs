@@ -57,7 +57,7 @@ impl ZellijBackend {
     }
 
     pub fn detach_current_client(&self, _session: &str) -> anyhow::Result<()> {
-        anyhow::bail!("Zellij 0.43.1 does not expose a detach subcommand under `zellij action`")
+        anyhow::bail!("current Zellij releases do not expose a detach subcommand under `zellij action`; use the generated F10 keybinding inside a NoMux session")
     }
 
     pub fn resize_active_pane(
@@ -146,6 +146,52 @@ impl ZellijBackend {
             .status()?;
         if !status.success() {
             anyhow::bail!("zellij action override-layout exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn new_active_tab(&self, _session: &str) -> anyhow::Result<()> {
+        let status = self.command().args(["action", "new-tab"]).status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action new-tab exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn go_to_next_tab(&self, _session: &str) -> anyhow::Result<()> {
+        let status = self.command().args(["action", "go-to-next-tab"]).status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action go-to-next-tab exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn go_to_previous_tab(&self, _session: &str) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "go-to-previous-tab"])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action go-to-previous-tab exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn close_active_tab(&self, _session: &str) -> anyhow::Result<()> {
+        let status = self.command().args(["action", "close-tab"]).status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action close-tab exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn rename_active_tab(&self, _session: &str, label: &str) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "rename-tab", label])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action rename-tab exited with {status}");
         }
         Ok(())
     }

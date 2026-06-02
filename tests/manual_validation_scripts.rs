@@ -32,6 +32,11 @@ fn release_workflow_runs_tests_before_packaging() {
     assert!(workflow.contains("name: Test"));
     assert!(workflow.contains("run: cargo test --locked"));
     assert!(workflow.contains("needs: test"));
+    assert!(workflow.contains("rustup target add wasm32-wasip1"));
+    assert!(workflow.contains(
+        "cargo build --locked --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release"
+    ));
+    assert!(workflow.contains("nomux_app_shell.wasm"));
 }
 
 #[test]
@@ -46,20 +51,26 @@ fn install_script_dry_run_documents_one_command_install_path() {
         ))
         .stdout(contains("+ mkdir -p"))
         .stdout(contains("+ install -m 755"))
+        .stdout(contains("nomux_app_shell.wasm"))
+        .stdout(contains("+ install -m 644"))
         .stdout(contains("nomux doctor"))
         .stdout(contains("nomux"));
 }
 
 #[test]
-fn install_script_source_mode_is_explicit_fallback() {
+fn install_script_source_mode_builds_cli_and_app_shell_plugin() {
     let mut cmd = Command::new("sh");
     cmd.args(["install.sh", "--dry-run", "--from-source"])
         .assert()
         .success()
         .stdout(contains("Building and installing NoMux from source."))
         .stdout(contains(
-            "+ cargo install --git https://github.com/oldrichsmejkal/nomux.git --locked --force nomux",
-        ));
+            "+ git clone --depth 1 https://github.com/oldrichsmejkal/nomux.git",
+        ))
+        .stdout(contains("+ cargo install --path"))
+        .stdout(contains("+ rustup target add wasm32-wasip1"))
+        .stdout(contains("+ cargo build --manifest-path"))
+        .stdout(contains("nomux_app_shell.wasm"));
 }
 
 #[test]
@@ -328,6 +339,227 @@ fn preflight_validation_dry_run_lists_local_and_optional_ssh_checks() {
         "scripts/manual/ssh_smoke.py --host example.invalid --remote-dir /srv/nomux\\ repo",
     ))
     .stdout(contains("human-attached validation"));
+}
+
+#[test]
+fn plugin_layout_probe_assets_are_discoverable() {
+    let layout = fs::read_to_string("layouts/app-shell-probe.kdl").unwrap();
+
+    assert!(layout.contains("zellij:tab-bar"));
+    assert!(layout.contains("zellij:status-bar"));
+    assert!(layout.contains("nomux-plugin-probe-top"));
+    assert!(layout.contains("nomux-plugin-probe-bottom"));
+
+    let metadata = fs::metadata("scripts/manual/plugin_layout_probe.sh").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_ne!(
+            metadata.permissions().mode() & 0o111,
+            0,
+            "plugin_layout_probe.sh must be executable"
+        );
+    }
+}
+
+#[test]
+fn plugin_layout_probe_self_test_documents_scope() {
+    let mut cmd = Command::new("scripts/manual/plugin_layout_probe.sh");
+    cmd.arg("--self-test")
+        .assert()
+        .success()
+        .stdout(contains("plugin_layout_probe self-test ok"))
+        .stdout(contains("top plugin pane"))
+        .stdout(contains("bottom status pane"))
+        .stdout(contains("layout placement only"));
+}
+
+#[test]
+fn plugin_layout_probe_dry_run_prints_bounded_session_plan() {
+    let mut cmd = Command::new("scripts/manual/plugin_layout_probe.sh");
+    cmd.args(["--dry-run", "--session", "nomux-test-probe"])
+        .assert()
+        .success()
+        .stdout(contains("session=nomux-test-probe"))
+        .stdout(contains("layouts/app-shell-probe.kdl"))
+        .stdout(contains(
+            "cleanup: zellij delete-session --force nomux-test-probe",
+        ))
+        .stdout(contains("bounded plugin layout placement probe"));
+}
+
+#[test]
+fn plugin_layout_probe_dry_run_supports_placement_variants() {
+    for (placement, layout) in [
+        ("top-bottom", "layouts/app-shell-probe.kdl"),
+        ("top-only", "layouts/app-shell-probe-top-only.kdl"),
+        ("bottom-only", "layouts/app-shell-probe-bottom-only.kdl"),
+        ("floating", "layouts/app-shell-probe-floating.kdl"),
+    ] {
+        let mut cmd = Command::new("scripts/manual/plugin_layout_probe.sh");
+        cmd.args(["--dry-run", "--placement", placement])
+            .assert()
+            .success()
+            .stdout(contains(format!("placement={placement}")))
+            .stdout(contains(layout));
+    }
+}
+
+#[test]
+fn plugin_runtime_probe_self_test_documents_attached_runtime_scope() {
+    let mut cmd = Command::new("scripts/manual/plugin_runtime_probe.sh");
+    cmd.arg("--self-test")
+        .assert()
+        .success()
+        .stdout(contains("plugin_runtime_probe self-test ok"))
+        .stdout(contains("attached Zellij client"))
+        .stdout(contains(
+            "cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release",
+        ))
+        .stdout(contains("start-or-reload-plugin"))
+        .stdout(contains("plugin_mouse_probe.md"))
+        .stdout(contains("does not prove human observations"));
+}
+
+#[test]
+fn plugin_runtime_probe_dry_run_prints_exact_start_command() {
+    let mut cmd = Command::new("scripts/manual/plugin_runtime_probe.sh");
+    cmd.arg("--dry-run")
+        .assert()
+        .success()
+        .stdout(contains("NoMux plugin attached runtime probe"))
+        .stdout(contains(
+            "plugins/nomux-app-shell/target/wasm32-wasip1/release/nomux_app_shell.wasm",
+        ))
+        .stdout(contains(
+            "zellij action start-or-reload-plugin file:plugins/nomux-app-shell/target/wasm32-wasip1/release/nomux_app_shell.wasm",
+        ))
+        .stdout(contains("record results in docs/validation-log.md"));
+}
+
+#[test]
+fn app_shell_plugin_scaffold_documents_build_target() {
+    let manifest = fs::read_to_string("plugins/nomux-app-shell/Cargo.toml").unwrap();
+    let readme = fs::read_to_string("plugins/nomux-app-shell/README.md").unwrap();
+    let source = fs::read_to_string("plugins/nomux-app-shell/src/main.rs").unwrap();
+
+    assert!(manifest.contains("zellij-tile"));
+    assert!(!manifest.contains("crate-type = [\"cdylib\"]"));
+    assert!(readme.contains("wasm32-wasip1"));
+    assert!(readme.contains(
+        "cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release"
+    ));
+    assert!(readme.contains("Zellij 0.44.3"));
+    assert!(readme.contains("`_start` export"));
+    assert!(source.contains("register_plugin!"));
+    assert!(source.contains("NoMux"));
+    assert!(source.contains("Session"));
+    assert!(source.contains("Pane"));
+    assert!(source.contains("Help"));
+}
+
+#[test]
+fn app_shell_plugin_packaging_decision_documents_auto_with_fallback() {
+    let root_readme = fs::read_to_string("README.md").unwrap();
+    let plugin_readme = fs::read_to_string("plugins/nomux-app-shell/README.md").unwrap();
+    let mouse_probe = fs::read_to_string("scripts/manual/plugin_mouse_probe.md").unwrap();
+    let validation_log = fs::read_to_string("docs/validation-log.md").unwrap();
+
+    assert!(root_readme.contains("nomux_app_shell.wasm"));
+    assert!(root_readme.contains("fallback"));
+    assert!(root_readme.contains("clickable menu by default"));
+    assert!(plugin_readme.contains("Release installs bundle the plugin artifact"));
+    assert!(plugin_readme.contains("nomux_app_shell.wasm"));
+    assert!(plugin_readme.contains("fallback"));
+    assert!(mouse_probe.contains("nomux_app_shell.wasm"));
+    assert!(mouse_probe.contains("fallback"));
+
+    assert!(plugin_readme.contains("ui.app_shell = \"auto\""));
+    assert!(plugin_readme.contains("ui.app_shell = \"plugin\""));
+    assert!(plugin_readme.contains("ui.app_shell = \"fallback\""));
+    assert!(validation_log.contains("Phase 3.5B B6 Plugin Packaging Decision"));
+}
+
+#[test]
+fn readme_documents_user_workflow_config_metadata() {
+    let readme = fs::read_to_string("README.md").unwrap();
+
+    assert!(readme.contains("[[menu_entries]]"));
+    assert!(readme.contains("menu = \"Commands\""));
+    assert!(readme.contains("danger = \"destructive\""));
+    assert!(readme.contains("confirm = true"));
+    assert!(readme.contains("[[saved_prompts]]"));
+    assert!(readme.contains("Saved prompts are text templates"));
+    assert!(readme.contains("does not run prompts as shell commands"));
+    assert!(readme.contains("When the app-shell plugin is installed"));
+    assert!(readme.contains("configured commands open in a new command pane"));
+    assert!(readme.contains("saved prompts are inserted as text"));
+}
+
+#[test]
+fn app_shell_plugin_readme_documents_dispatch_matrix() {
+    let readme = fs::read_to_string("plugins/nomux-app-shell/README.md").unwrap();
+
+    assert!(readme.contains("## Dispatch Matrix"));
+    assert!(readme.contains("Action"));
+    assert!(readme.contains("Bridge"));
+    assert!(readme.contains("Required permission"));
+    assert!(readme.contains("Confirmation or prompt"));
+    assert!(readme.contains("Failure message"));
+    assert!(readme.contains("Pane -> Split Right"));
+    assert!(readme.contains("direct Zellij plugin API"));
+    assert!(readme.contains("OpenTerminalsOrPlugins"));
+    assert!(readme.contains("Pane -> Close Pane..."));
+    assert!(readme.contains("confirmation-only"));
+    assert!(readme.contains("Close needs confirmation"));
+    assert!(readme.contains("Session -> Detach"));
+    assert!(readme.contains("Press F10 to detach"));
+    assert!(readme.contains("Session -> Attach / Switch..."));
+    assert!(readme.contains("nomux sessions --json"));
+    assert!(readme.contains("direct Zellij session switching"));
+    assert!(readme.contains("User-defined commands"));
+    assert!(readme.contains("nomux action menu --json --plugin-release"));
+    assert!(readme.contains("config `confirm = true` requires Enter confirmation"));
+    assert!(readme.contains("Saved prompts"));
+    assert!(readme.contains("WriteToStdin"));
+}
+
+#[test]
+fn plugin_mouse_probe_checklist_names_required_human_observations() {
+    let checklist = fs::read_to_string("scripts/manual/plugin_mouse_probe.md").unwrap();
+
+    assert!(checklist.contains("click `Help` selects the Help menu"));
+    assert!(checklist.contains("click `Session -> Attach / switch sessions` loads session rows"));
+    assert!(checklist.contains("session picker arrows move between rows"));
+    assert!(checklist.contains("click `Pane` shows New, Split, Focus, Zoom, and Close operations"));
+    assert!(checklist.contains("click `Pane -> Close pane` asks for confirmation"));
+    assert!(checklist.contains("click `Commands -> Command palette` loads configured command"));
+    assert!(checklist.contains("safe configured commands open in a new command pane"));
+    assert!(checklist.contains("saved prompt rows insert text"));
+    assert!(checklist.contains("`Alt+M` opens menu navigation"));
+    assert!(checklist.contains("arrows move category/row selection"));
+    assert!(checklist.contains("Enter activates the selected item"));
+    assert!(checklist.contains("Esc closes dropdown"));
+    assert!(checklist.contains("shell typing works normally"));
+    assert!(checklist.contains("resizing terminal changes rendered width"));
+    assert!(checklist.contains("Zellij 0.44.3"));
+    assert!(checklist.contains("wasm32-wasip1"));
+}
+
+#[test]
+fn app_shell_plugin_source_tracks_menu_state_transitions() {
+    let source = fs::read_to_string("plugins/nomux-app-shell/src/main.rs").unwrap();
+
+    assert!(source.contains("MenuOpen"));
+    assert!(source.contains("HintOpen"));
+    assert!(source.contains("ConfirmClosePane"));
+    assert!(source.contains("Category::Session"));
+    assert!(source.contains("Category::Pane"));
+    assert!(source.contains("Category::Layout"));
+    assert!(source.contains("BareKey::Down"));
+    assert!(source.contains("BareKey::Up"));
+    assert!(source.contains("BareKey::Enter"));
+    assert!(source.contains("Mouse::LeftClick"));
 }
 
 #[test]

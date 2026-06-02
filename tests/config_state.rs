@@ -1,4 +1,4 @@
-use nomux::config::{self, MouseMode, SavedCommand, UnicodeMode};
+use nomux::config::{self, AppShellMode, MenuEntryDanger, MouseMode, SavedCommand, UnicodeMode};
 use std::path::Path;
 
 #[test]
@@ -6,6 +6,7 @@ fn missing_config_uses_defaults() {
     let loaded = config::load_config(Path::new("/definitely/missing/nomux/config.toml")).unwrap();
     assert_eq!(loaded.workspace.default_layout, "simple");
     assert!(loaded.ui.show_action_bar);
+    assert_eq!(loaded.ui.app_shell, AppShellMode::Auto);
     assert_eq!(loaded.ui.mouse, MouseMode::Auto);
     assert_eq!(loaded.ui.unicode, UnicodeMode::Auto);
 }
@@ -14,6 +15,7 @@ fn missing_config_uses_defaults() {
 fn valid_config_parses() {
     let loaded = config::load_config(Path::new("tests/fixtures/config/valid.toml")).unwrap();
     assert!(loaded.ui.show_action_bar);
+    assert_eq!(loaded.ui.app_shell, AppShellMode::Auto);
     assert_eq!(loaded.ui.mouse, MouseMode::Enabled);
     assert_eq!(loaded.ui.unicode, UnicodeMode::Ascii);
     assert_eq!(loaded.saved_commands.len(), 2);
@@ -38,7 +40,25 @@ fn partial_config_fills_defaults() {
     let loaded = config::load_config(Path::new("tests/fixtures/config/partial.toml")).unwrap();
     assert_eq!(loaded.workspace.default_layout, "simple");
     assert!(loaded.ui.show_action_bar);
+    assert_eq!(loaded.ui.app_shell, AppShellMode::Auto);
     assert_eq!(loaded.ui.mouse, MouseMode::Auto);
+}
+
+#[test]
+fn app_shell_mode_can_be_forced_in_config() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let config_path = temp_dir.path().join("config.toml");
+    std::fs::write(
+        &config_path,
+        r#"[ui]
+app_shell = "plugin"
+"#,
+    )
+    .unwrap();
+
+    let loaded = config::load_config(&config_path).unwrap();
+
+    assert_eq!(loaded.ui.app_shell, AppShellMode::Plugin);
 }
 
 #[test]
@@ -240,6 +260,149 @@ command = "   "
 }
 
 #[test]
+fn menu_entries_parse_with_conservative_confirmation_defaults() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let config_path = temp_dir.path().join("config.toml");
+    std::fs::write(
+        &config_path,
+        r#"[[menu_entries]]
+label = "Run tests"
+menu = "Commands"
+command = "cargo test"
+confirm = false
+
+[[menu_entries]]
+label = "Deploy staging"
+menu = "Commands"
+command = "./deploy staging"
+danger = "destructive"
+confirm = true
+
+[[menu_entries]]
+label = "Review prompt"
+menu = "Commands"
+command = "nomux prompt review"
+"#,
+    )
+    .unwrap();
+
+    let loaded = config::load_config(&config_path).unwrap();
+
+    assert_eq!(loaded.menu_entries.len(), 3);
+    assert_eq!(loaded.menu_entries[0].label, "Run tests");
+    assert_eq!(loaded.menu_entries[0].menu, "Commands");
+    assert_eq!(loaded.menu_entries[0].command, "cargo test");
+    assert!(!loaded.menu_entries[0].confirm);
+    assert_eq!(loaded.menu_entries[0].danger, MenuEntryDanger::Safe);
+
+    assert_eq!(loaded.menu_entries[1].danger, MenuEntryDanger::Destructive);
+    assert!(loaded.menu_entries[1].confirm);
+
+    assert_eq!(loaded.menu_entries[2].label, "Review prompt");
+    assert!(loaded.menu_entries[2].confirm);
+}
+
+#[test]
+fn invalid_menu_entries_error_with_actionable_messages() {
+    for (contents, expected) in [
+        (
+            r#"[[menu_entries]]
+label = "   "
+menu = "Commands"
+command = "cargo test"
+"#,
+            "menu entry label must not be empty",
+        ),
+        (
+            r#"[[menu_entries]]
+label = "Run tests"
+menu = "Bogus"
+command = "cargo test"
+"#,
+            "menu entry 'Run tests' menu must be one of: Commands",
+        ),
+        (
+            r#"[[menu_entries]]
+label = "Run tests"
+menu = "Commands"
+command = "   "
+"#,
+            "menu entry 'Run tests' command must not be empty",
+        ),
+        (
+            r#"[[menu_entries]]
+label = "Deploy"
+menu = "Commands"
+command = "./deploy"
+danger = "destructive"
+confirm = false
+"#,
+            "menu entry 'Deploy' with danger = \"destructive\" requires confirm = true",
+        ),
+    ] {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let config_path = temp_dir.path().join("config.toml");
+        std::fs::write(&config_path, contents).unwrap();
+
+        let error = config::load_config(&config_path).expect_err("invalid menu entry must fail");
+        let message = format!("{error:#}");
+        assert!(
+            message.contains(expected),
+            "expected {expected:?} in {message:?}"
+        );
+    }
+}
+
+#[test]
+fn project_menu_entries_extend_user_entries_by_label() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let user_path = temp_dir.path().join("user.toml");
+    let project_path = temp_dir.path().join("project.toml");
+    std::fs::write(
+        &user_path,
+        r#"[[menu_entries]]
+label = "Run tests"
+menu = "Commands"
+command = "cargo test"
+confirm = false
+
+[[menu_entries]]
+label = "Deploy"
+menu = "Commands"
+command = "./deploy prod"
+danger = "destructive"
+confirm = true
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        &project_path,
+        r#"[[menu_entries]]
+label = "Run tests"
+menu = "Commands"
+command = "cargo test --workspace api"
+confirm = false
+"#,
+    )
+    .unwrap();
+
+    let loaded = config::load_config_with_project(&user_path, &project_path).unwrap();
+    let entries: Vec<_> = loaded
+        .menu_entries
+        .iter()
+        .map(|entry| (entry.label.as_str(), entry.command.as_str()))
+        .collect();
+
+    assert_eq!(
+        entries,
+        vec![
+            ("Run tests", "cargo test --workspace api"),
+            ("Deploy", "./deploy prod")
+        ]
+    );
+}
+
+#[test]
 fn saved_commands_can_be_added_and_removed_from_user_config() {
     let temp_dir = tempfile::tempdir().unwrap();
     let config_path = temp_dir.path().join("config.toml");
@@ -273,4 +436,115 @@ fn saved_commands_can_be_added_and_removed_from_user_config() {
     let loaded = config::load_config(&config_path).unwrap();
     assert_eq!(loaded.saved_commands.len(), 1);
     assert_eq!(loaded.saved_commands[0].name, "server");
+}
+
+#[test]
+fn saved_prompts_parse_as_named_text_templates() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let config_path = temp_dir.path().join("config.toml");
+    std::fs::write(
+        &config_path,
+        r#"[[saved_prompts]]
+name = "Review PR"
+text = "Review this diff for correctness and missing tests."
+
+[[saved_prompts]]
+name = "Explain error"
+text = "Explain this terminal error in plain language."
+"#,
+    )
+    .unwrap();
+
+    let loaded = config::load_config(&config_path).unwrap();
+
+    assert_eq!(loaded.saved_prompts.len(), 2);
+    assert_eq!(loaded.saved_prompts[0].name, "Review PR");
+    assert_eq!(
+        loaded.saved_prompts[0].text,
+        "Review this diff for correctness and missing tests."
+    );
+}
+
+#[test]
+fn invalid_saved_prompts_error_with_actionable_messages() {
+    for (contents, expected) in [
+        (
+            r#"[[saved_prompts]]
+name = "   "
+text = "Review this."
+"#,
+            "saved prompt name must not be empty",
+        ),
+        (
+            r#"[[saved_prompts]]
+name = "Review"
+text = "   "
+"#,
+            "saved prompt 'Review' text must not be empty",
+        ),
+        (
+            r#"[[saved_prompts]]
+name = "Review"
+text = "One"
+
+[[saved_prompts]]
+name = "Review"
+text = "Two"
+"#,
+            "duplicate saved prompt name 'Review'",
+        ),
+    ] {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let config_path = temp_dir.path().join("config.toml");
+        std::fs::write(&config_path, contents).unwrap();
+
+        let error = config::load_config(&config_path).expect_err("invalid prompt must fail");
+        let message = format!("{error:#}");
+        assert!(
+            message.contains(expected),
+            "expected {expected:?} in {message:?}"
+        );
+    }
+}
+
+#[test]
+fn project_saved_prompts_extend_user_prompts_by_name() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let user_path = temp_dir.path().join("user.toml");
+    let project_path = temp_dir.path().join("project.toml");
+    std::fs::write(
+        &user_path,
+        r#"[[saved_prompts]]
+name = "Review"
+text = "General review."
+
+[[saved_prompts]]
+name = "Explain"
+text = "Explain this."
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        &project_path,
+        r#"[[saved_prompts]]
+name = "Review"
+text = "Project-specific review."
+"#,
+    )
+    .unwrap();
+
+    let loaded = config::load_config_with_project(&user_path, &project_path).unwrap();
+    let prompts: Vec<_> = loaded
+        .saved_prompts
+        .iter()
+        .map(|prompt| (prompt.name.as_str(), prompt.text.as_str()))
+        .collect();
+
+    assert_eq!(
+        prompts,
+        vec![
+            ("Review", "Project-specific review."),
+            ("Explain", "Explain this.")
+        ]
+    );
 }

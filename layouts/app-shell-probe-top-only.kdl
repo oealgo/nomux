@@ -1,0 +1,13 @@
+layout {
+    pane name="nomux-plugin-probe-top" size=3 borderless=true {
+        plugin location="zellij:tab-bar"
+    }
+    pane split_direction="vertical" {
+        pane name="left" command="sh" {
+            args "-lc" "printf 'left probe shell\n'; exec sh"
+        }
+        pane name="right" command="sh" {
+            args "-lc" "printf 'right probe shell\n'; exec sh"
+        }
+    }
+}

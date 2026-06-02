@@ -7,7 +7,7 @@ layout {
         pane name="shell-c"
         pane name="shell-d"
     }
-    pane size=8 borderless=true command="sh" {
-        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\\n' 'NoMux: F2 New Pane | F3 Split Right | F4 Split Down | F7 Focus Next | F10 Leave' 'More: F6 Close Pane... | F8 Zoom | F12 Mouse' 'F1/F9 require nomux in PATH.'; fi; tail -f /dev/null"
+    pane size=2 borderless=true command="sh" {
+        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action bar --watch; else printf '%s\\n' 'NoMux  Session | Pane | Tabs | Layout | Commands | Help' '[F10] Detach  [F1] Help  [F2] New  [F3] Split>  [F4] Splitv  nomux = attach/switch'; tail -f /dev/null; fi"
     }
 }

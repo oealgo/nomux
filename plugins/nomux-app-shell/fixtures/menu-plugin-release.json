@@ -1,0 +1,79 @@
+{
+  "categories": [
+    {
+      "label": "Session",
+      "items": [
+        {
+          "label": "Attach / Switch...",
+          "plugin_release": {
+            "availability": "hint_only",
+            "hint": "Run: nomux"
+          }
+        },
+        {
+          "label": "Detach",
+          "plugin_release": {
+            "availability": "hint_only",
+            "hint": "Press F10 to detach"
+          }
+        }
+      ]
+    },
+    {
+      "label": "Pane",
+      "items": [
+        {
+          "label": "Split Right",
+          "plugin_release": {
+            "availability": "hint_only",
+            "hint": "Run: nomux action split-right"
+          }
+        },
+        {
+          "label": "Close Pane...",
+          "plugin_release": {
+            "availability": "confirmation_required",
+            "hint": "confirmation UI not validated"
+          }
+        },
+        {
+          "label": "Rename Pane",
+          "plugin_release": {
+            "availability": "prompt_required",
+            "hint": "Pane name prompt UI not validated"
+          }
+        }
+      ]
+    },
+    {
+      "label": "Commands",
+      "items": [
+        {
+          "label": "Saved Commands",
+          "plugin_release": {
+            "availability": "hint_only",
+            "hint": "Run: nomux command pick"
+          }
+        },
+        {
+          "label": "Deploy staging",
+          "plugin_release": {
+            "availability": "unsupported_for_plugin",
+            "hint": "runtime confirmation/prompt UI not validated"
+          }
+        }
+      ]
+    },
+    {
+      "label": "Help",
+      "items": [
+        {
+          "label": "Help",
+          "plugin_release": {
+            "availability": "enabled"
+          }
+        }
+      ]
+    }
+  ]
+}

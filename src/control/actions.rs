@@ -16,6 +16,11 @@ pub enum Action {
     MoveFocus(PaneDirection),
     ClosePane,
     RenamePane(String),
+    NewTab,
+    NextTab,
+    PreviousTab,
+    CloseTab,
+    RenameTab(String),
     Detach,
     Help,
     Cancel,
@@ -68,6 +73,31 @@ pub fn essential_actions() -> Vec<ActionLabel> {
         ActionLabel {
             label: "Rename pane",
             description: "Change the active pane label",
+            dangerous: false,
+        },
+        ActionLabel {
+            label: "New tab",
+            description: "Open a new tab",
+            dangerous: false,
+        },
+        ActionLabel {
+            label: "Next tab",
+            description: "Switch to the next tab",
+            dangerous: false,
+        },
+        ActionLabel {
+            label: "Previous tab",
+            description: "Switch to the previous tab",
+            dangerous: false,
+        },
+        ActionLabel {
+            label: "Close tab",
+            description: "Close the current tab",
+            dangerous: true,
+        },
+        ActionLabel {
+            label: "Rename tab",
+            description: "Change the current tab label",
             dangerous: false,
         },
         ActionLabel {
