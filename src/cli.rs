@@ -406,7 +406,8 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  F1 help, F2 new pane, F3 split right, F4 split down");
             println!("  Alt+Arrows focus panes, F7 focus next fallback");
             println!("  F8 zoom, F10 leave workspace running");
-            println!("  F6 close pane is destructive; use with care");
+            println!("  F6 close pane may terminate the command running there");
+            println!("  CLI close still requires: nomux action close-pane --yes");
             println!("  F-keys not working? Run `nomux help terminal` for fallbacks.");
             Ok(())
         }

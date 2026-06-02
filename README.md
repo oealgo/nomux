@@ -364,7 +364,7 @@ Default in-session keys:
 - `F3`: split right,
 - `F4`: split down,
 - `F5`: rename pane,
-- `F6`: close focused pane,
+- `F6`: close focused pane; this may terminate the command running there,
 - `F7`: focus next pane,
 - `F8`: zoom/unzoom focused pane,
 - `F9`: layout help panel,

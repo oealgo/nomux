@@ -235,6 +235,7 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
     assert!(wide.contains("F3 Split Right"));
     assert!(wide.contains("F4 Split Down"));
     assert!(wide.contains("F5 Rename"));
+    assert!(wide.contains("F6 Close Pane..."));
     assert!(wide.contains("F10 Leave"));
     assert!(!wide.contains("F3 R"));
     assert!(!wide.contains("F4 D"));

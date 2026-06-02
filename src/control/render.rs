@@ -70,7 +70,7 @@ fn short_label(label: &str) -> &str {
         "Focus next" => "F7 Focus Next",
         "Zoom pane" => "F8 Zoom",
         "Resize pane" => "Resize",
-        "Close pane" => "F6 Close Pane",
+        "Close pane" => "F6 Close Pane...",
         "Rename pane" => "F5 Rename",
         "Detach" => "F10 Leave",
         "Help" => "F1 Help",

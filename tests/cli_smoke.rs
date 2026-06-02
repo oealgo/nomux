@@ -631,6 +631,12 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .stdout(contains("Alt+Arrows focus panes"))
         .stdout(contains("F7 focus next fallback"))
         .stdout(contains("F10 leave workspace running"))
+        .stdout(contains(
+            "F6 close pane may terminate the command running there",
+        ))
+        .stdout(contains(
+            "CLI close still requires: nomux action close-pane --yes",
+        ))
         .stdout(contains("nomux help terminal"));
 
     let mut commands = Command::cargo_bin("nomux").unwrap();
@@ -769,7 +775,7 @@ fn action_bar_renders_discoverable_actions() {
         .stdout(contains("F5 Rename"))
         .stdout(contains("F7 Focus Next"))
         .stdout(contains("F8 Zoom"))
-        .stdout(contains("F6 Close Pane"))
+        .stdout(contains("F6 Close Pane..."))
         .stdout(contains("F10 Leave"))
         .stdout(contains("nomux action help"));
 }
