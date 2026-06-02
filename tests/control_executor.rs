@@ -3,7 +3,7 @@ use nomux::{
     control::{
         actions::Action,
         executor::{execute_action, ActionBackend, ActionOutcome},
-        render::{render_action_bar, GlyphMode},
+        render::{render_action_bar, render_action_bar_with_context, ActionBarContext, GlyphMode},
     },
 };
 use std::cell::RefCell;
@@ -262,4 +262,43 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
     assert!(narrow.chars().count() <= 20);
     assert!(narrow.contains("NoMux"));
     assert!(narrow.contains("F10"));
+}
+
+#[test]
+fn action_bar_shows_truthful_workspace_context() {
+    let bar = render_action_bar_with_context(
+        &nomux::control::actions::essential_actions(),
+        ActionBarContext {
+            workspace: Some("dev".to_string()),
+            pane_count: Some(3),
+            mouse_enabled: Some(true),
+        },
+        120,
+        GlyphMode::Unicode,
+    );
+
+    assert!(bar.contains("NoMux dev"));
+    assert!(bar.contains("3 panes"));
+    assert!(bar.contains("mouse on"));
+    assert!(bar.contains("F1 Help"));
+    assert!(bar.contains("F10 Leave"));
+}
+
+#[test]
+fn action_bar_does_not_show_unknown_pane_count() {
+    let bar = render_action_bar_with_context(
+        &nomux::control::actions::essential_actions(),
+        ActionBarContext {
+            workspace: Some("dev".to_string()),
+            pane_count: None,
+            mouse_enabled: None,
+        },
+        80,
+        GlyphMode::Ascii,
+    );
+
+    assert!(bar.contains("NoMux dev"));
+    assert!(!bar.contains("panes"));
+    assert!(bar.contains("F1 Help"));
+    assert!(bar.contains("F10 Leave"));
 }

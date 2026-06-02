@@ -398,6 +398,7 @@ check fallback rendering with:
 NO_COLOR=1 nomux doctor
 TERM=dumb nomux doctor
 nomux action bar --width 40 --ascii
+nomux action bar --workspace-name dev --pane-count 3 --mouse on --width 120
 ```
 
 Use:

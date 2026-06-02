@@ -11,7 +11,7 @@ use nomux::{
         actions::{essential_actions, Action},
         executor::{execute_action, ActionOutcome},
         panels::{render_help_panel, render_layout_panel, PanelGlyphMode},
-        render::{render_action_bar, GlyphMode},
+        render::{render_action_bar, render_action_bar_with_context, ActionBarContext, GlyphMode},
     },
     history::{append_history, read_history, CommandHistoryEntry},
     layouts::{
@@ -135,6 +135,12 @@ pub enum ActionCommand {
         width: usize,
         #[arg(long)]
         ascii: bool,
+        #[arg(long)]
+        workspace_name: Option<String>,
+        #[arg(long)]
+        pane_count: Option<usize>,
+        #[arg(long)]
+        mouse: Option<String>,
     },
     Layouts,
     Help,
@@ -1215,8 +1221,21 @@ fn run_action(
         println!("{}", render_layout_panel(glyphs));
         return Ok(());
     }
-    if let ActionCommand::Bar { width, ascii } = command {
-        print_action_bar(width, ascii || config.ui.unicode == UnicodeMode::Ascii);
+    if let ActionCommand::Bar {
+        width,
+        ascii,
+        workspace_name,
+        pane_count,
+        mouse,
+    } = command
+    {
+        print_action_bar(
+            width,
+            ascii || config.ui.unicode == UnicodeMode::Ascii,
+            workspace_name,
+            pane_count,
+            mouse.as_deref().map(parse_mouse_context).transpose()?,
+        );
         return Ok(());
     }
 
@@ -1308,16 +1327,47 @@ fn print_action_labels(actions: &[nomux::control::actions::ActionLabel]) {
     }
 }
 
-fn print_action_bar(width: usize, ascii: bool) {
+fn print_action_bar(
+    width: usize,
+    ascii: bool,
+    workspace_name: Option<String>,
+    pane_count: Option<usize>,
+    mouse_enabled: Option<bool>,
+) {
     let glyphs = if ascii {
         GlyphMode::Ascii
     } else {
         GlyphMode::Unicode
     };
-    println!("{}", render_action_bar(&essential_actions(), width, glyphs));
+    let actions = essential_actions();
+    if workspace_name.is_some() || pane_count.is_some() || mouse_enabled.is_some() {
+        println!(
+            "{}",
+            render_action_bar_with_context(
+                &actions,
+                ActionBarContext {
+                    workspace: workspace_name,
+                    pane_count,
+                    mouse_enabled,
+                },
+                width,
+                glyphs,
+            )
+        );
+    } else {
+        println!("{}", render_action_bar(&actions, width, glyphs));
+    }
     println!(
         "Run `nomux action help` for details. In NoMux sessions, F10 leaves the workspace running."
     );
+}
+
+fn parse_mouse_context(value: &str) -> Result<bool> {
+    match value {
+        "on" | "enabled" | "true" => Ok(true),
+        "off" | "disabled" | "false" => Ok(false),
+        other => bail!("unknown mouse context '{other}'; expected on or off"),
+    }
 }
 
 fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {

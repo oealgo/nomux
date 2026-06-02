@@ -915,6 +915,31 @@ fn action_bar_remains_keyboard_first_when_mouse_is_disabled() {
 }
 
 #[test]
+fn action_bar_accepts_explicit_workspace_context() {
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args([
+        "action",
+        "bar",
+        "--width",
+        "120",
+        "--workspace-name",
+        "dev",
+        "--pane-count",
+        "3",
+        "--mouse",
+        "on",
+    ])
+    .env("PATH", "")
+    .assert()
+    .success()
+    .stdout(contains("NoMux dev"))
+    .stdout(contains("3 panes"))
+    .stdout(contains("mouse on"))
+    .stdout(contains("F1 Help"))
+    .stdout(contains("F10 Leave"));
+}
+
+#[test]
 fn workspace_creation_applies_mouse_config_to_zellij_config() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir(None);
