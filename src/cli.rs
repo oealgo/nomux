@@ -452,6 +452,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         "terminal" => {
             println!("Terminal");
             println!("F-keys or Alt+Arrows not working?");
+            println!("  nomux help actions");
             println!("  nomux action split-right");
             println!("  nomux action split-down");
             println!("  nomux action focus-next");
@@ -473,7 +474,12 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux doctor");
             println!("  NO_COLOR=1 nomux doctor");
             println!("  TERM=dumb nomux doctor");
+            println!("  unicode = \"ascii\"");
+            println!("  mouse = \"disabled\"");
             println!("  nomux action bar --width 40 --ascii");
+            println!("Recovery:");
+            println!("  nomux command history");
+            println!("  Re-run saved commands with: nomux command run <name>");
             Ok(())
         }
         "layouts" => {

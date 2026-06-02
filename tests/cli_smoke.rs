@@ -751,9 +751,14 @@ fn contextual_help_terminal_fallbacks_are_discoverable() {
         .stdout(contains(
             "no `zellij action toggle-mouse-mode` CLI fallback",
         ))
+        .stdout(contains("nomux help actions"))
         .stdout(contains("NO_COLOR=1 nomux doctor"))
         .stdout(contains("TERM=dumb nomux doctor"))
-        .stdout(contains("nomux action bar --width 40 --ascii"));
+        .stdout(contains("unicode = \"ascii\""))
+        .stdout(contains("mouse = \"disabled\""))
+        .stdout(contains("nomux action bar --width 40 --ascii"))
+        .stdout(contains("nomux command history"))
+        .stdout(contains("nomux command run <name>"));
 }
 
 #[test]

@@ -202,8 +202,12 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 - `nomux help terminal`
 - `NO_COLOR=1 nomux doctor`
 - Config `unicode = "ascii"`
+- Config `mouse = "disabled"`
 - Small terminal width.
 - `TERM=dumb nomux doctor`
+- Confirm every visible key in `nomux help actions` has a CLI fallback.
+- Confirm `nomux command history` and saved-command rerun guidance are visible.
+- Confirm post-leave reconnect is understandable from `nomux` and `nomux sessions`.
 - Confirm terminal-emulator copy and scrollback still work in shell and
   full-screen pane programs.
 - Config parse error names the exact config path.

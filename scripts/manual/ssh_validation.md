@@ -179,6 +179,10 @@ TERM=dumb target/debug/nomux doctor
 
 Then resize the real terminal to a narrow width and confirm the action display
 remains legible and does not hide the detach/reconnect path.
+Confirm `nomux help terminal` names `unicode = "ascii"`, `mouse = "disabled"`,
+`nomux command history`, and saved-command rerun recovery.
+Confirm the visible controls in `nomux help actions` have CLI fallbacks for
+new pane, split, focus, zoom, layouts, leave/reconnect, and close-pane.
 Confirm terminal-emulator copy and scrollback still work from a shell pane and
 while a full-screen pane program such as `less` or `nvim` is focused.
 
