@@ -1556,7 +1556,7 @@ fn lobby_state_rank(state: &ReconciledState) -> u8 {
 fn print_lobby_session(session: &WorkspaceSummary) {
     let panes = session
         .pane_count
-        .map(|count| format!("{count} {}", pane_label(count)))
+        .map(known_pane_label)
         .unwrap_or_else(|| "unknown panes".to_string());
     let pane_summary = session.pane_summary.as_deref().unwrap_or("unknown");
     println!();
@@ -1608,7 +1608,7 @@ fn print_sessions(sessions: &[WorkspaceSummary]) {
     for session in sessions {
         let pane_count = session
             .pane_count
-            .map(|count| format!("{count} {}", pane_label(count)))
+            .map(known_pane_label)
             .unwrap_or_else(|| "unknown panes".to_string());
         let pane_summary = session.pane_summary.as_deref().unwrap_or("unknown");
         println!(
@@ -1629,6 +1629,10 @@ fn pane_label(count: usize) -> &'static str {
     } else {
         "panes"
     }
+}
+
+fn known_pane_label(count: usize) -> String {
+    format!("{count} known {}", pane_label(count))
 }
 
 fn print_session_guidance(sessions: &[WorkspaceSummary]) {

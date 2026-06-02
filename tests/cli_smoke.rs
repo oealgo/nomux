@@ -70,7 +70,7 @@ fn sessions_show_metadata_backed_pane_summary() {
         .assert()
         .success()
         .stdout(contains(
-            "running\trunning\tdev\tnomux-running\t2 panes\tshell, tests: cargo test",
+            "running\trunning\tdev\tnomux-running\t2 known panes\tshell, tests: cargo test",
         ));
 }
 
@@ -325,7 +325,7 @@ fn new_dev_workspace_sessions_show_layout_pane_summary() {
         .assert()
         .success()
         .stdout(contains("dev\trunning"))
-        .stdout(contains("4 panes\teditor, server, tests, actions"));
+        .stdout(contains("4 known panes\teditor, server, tests, actions"));
 }
 
 #[test]
