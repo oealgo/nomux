@@ -1261,6 +1261,21 @@ fn start_monitor_detached_uses_monitor_layout() {
 }
 
 #[test]
+fn detached_create_quotes_reconnect_command() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(None);
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["new", "--detach", "dev space"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("Created workspace dev space"))
+        .stdout(contains("Reconnect with: nomux attach 'dev space'"));
+}
+
+#[test]
 fn project_config_default_layout_overrides_user_config_for_new_workspace() {
     let home = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();

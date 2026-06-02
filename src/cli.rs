@@ -260,7 +260,10 @@ pub fn run(cli: Cli) -> Result<()> {
                 metadata.display_name, metadata.backend_session
             );
             if detach {
-                println!("Reconnect with: nomux attach {}", metadata.display_name);
+                println!(
+                    "Reconnect with: nomux attach {}",
+                    shell_quote(&metadata.display_name)
+                );
                 print_first_run_tip();
             }
             Ok(())
@@ -307,7 +310,10 @@ pub fn run(cli: Cli) -> Result<()> {
                 metadata.display_name, metadata.backend_session
             );
             if detach {
-                println!("Reconnect with: nomux attach {}", metadata.display_name);
+                println!(
+                    "Reconnect with: nomux attach {}",
+                    shell_quote(&metadata.display_name)
+                );
                 print_first_run_tip();
             }
             Ok(())
@@ -1467,7 +1473,7 @@ fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
             } else {
                 let sessions = manager.sessions()?;
                 print_sessions(&sessions);
-                println!("Attach with: nomux attach {name}");
+                println!("Attach with: nomux attach {}", shell_quote(&name));
             }
         }
         DefaultAction::Lobby(sessions) => {
