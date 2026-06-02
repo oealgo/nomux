@@ -66,13 +66,71 @@ fn install_script_source_mode_builds_cli_and_app_shell_plugin() {
         .assert()
         .success()
         .stdout(contains("Building and installing NoMux from source."))
-        .stdout(contains(
-            "+ git clone --depth 1 https://github.com/oldrichsmejkal/nomux.git",
-        ))
-        .stdout(contains("+ cargo install --path"))
+        .stdout(contains("+ cargo install --path . --locked --force"))
         .stdout(contains("+ rustup target add wasm32-wasip1"))
         .stdout(contains("+ cargo build --manifest-path"))
         .stdout(contains("nomux_app_shell.wasm"));
+
+    let script = fs::read_to_string("install.sh").unwrap();
+    assert!(script.contains("git clone --depth 1"));
+}
+
+#[test]
+fn install_script_documents_local_source_install() {
+    let script = fs::read_to_string("install.sh").unwrap();
+    assert!(script.contains("--source-dir <dir>"));
+    assert!(script.contains("NOMUX_SOURCE_DIR"));
+    assert!(script.contains("cargo install --path \"$src_dir\" --locked --force"));
+    assert!(script.contains("plugins/nomux-app-shell/Cargo.toml"));
+}
+
+#[test]
+fn readme_documents_one_command_release_and_local_install() {
+    let readme = fs::read_to_string("README.md").unwrap();
+    assert!(readme.contains(
+        "curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh"
+    ));
+    assert!(readme.contains("./install.sh --from-source --source-dir ."));
+    assert!(readme.contains("You do not need Rust, Cargo, Git, or build tools"));
+    assert!(readme.contains("the normal install path"));
+}
+
+#[test]
+fn release_workflow_packages_binary_plugin_and_readme() {
+    let workflow = fs::read_to_string(".github/workflows/release.yml").unwrap();
+    assert!(workflow.contains("cargo test --locked"));
+    assert!(
+        workflow.contains("cargo test --locked --manifest-path plugins/nomux-app-shell/Cargo.toml")
+    );
+    assert!(workflow.contains(
+        "cargo build --locked --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release"
+    ));
+    assert!(
+        workflow.contains("cp \"target/${{ matrix.target }}/release/nomux\" \"$staging/nomux\"")
+    );
+    assert!(workflow
+        .contains("cp \"plugin-dist/nomux_app_shell.wasm\" \"$staging/nomux_app_shell.wasm\""));
+    assert!(workflow.contains("cp README.md \"$staging/README.md\""));
+    assert!(workflow.contains(
+        "tar -czf \"${staging}.tar.gz\" -C \"$staging\" nomux nomux_app_shell.wasm README.md"
+    ));
+}
+
+#[test]
+fn dogfood_matrix_requires_app_shell_and_install_evidence() {
+    let matrix = fs::read_to_string("docs/dogfood-matrix.md").unwrap();
+    assert!(matrix.contains("App-shell plugin"));
+    assert!(matrix.contains("Install behavior"));
+
+    let validation_report = fs::read_to_string("scripts/manual/validation_report.sh").unwrap();
+    assert!(validation_report.contains("App-shell plugin"));
+    assert!(validation_report.contains("Install behavior"));
+    assert!(validation_report.contains("plugin menu opens with keyboard and mouse"));
+    assert!(validation_report.contains("one-command install or local source install was verified"));
+
+    let release_gate = fs::read_to_string("scripts/manual/release_gate.sh").unwrap();
+    assert!(release_gate.contains("App-shell plugin"));
+    assert!(release_gate.contains("Install behavior"));
 }
 
 #[test]

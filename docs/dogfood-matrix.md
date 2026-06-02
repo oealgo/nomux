@@ -68,18 +68,18 @@ whose `F-key actions` cell is `Pass`.
 Do not call the MVP release-ready until every required cell is either `Pass` or
 has an explicit scope decision recorded in `docs/validation-log.md`.
 
-| Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | Evidence link |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: SS3 F2; CSI F3/F4/F6 idle close/F7/F8/F10; SS3 F3 caveat | Partial pass: bounded tmux lifecycle and Zellij env diagnostic smoke | Partial pass: bounded `vim`, `less`, `htop`, Python REPL, and Node REPL smoke | Partial pass: bounded 40x12 PTY smoke | N/A: bounded smoke only | [2026-06-02 Linux PTY F-Key Action Smoke](validation-log.md#2026-06-02-linux-pty-f-key-action-smoke), [2026-06-02 Linux PTY Pane Program Smoke](validation-log.md#2026-06-02-linux-pty-pane-program-smoke), [2026-06-02 Linux Nested Mux Smoke](validation-log.md#2026-06-02-linux-nested-mux-smoke), [2026-06-02 Linux PTY Small Terminal Smoke](validation-log.md#2026-06-02-linux-pty-small-terminal-smoke) |
-| Bounded SSH smoke | Partial pass: helper self-test/dry-run only; live SSH not run | N/A: bounded smoke only | Partial pass: helper self-test/dry-run only; live SSH not run | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [2026-06-02 Bounded SSH Smoke Helper](validation-log.md#2026-06-02-bounded-ssh-smoke-helper) |
-| Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
-| macOS Terminal.app | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
-| iTerm2 | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
-| VS Code integrated terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
-| Basic xterm-compatible terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |
-| SSH to Linux host | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
-| Existing tmux session | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
-| Existing Zellij session | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
+| Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | App-shell plugin | Install behavior | Evidence link |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: SS3 F2; CSI F3/F4/F6 idle close/F7/F8/F10; SS3 F3 caveat | Partial pass: bounded tmux lifecycle and Zellij env diagnostic smoke | Partial pass: bounded `vim`, `less`, `htop`, Python REPL, and Node REPL smoke | Partial pass: bounded 40x12 PTY smoke | N/A: bounded smoke only | N/A: bounded smoke only | Partial pass: dry-run/source checks only | [2026-06-02 Linux PTY F-Key Action Smoke](validation-log.md#2026-06-02-linux-pty-f-key-action-smoke), [2026-06-02 Linux PTY Pane Program Smoke](validation-log.md#2026-06-02-linux-pty-pane-program-smoke), [2026-06-02 Linux Nested Mux Smoke](validation-log.md#2026-06-02-linux-nested-mux-smoke), [2026-06-02 Linux PTY Small Terminal Smoke](validation-log.md#2026-06-02-linux-pty-small-terminal-smoke) |
+| Bounded SSH smoke | Partial pass: helper self-test/dry-run only; live SSH not run | N/A: bounded smoke only | Partial pass: helper self-test/dry-run only; live SSH not run | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [2026-06-02 Bounded SSH Smoke Helper](validation-log.md#2026-06-02-bounded-ssh-smoke-helper) |
+| Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | Not run | Not run | TODO |
+| macOS Terminal.app | Not run | Not run | N/A | Not run | Not run | Not run | Not run | Not run | TODO |
+| iTerm2 | Not run | Not run | N/A | Not run | Not run | Not run | Not run | Not run | TODO |
+| VS Code integrated terminal | Not run | Not run | N/A | Not run | Not run | Not run | Not run | Not run | TODO |
+| Basic xterm-compatible terminal | Not run | Not run | N/A | Not run | Not run | Not run | Not run | Not run | TODO |
+| SSH to Linux host | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
+| Existing tmux session | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
+| Existing Zellij session | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
 
 ## Core Flow
 

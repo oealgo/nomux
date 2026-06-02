@@ -29,8 +29,12 @@ plugin from GitHub Releases. It places `nomux` in `~/.local/bin` and installs
 `nomux_app_shell.wasm` in the NoMux data home so new sessions show the top
 clickable menu by default. You do not need Rust, Cargo, Git, or build tools for
 the normal install path. The repository and release assets must be public for
-anonymous `curl` installs; private development checkouts can run `./install.sh`
-locally.
+anonymous `curl` installs; private development checkouts can install the local
+checkout with one command:
+
+```bash
+./install.sh --from-source --source-dir .
+```
 
 NoMux still has a fallback: if the plugin artifact is missing or you force
 `ui.app_shell = "fallback"`, sessions use the compact keyboard-first menu

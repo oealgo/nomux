@@ -334,6 +334,72 @@ fn default_command_quotes_single_workspace_attach_command() {
 }
 
 #[test]
+fn default_inside_zellij_does_not_start_nested_workspace() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "1")
+        .assert()
+        .success()
+        .stdout(contains("already inside NoMux/Zellij"))
+        .stdout(contains("F1"))
+        .stdout(contains("F10"));
+
+    let sessions = std::fs::read_dir(home.path().join("workspaces"));
+    assert!(sessions.is_err(), "nested nomux must not create metadata");
+}
+
+#[test]
+fn default_non_interactive_empty_state_shows_onboarding_without_starting() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env_remove("ZELLIJ")
+        .env_remove("ZELLIJ_SESSION_NAME")
+        .assert()
+        .success()
+        .stdout(contains("NoMux keeps terminal workspaces running"))
+        .stdout(contains("Start:"))
+        .stdout(contains("nomux new dev"))
+        .stdout(contains("Later:"));
+
+    let sessions = std::fs::read_dir(home.path().join("workspaces"));
+    assert!(
+        sessions.is_err(),
+        "non-interactive nomux must not create metadata"
+    );
+}
+
+#[test]
+fn default_backend_unavailable_does_not_autostart_workspace() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_list_error("zellij unavailable");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env_remove("ZELLIJ")
+        .env_remove("ZELLIJ_SESSION_NAME")
+        .assert()
+        .success()
+        .stderr(contains("Backend warning"))
+        .stderr(contains("nomux doctor"))
+        .stdout(contains("NoMux keeps terminal workspaces running"));
+
+    let sessions = std::fs::read_dir(home.path().join("workspaces"));
+    assert!(
+        sessions.is_err(),
+        "backend failure must not create workspace metadata"
+    );
+}
+
+#[test]
 fn default_lobby_shows_attach_commands_for_multiple_running_workspaces() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-app\nnomux-monitor\n"));
@@ -2761,6 +2827,29 @@ fn fake_zellij_dir_with_log(list_sessions_output: Option<&str>) -> tempfile::Tem
         format!(
             "#!/bin/sh\nif [ -n \"$NOMUX_FAKE_ZELLIJ_LOG\" ]; then\n  printf '%s\\n' \"$*\" >> \"$NOMUX_FAKE_ZELLIJ_LOG\"\nfi\nif [ \"$1\" = \"--config\" ]; then\n  shift 2\nfi\nif [ \"$1\" = \"list-sessions\" ]; then\n  printf '%s' '{}'\n  exit 0\nfi\nif [ \"$1\" = \"action\" ] && [ \"$2\" = \"--help\" ]; then\n  printf '%s' \"$NOMUX_FAKE_ZELLIJ_ACTION_HELP\"\n  exit 0\nfi\nexit 0\n",
             output
+        ),
+    )
+    .unwrap();
+    make_executable(&binary);
+    dir
+}
+
+fn fake_zellij_dir_with_list_error(message: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("zellij");
+    std::fs::write(
+        &binary,
+        format!(
+            r#"#!/bin/sh
+if [ "$1" = "--config" ]; then
+  shift 2
+fi
+if [ "$1" = "list-sessions" ]; then
+  echo "{message}" >&2
+  exit 1
+fi
+exit 0
+"#
         ),
     )
     .unwrap();

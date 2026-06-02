@@ -33,7 +33,7 @@ pub struct SessionReport {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DefaultAction {
-    Empty,
+    StartNew,
     Attach(String),
     Lobby(Vec<WorkspaceSummary>),
 }
@@ -478,7 +478,8 @@ fn default_action_for(sessions: Vec<WorkspaceSummary>) -> DefaultAction {
     }
 
     match normal.as_slice() {
-        [] => DefaultAction::Empty,
+        [] if sessions.is_empty() => DefaultAction::StartNew,
+        [] => DefaultAction::Lobby(sessions),
         [summary] => DefaultAction::Attach(summary.display_name.clone()),
         _ => DefaultAction::Lobby(sessions),
     }

@@ -60,6 +60,41 @@ pub enum SessionPickerFooterMode {
     Commands,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LobbyChoice {
+    Row(usize),
+    New,
+    Doctor,
+    Help,
+    Quit,
+}
+
+pub fn parse_lobby_choice(input: &str, row_count: usize) -> anyhow::Result<LobbyChoice> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        if row_count == 0 {
+            anyhow::bail!("no sessions to choose");
+        }
+        return Ok(LobbyChoice::Row(0));
+    }
+
+    match trimmed.to_ascii_lowercase().as_str() {
+        "n" => Ok(LobbyChoice::New),
+        "d" => Ok(LobbyChoice::Doctor),
+        "?" | "h" | "help" => Ok(LobbyChoice::Help),
+        "q" | "quit" | "esc" => Ok(LobbyChoice::Quit),
+        value => {
+            let number: usize = value
+                .parse()
+                .map_err(|_| anyhow::anyhow!("unknown choice '{trimmed}'"))?;
+            if number == 0 || number > row_count {
+                anyhow::bail!("choose 1-{row_count}, Enter, n, d, ?, or q");
+            }
+            Ok(LobbyChoice::Row(number - 1))
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionPickerRow {
     pub name: String,

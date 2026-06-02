@@ -2152,3 +2152,63 @@ Remaining limitation:
   F10 detach behavior, resize rendering, SSH/nested mux behavior, and copy
   behavior still need `scripts/manual/plugin_mouse_probe.md` in a real attached
   Zellij client.
+
+## 2026-06-03 Final Install And Default Entrypoint Smoke
+
+Automated verification:
+
+```bash
+cargo fmt
+cargo test
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
+scripts/manual/validation_report.sh --self-test
+scripts/manual/release_gate.sh --self-test
+scripts/manual/preflight_validation.sh --dry-run
+./install.sh --dry-run
+./install.sh --from-source --source-dir . --dry-run
+./install.sh --from-source --source-dir .
+nomux --version
+nomux doctor
+nomux sessions
+scripts/manual/plugin_runtime_probe.sh --self-test
+scripts/manual/plugin_layout_probe.sh --self-test
+scripts/manual/interactive_validation.sh --self-test
+NOMUX_PLUGIN_LAYOUT_PROBE_TIMEOUT=2 scripts/manual/plugin_layout_probe.sh --session codex-layout-ready-probe-1591025
+```
+
+Result:
+
+- Overall: Pass for automated code tests, install behavior, source install,
+  plugin artifact installation, non-interactive guards, and bounded PTY startup
+  smoke.
+- Release impact: bare interactive `nomux` now has a sensible default flow:
+  start a new workspace when no sessions exist, attach the single running
+  workspace, show a chooser for multiple/recovery rows, avoid nested Zellij
+  starts, and avoid auto-start when non-interactive or when the backend is
+  unavailable.
+
+Observed:
+
+- Installed command: `/home/os/.cargo/bin/nomux`.
+- Installed version: `nomux 0.1.16`.
+- Installed plugin artifact:
+  `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`.
+- `nomux doctor` found Zellij 0.44.3 and reported
+  `App Shell: mode=auto; plugin artifact found ...; new sessions use clickable
+  app shell`.
+- `nomux sessions` from the installed command reported no NoMux workspaces in
+  this isolated checkout context.
+- PTY smoke with a fake available backend wrote workspace metadata and called
+  Zellij with the generated `simple.kdl` app layout.
+- PTY smoke with a fake failing backend printed `nomux doctor` guidance and
+  created no workspace metadata.
+- The bounded real Zellij layout placement probe completed and cleaned up its
+  throwaway `codex-layout-ready-probe-1591025` session.
+
+Remaining limitation:
+
+- Real attached-terminal validation is still required before marking required
+  dogfood rows as `Pass`. This run did not physically click the plugin menu or
+  prove live mouse delivery, focus return, resize behavior, F10 detach from the
+  plugin host, SSH/nested terminal behavior, or copy/selection behavior in each
+  target terminal.

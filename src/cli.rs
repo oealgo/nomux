@@ -16,7 +16,8 @@ use nomux::{
         panels::{render_help_panel, render_layout_panel, PanelGlyphMode},
         render::{render_action_bar, render_action_bar_with_context, ActionBarContext, GlyphMode},
         session_picker::{
-            SessionPickerAction, SessionPickerFooterMode, SessionPickerRow, SessionPickerTable,
+            parse_lobby_choice, LobbyChoice, SessionPickerAction, SessionPickerFooterMode,
+            SessionPickerRow, SessionPickerTable,
         },
     },
     history::{append_history, read_history, CommandHistoryEntry},
@@ -26,7 +27,7 @@ use nomux::{
         resolve_layout_reference_with_context, ActionSurface, BuiltinLayoutContext,
         BUILTIN_LAYOUTS,
     },
-    metadata::ReconciledState,
+    metadata::{ReconciledState, WorkspaceMetadata},
     paths::NomuxPaths,
     shell::quote_command_arg,
 };
@@ -266,7 +267,13 @@ pub fn run(cli: Cli) -> Result<()> {
     let manager = WorkspaceManager::new(backend.clone(), paths.metadata_dir.clone());
 
     match command {
-        None => run_default(&manager),
+        None => run_default(
+            &paths,
+            config
+                .as_ref()
+                .expect("config is loaded for workspace commands"),
+            &manager,
+        ),
         Some(Command::New {
             layout,
             detach,
@@ -2051,26 +2058,71 @@ fn action_surface_for_config(paths: &NomuxPaths, config: &Config) -> Result<Acti
     )
 }
 
-fn run_default(manager: &WorkspaceManager<ZellijBackend>) -> Result<()> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DefaultRuntimeMode {
+    Interactive,
+    NonInteractive,
+}
+
+fn default_runtime_mode() -> DefaultRuntimeMode {
+    if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
+        DefaultRuntimeMode::Interactive
+    } else {
+        DefaultRuntimeMode::NonInteractive
+    }
+}
+
+fn run_default(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+) -> Result<()> {
+    if std::env::var_os("ZELLIJ").is_some() {
+        println!("You are already inside NoMux/Zellij.");
+        println!("Press F1 for help or F10 to leave a NoMux workspace.");
+        return Ok(());
+    }
+    run_default_with_mode(paths, config, manager, default_runtime_mode())
+}
+
+fn run_default_with_mode(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    mode: DefaultRuntimeMode,
+) -> Result<()> {
     let report = manager.session_report()?;
+    let backend_unavailable = report.backend_warning.is_some();
     print_backend_warning(report.backend_warning.as_deref());
     match default_action_for_sessions(report.sessions) {
-        DefaultAction::Empty => {
+        DefaultAction::StartNew if backend_unavailable => {
             print_start_screen();
             print_first_run_tip();
         }
-        DefaultAction::Attach(name) => {
-            if std::io::stdin().is_terminal() {
+        DefaultAction::StartNew => match mode {
+            DefaultRuntimeMode::Interactive => {
+                let metadata =
+                    create_default_workspace(paths, config, manager, default_workspace_name())?;
+                println!("Started workspace {}", metadata.display_name);
+            }
+            DefaultRuntimeMode::NonInteractive => {
+                print_start_screen();
+                print_first_run_tip();
+            }
+        },
+        DefaultAction::Attach(name) => match mode {
+            DefaultRuntimeMode::Interactive => {
                 let metadata = manager.attach_workspace(Some(&name))?;
                 println!("Attached workspace {}", metadata.display_name);
-            } else {
+            }
+            DefaultRuntimeMode::NonInteractive => {
                 let sessions = manager.sessions()?;
                 print_sessions(&sessions);
                 println!("Attach with: nomux attach {}", quote_command_arg(&name));
             }
-        }
+        },
         DefaultAction::Lobby(sessions) => {
-            print_lobby(&sessions);
+            run_lobby(paths, config, manager, &sessions, mode)?;
         }
     }
     Ok(())
@@ -2088,10 +2140,31 @@ fn default_action_for_sessions(sessions: Vec<WorkspaceSummary>) -> DefaultAction
     }
 
     match normal.as_slice() {
-        [] => DefaultAction::Empty,
+        [] if sessions.is_empty() => DefaultAction::StartNew,
+        [] => DefaultAction::Lobby(sessions),
         [summary] => DefaultAction::Attach(summary.display_name.clone()),
         _ => DefaultAction::Lobby(sessions),
     }
+}
+
+fn create_default_workspace(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    name: String,
+) -> Result<WorkspaceMetadata> {
+    let layout = config.workspace.default_layout.clone();
+    let layout = resolve_layout_reference_with_context(
+        paths,
+        &layout,
+        Some(BuiltinLayoutContext {
+            workspace_name: name.clone(),
+            mouse: config.ui.mouse.clone(),
+        }),
+        action_surface_for_config(paths, config)?,
+    )?;
+    print_first_run_tip();
+    manager.create_workspace_with_action_bar(name, layout, false, config.ui.show_action_bar)
 }
 
 fn print_backend_warning(warning: Option<&str>) {
@@ -2126,10 +2199,16 @@ fn print_start_screen() {
     println!("  nomux doctor");
 }
 
-fn print_lobby(sessions: &[WorkspaceSummary]) {
+fn run_lobby(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    sessions: &[WorkspaceSummary],
+    mode: DefaultRuntimeMode,
+) -> Result<()> {
     if sessions.is_empty() {
         print_start_screen();
-        return;
+        return Ok(());
     }
 
     let current_project = current_project_path_for_lobby();
@@ -2138,20 +2217,98 @@ fn print_lobby(sessions: &[WorkspaceSummary]) {
         current_project.as_deref(),
     );
 
+    match mode {
+        DefaultRuntimeMode::NonInteractive => {
+            print_lobby_commands(&table, sessions);
+            Ok(())
+        }
+        DefaultRuntimeMode::Interactive => {
+            print_lobby_interactive(&table);
+            print!("Enter choice: ");
+            std::io::stdout().flush()?;
+
+            let mut input = String::new();
+            if std::io::stdin().read_line(&mut input)? == 0 {
+                return Ok(());
+            }
+            match parse_lobby_choice(&input, table.rows.len()) {
+                Ok(choice) => run_lobby_choice(paths, config, manager, &table.rows, choice),
+                Err(err) => {
+                    eprintln!("{err}");
+                    eprintln!("Valid choices: Enter, 1-{}, n, d, ?, q", table.rows.len());
+                    Ok(())
+                }
+            }
+        }
+    }
+}
+
+fn print_lobby_commands(table: &SessionPickerTable, sessions: &[WorkspaceSummary]) {
     println!("NoMux Sessions");
     println!("Run one of the shown commands to continue.");
     for row in &table.rows {
         print_lobby_session(row);
     }
-    let footer_mode = if std::io::stdout().is_terminal() {
-        SessionPickerFooterMode::Interactive
-    } else {
-        SessionPickerFooterMode::Commands
-    };
-    for line in SessionPickerTable::footer(footer_mode).lines {
+    for line in SessionPickerTable::footer(SessionPickerFooterMode::Commands).lines {
         println!("{line}");
     }
     print_session_guidance(sessions);
+}
+
+fn print_lobby_interactive(table: &SessionPickerTable) {
+    println!("NoMux Sessions");
+    for (index, row) in table.rows.iter().enumerate() {
+        print_lobby_session_numbered(index + 1, row);
+    }
+    println!("Enter/1 Attach   N New   D Doctor   ? Help   Q Quit");
+}
+
+fn print_lobby_session_numbered(index: usize, row: &SessionPickerRow) {
+    let pane_summary = row.pane_summary.as_deref().unwrap_or("unknown");
+    println!();
+    println!(
+        "[{index}] {}  {}  {}  {}",
+        row.name, row.state_label, row.panes, pane_summary
+    );
+    print_lobby_session_details(row);
+}
+
+fn run_lobby_choice(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    rows: &[SessionPickerRow],
+    choice: LobbyChoice,
+) -> Result<()> {
+    match choice {
+        LobbyChoice::Row(index) => match &rows[index].primary_action {
+            SessionPickerAction::Attach { .. } | SessionPickerAction::Resurrect { .. } => {
+                let metadata = manager.attach_workspace(Some(&rows[index].name))?;
+                println!("Attached workspace {}", metadata.display_name);
+            }
+            SessionPickerAction::Cleanup { .. } => {
+                println!(
+                    "Cleanup requires confirmation: nomux cleanup {} --yes",
+                    quote_command_arg(&rows[index].name)
+                );
+            }
+            SessionPickerAction::InspectBackend { command } => println!("Run: {command}"),
+        },
+        LobbyChoice::New => {
+            let metadata =
+                create_default_workspace(paths, config, manager, default_workspace_name())?;
+            println!("Started workspace {}", metadata.display_name);
+        }
+        LobbyChoice::Doctor => {
+            let report = nomux::commands::doctor::build_report();
+            nomux::commands::doctor::print_report(&report);
+        }
+        LobbyChoice::Help => {
+            print_start_screen();
+        }
+        LobbyChoice::Quit => {}
+    }
+    Ok(())
 }
 
 fn print_lobby_session(row: &SessionPickerRow) {
@@ -2161,6 +2318,10 @@ fn print_lobby_session(row: &SessionPickerRow) {
         "{}  {}  {}  {}",
         row.name, row.state_label, row.panes, pane_summary
     );
+    print_lobby_session_details(row);
+}
+
+fn print_lobby_session_details(row: &SessionPickerRow) {
     if let Some(project_path) = &row.project_path {
         println!("  Project: {project_path}");
     }

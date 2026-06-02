@@ -113,10 +113,10 @@ matrix_cell_text() {
 matrix_result_cells() {
   case "$run_label" in
     "Linux local terminal" | "macOS Terminal.app" | "iTerm2" | "VS Code integrated terminal" | "Basic xterm-compatible terminal")
-      printf 'TODO | TODO | N/A | TODO | TODO | TODO'
+      printf 'TODO | TODO | N/A | TODO | TODO | TODO | TODO | TODO'
       ;;
     *)
-      printf 'TODO | TODO | TODO | TODO | TODO | TODO'
+      printf 'TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO'
       ;;
   esac
 }
@@ -152,11 +152,11 @@ run_self_test() {
   [[ "$(matrix_cell_text ' Linux | `tmux` ')" == 'Linux / `tmux`' ]]
 
   run_label="Linux local terminal"
-  [[ "$(matrix_result_cells)" == "TODO | TODO | N/A | TODO | TODO | TODO" ]]
+  [[ "$(matrix_result_cells)" == "TODO | TODO | N/A | TODO | TODO | TODO | TODO | TODO" ]]
   run_label="iTerm2"
-  [[ "$(matrix_result_cells)" == "TODO | TODO | N/A | TODO | TODO | TODO" ]]
+  [[ "$(matrix_result_cells)" == "TODO | TODO | N/A | TODO | TODO | TODO | TODO | TODO" ]]
   run_label="SSH to Linux host"
-  [[ "$(matrix_result_cells)" == "TODO | TODO | TODO | TODO | TODO | TODO" ]]
+  [[ "$(matrix_result_cells)" == "TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO" ]]
   [[ "$(scope_note)" == *"must record its own SSH/nested reconnect result"* ]]
   run_label="Linux local terminal"
   [[ "$(scope_note)" == *"separate required rows"* ]]
@@ -321,6 +321,12 @@ gate blocks evidence sections that still contain unchecked `- [ ]` items.
 - [ ] Saved command pane opens from an attached workspace.
 - [ ] Pane preset opens from an attached workspace.
 - [ ] Destructive operations explain confirmation and consequences.
+- [ ] App-shell plugin menu opens with keyboard (`Alt+M`) and mouse click when the plugin artifact is installed.
+- [ ] App-shell Session menu can list/switch running or exited sessions, or the failure is recorded with fallback commands.
+- [ ] App-shell Commands menu can show configured commands/saved prompts, or unvalidated actions are clearly hints/fallbacks.
+- [ ] Static fallback strip is used when the plugin artifact is absent and does not look clickable.
+- [ ] One-command install or local source install was verified in this environment.
+- [ ] Installed `nomux --version`, `nomux doctor`, and plugin artifact path were recorded.
 
 Mouse Capability Evidence:
 
@@ -345,6 +351,8 @@ blocking result when evidence is incomplete.
 | Full-screen programs | TODO | TODO pane-program keys tested without NoMux stealing normal input |
 | Small terminal | TODO | TODO narrow terminal display remained legible and detach/reconnect stayed visible |
 | Copy/scrollback | TODO | TODO terminal copy and scrollback fallback were usable |
+| App-shell plugin | TODO | TODO plugin menu opens with keyboard and mouse or fallback is explicitly validated |
+| Install behavior | TODO | TODO one-command install or local source install was verified |
 
 Physical Key Sequence Evidence:
 

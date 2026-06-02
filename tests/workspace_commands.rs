@@ -344,6 +344,35 @@ fn default_action_shows_lobby_for_stale_or_unmanaged_workspaces() {
 }
 
 #[test]
+fn default_action_starts_new_workspace_when_no_sessions_exist() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+
+    assert_eq!(manager.default_action().unwrap(), DefaultAction::StartNew);
+}
+
+#[test]
+fn default_action_uses_lobby_for_recovery_only_rows() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let stale = setup_manager
+        .create_workspace("old".to_string(), "simple".to_string(), true)
+        .unwrap();
+    assert_eq!(stale.display_name, "old");
+
+    let manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+
+    match manager.default_action().unwrap() {
+        DefaultAction::Lobby(rows) => {
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].display_name, "old");
+            assert_eq!(rows[0].state, ReconciledState::StaleMetadata);
+        }
+        other => panic!("expected lobby for stale row, got {other:?}"),
+    }
+}
+
+#[test]
 fn default_action_shows_lobby_when_running_workspace_has_recovery_rows() {
     let temp_dir = tempfile::tempdir().unwrap();
     let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());

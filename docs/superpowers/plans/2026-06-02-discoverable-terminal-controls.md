@@ -4,11 +4,181 @@
 
 **Goal:** Make NoMux controls match the product promise: easy, visible terminal multiplexing for users who do not remember multiplexer shortcuts.
 
-**Architecture:** Keep NoMux keyboard-first because that is the most reliable terminal interface, but make the visible controls understandable, add one-step layout actions for common pane grids, and wire mouse support through Zellij where the terminal/backend can provide it. Do not claim clickable NoMux status-bar buttons until NoMux has a real TUI/plugin/event receiver.
+**Architecture:** Keep NoMux keyboard-first because that is the most reliable terminal interface, but make the visible controls understandable, make bare interactive `nomux` the friendly app entrypoint, add one-step layout actions for common pane grids, and wire mouse support through Zellij where the terminal/backend can provide it. The static fallback strip must not look clickable; clickable menu claims are allowed only for the packaged app-shell plugin after attached Zellij validation proves keyboard and mouse delivery.
 
 **Tech Stack:** Rust CLI, Clap, existing NoMux config model, generated Zellij KDL config, generated built-in Zellij layouts, integration tests with fake Zellij scripts.
 
 ---
+
+## Execution Plan And Checklists
+
+Implement this plan in order. Each task is intended to be a small independent
+work packet with tests, review, and a commit before the next task starts. If
+using subagents, dispatch one task per subagent and review the diff before
+dispatching the next dependent task.
+
+### Execution Order
+
+1. **Phase 1:** make the existing action bar readable.
+2. **Phase 2:** add panels, then make bare `nomux` start/attach/choose
+   sensibly.
+3. **Phase 3:** wire visible help and focus keys.
+4. **Phase 4:** add one-step layout files, keybindings, and CLI action.
+5. **Phase 5:** make mouse config real and discoverable.
+6. **Phase 6:** make pane close visibly dangerous.
+7. **Phase 7:** harden context, parity, recovery, and accessibility.
+8. **Phase 8:** validate in real terminals and update validation records.
+9. **Phase 9:** package, install locally, and update all public docs.
+
+Do not reorder Phase 2 after Phase 3/4. The default entrypoint and chooser are
+part of the main product flow and should be working before polishing in-session
+controls.
+
+### Standard Task Checklist
+
+Run this checklist for every task:
+
+- [ ] Read the task's file list and inspect the current code before editing.
+- [ ] Write or update the named failing test first.
+- [ ] Run the focused failing test and confirm the failure matches the expected
+  reason.
+- [ ] Implement the smallest scoped change that satisfies the test.
+- [ ] Run the task's focused tests.
+- [ ] Run `cargo fmt --check`; if it fails, run `cargo fmt` and rerun the check.
+- [ ] Run the phase-level tests listed in the task.
+- [ ] Inspect `git diff` for unrelated churn, label drift, or overbroad
+  changes.
+- [ ] Commit only the task's files with the task's commit message.
+- [ ] Record anything not verified in the phase review notes before moving on.
+
+### Review Checkpoint Checklist
+
+After every task, the reviewer must check:
+
+- [ ] The diff matches the task scope and does not silently skip required files.
+- [ ] New public labels match bar, help, palette, README, and validation text.
+- [ ] Non-interactive CLI behavior remains script-safe and does not block on
+  stdin.
+- [ ] Interactive-only behavior has either PTY smoke coverage or a manual
+  validation row.
+- [ ] Destructive actions still require confirmation unless the task explicitly
+  says otherwise.
+- [ ] Generated Zellij config remains valid for the installed Zellij version, or
+  the task records the compatibility adjustment.
+
+### Phase Implementation Checklist
+
+Phase 1, action bar clarity:
+
+- [ ] Task 1 replaces abbreviations with clear labels.
+- [ ] Wide, compact, and narrow action bar snapshots pass.
+- [ ] README examples use the exact rendered labels.
+
+Phase 2, panels and friendly startup:
+
+- [ ] Task 2 adds boxed help/layout renderers with Unicode and ASCII modes.
+- [ ] Task 3 changes `DefaultAction::Empty` to `DefaultAction::StartNew`.
+- [ ] Task 3 guards nested Zellij, non-interactive shells, backend failure, and
+  stale/recovery rows.
+- [ ] Task 3 reuses the same default-layout resolution path as `nomux new`.
+- [ ] Task 3a adds a real line-oriented session chooser with numbered rows.
+- [ ] Task 3a proves `Enter`, number, `n`, `d`, `?`, `q`, invalid input, and
+  EOF behavior.
+- [ ] PTY smoke proves both interactive auto-start and backend-failure refusal.
+
+Phase 3, help and focus:
+
+- [ ] Task 4 wires `F1` to readable help.
+- [ ] Task 4 wires Alt+Arrow focus bindings.
+- [ ] `nomux help terminal` documents fallbacks for broken keys.
+
+Phase 4, common layouts:
+
+- [ ] Task 5 materializes quick layout files.
+- [ ] Task 6 exposes `F9` layout help and Alt+1/2/4 layout keys.
+- [ ] Task 7 implements `nomux action layout 2x1|1x2|2x2`.
+- [ ] Real Zellij validation confirms layout application keeps existing panes.
+
+Phase 5, mouse:
+
+- [ ] Task 8 applies `ui.mouse` to generated Zellij `mouse_mode`.
+- [ ] Task 8 wires `F12` toggle where Zellij supports it.
+- [ ] Task 8a explains mouse mode, Shift-copy, click focus, border drag, wheel
+  behavior, and fallbacks.
+- [ ] Mouse-enabled and mouse-disabled workflows are both validated.
+
+Phase 6, safer close:
+
+- [ ] Task 9 changes visible close labels to communicate danger.
+- [ ] CLI close still requires `--yes`.
+- [ ] Help explains pane close can terminate the command in that pane.
+
+Phase 7, product hardening:
+
+- [ ] Task 10 adds context-aware bar rendering without fake live state.
+- [ ] Task 11 enforces key/help/palette/CLI parity.
+- [ ] Task 12 validates recovery, ASCII, no-color, small terminal, SSH, and
+  nested mux paths.
+
+Phase 8, release validation:
+
+- [ ] Task 13 updates manual validation rows and instructions.
+- [ ] `scripts/manual/validation_report.sh --self-test` passes.
+- [ ] `scripts/manual/release_gate.sh --self-test` passes.
+- [ ] Human-attached validation records are filled before any release-ready
+  claim.
+
+Phase 9, install and documentation closure:
+
+- [ ] Task 14 verifies the one-command release install path and source/local
+  install path.
+- [ ] Task 14 installs the final built NoMux on this box.
+- [ ] Task 14 updates README, plugin README, install docs, screenshot, and
+  validation docs so public docs match final behavior.
+- [ ] Task 14 verifies release packaging includes `nomux` and
+  `nomux_app_shell.wasm`.
+- [ ] Task 14 cleans stale test/probe workspaces or records why any remain.
+
+### Subagent Work Packets
+
+Use these packets if implementing with subagents:
+
+| Packet | Task | Can Run In Parallel? | Review Focus |
+| --- | --- | --- | --- |
+| A | Task 1 | No, starts the visible-label baseline. | Label clarity, width behavior, README match. |
+| B | Task 2 | After A. | Panel rendering, ASCII fallback, 80-column fit. |
+| C | Task 3 | After B. | Bare `nomux` startup, nested/non-interactive/backend safety. |
+| D | Task 3a | After C. | Chooser execution, no blocking in non-interactive mode. |
+| E | Task 4 | After B; can start after C if labels are stable. | F1, Alt+Arrow, terminal fallback help. |
+| F | Tasks 5-7 | After E. | Layout file generation, F9/Alt layout keys, CLI parity. |
+| G | Tasks 8-8a | After E; independent of F except shared generated KDL review. | Mouse config, F12, copy/scrollback guidance. |
+| H | Task 9 | After A. | Dangerous close labeling and confirmation behavior. |
+| I | Tasks 10-12 | After C, E, F, G, H. | Context correctness, action parity, recovery/accessibility. |
+| J | Task 13 | Last only. | Manual validation completeness and release gates. |
+| K | Task 14 | After J. | One-command install, local installed binary, public docs, screenshot, release packaging. |
+
+### Completion Checklist
+
+Implementation is complete only when:
+
+- [ ] Every task checkbox in this document is complete.
+- [ ] Every phase definition of done is complete.
+- [ ] `cargo fmt --check` passes.
+- [ ] `cargo test` passes.
+- [ ] Manual validation self-tests pass.
+- [ ] Real attached Zellij validation covers startup, attach, chooser,
+  splitting, layouts, focus, mouse, resize, copy/selection, help, leave, and
+  reconnect.
+- [ ] README describes the final installed behavior accurately.
+- [ ] `plugins/nomux-app-shell/README.md` describes only validated plugin
+  behavior, with unvalidated actions marked as hints/fallbacks.
+- [ ] `install.sh --dry-run`, release packaging tests, and source/local install
+  tests prove a one-command path.
+- [ ] `nomux` is installed on this box from the final built version.
+- [ ] `nomux doctor` from the installed binary passes or reports only known
+  environment prerequisites.
+- [ ] Existing stale probe sessions created during testing are cleaned up or
+  intentionally documented.
 
 ## Current Findings
 
@@ -54,8 +224,9 @@ These principles should guide every control, menu, label, and fallback:
 7. **Visual, not noisy.** Use boxes, grouping, and whitespace for menus/help,
    but keep the persistent bar compact enough that it does not steal the user's
    workspace.
-8. **Do not fake interactivity.** Do not make text look clickable until NoMux has
-   an event receiver that can actually handle clicks.
+8. **Do not fake interactivity.** Static fallback text must not look clickable.
+   Clickable menu claims belong only to the app-shell plugin after validation
+   proves it receives keyboard and mouse events in an attached Zellij client.
 
 ## Visual Design Decision
 
@@ -124,16 +295,19 @@ Supported:
 - Treat mouse as a convenience layer, never as the only way to reach a core
   operation.
 
-Not supported in this phase:
+Not supported by the static fallback strip:
 
-- Clickable NoMux action-bar text. The current bar is static terminal output in a pane; it does not receive mouse click events.
-- A mouse-driven command palette. That requires a Zellij plugin, a persistent TUI pane, or another event receiver.
+- Clickable NoMux action-bar text. The fallback bar is static terminal output in
+  a pane; it does not receive mouse click events.
+- A mouse-driven command palette in fallback mode. The packaged app-shell plugin
+  is the clickable/menu path and must be validated separately before public
+  docs claim mouse-driven behavior.
 - Live detection of per-client mouse capture state. `F12` can toggle it, but
   NoMux should not claim the current runtime state until a future backend API or
   event receiver can report it.
 - Right-click context menus, double-click actions, drag-and-drop pane movement,
-  or clickable tab/pane labels. These require a real event receiver and would be
-  misleading if described as supported by static terminal output.
+  or clickable tab/pane labels in fallback mode. These would be misleading if
+  described as supported by static terminal output.
 
 References:
 
@@ -154,9 +328,10 @@ constraints are now part of the implementation contract:
   `Alt+2`, and `Alt+4`, plus CLI commands such as `nomux action layout 2x2`.
 - `nomux action layout <shape>` must be implemented before help, palette, or
   validation can claim that CLI fallback exists.
-- Mouse mode should be implemented only through Zellij `mouse_mode` and
-  documented terminal behavior. Clickable NoMux action labels remain out of
-  scope until a Zellij plugin or persistent TUI event receiver exists.
+- Mouse mode should be implemented through Zellij `mouse_mode` and documented
+  terminal behavior. Static fallback labels remain non-clickable; app-shell
+  plugin clickability must be validated before README/install text presents it
+  as the normal UI.
 - Mouse help must distinguish supported native behavior from unsupported NoMux
   UI behavior: click pane to focus, drag pane borders to resize when supported,
   wheel behavior varies by terminal/application, and NoMux labels are not
@@ -175,18 +350,68 @@ constraints are now part of the implementation contract:
 
 ### Starting Or Reconnecting
 
-`nomux` remains the entry point:
+NoMux has two modes:
+
+- **Command mode** remains explicit and scriptable: `nomux new`, `nomux
+  attach`, `nomux sessions`, `nomux cleanup`, `nomux doctor`, and named
+  templates such as `nomux start monitor --detach`.
+- **Bare interactive `nomux`** is the friendly app entrypoint. It should do the
+  sensible thing without making the user remember a second command.
+
+Bare `nomux` flow:
+
+1. **Already inside a NoMux/Zellij workspace:** do not start a nested
+   workspace. Show a compact reminder: `You are already inside NoMux. Press F1
+   for help or F10 to leave.`
+2. **No running, exited, stale, or unmanaged sessions:** start a new workspace
+   immediately using the same config/default-layout path as `nomux new`. Name
+   it from the current directory via the existing default-name logic; if that
+   name already exists, choose a numbered suffix rather than overwriting
+   metadata.
+3. **Exactly one running NoMux workspace:** attach to it immediately.
+4. **Multiple running workspaces:** show the session chooser.
+5. **Only exited/stale/unmanaged rows:** show the session chooser rather than
+   auto-starting, so users can recover or clean up intentionally. "Recent" is
+   not a fake state; it is sort/display metadata based on reliable
+   `last_used_at`.
+6. **Backend unavailable:** do not auto-start blindly. Show the backend warning
+   and `nomux doctor` guidance.
+7. **Non-interactive stdin/stdout:** never auto-start or attach. Print stable
+   text/JSON session information and explicit commands so scripts are safe.
+
+Multiple-session chooser:
 
 ```text
-NoMux workspaces
-dev       running  4 panes  editor, server, tests, actions
-monitor   running  2 panes  logs, actions
+NoMux Sessions
 
-Attach: nomux attach dev
-New:    nomux new app
+[1] nomux     running   current project   4 panes   last used now
+[2] os        running   /home/os          2 panes   12 min ago
+[3] monitor   exited    can restore       2 panes   yesterday
+[4] old-test  stale     cleanup needed    2 panes   3 days ago
+
+Enter/1 Attach   2-4 Choose   N New   D Doctor   ? Help
 ```
 
-First run, with no workspaces, should be onboarding rather than an empty table:
+The chooser should be line-oriented rather than a full-screen TUI in this
+phase. It should work in ordinary terminals without raw mode: print rows, read
+one line, then attach/start/doctor/help based on `Enter`, a number, or a short
+letter command. This gives a real easy path without adding terminal-mode
+complexity.
+
+Chooser safety rules:
+
+- `Enter` attaches/resurrects row 1 only when at least one row exists.
+- `n` starts a new workspace using the same config/default-layout path as bare
+  auto-start.
+- `d` runs the same doctor report as `nomux doctor`.
+- `?` prints concise help and exits without side effects.
+- `q`, EOF, or an empty row set exits without side effects.
+- Invalid input prints the valid choices and exits without side effects.
+- Cleanup remains command-only unless a future task adds explicit confirmation;
+  a single keypress must not delete metadata.
+
+When NoMux cannot start interactively, the help/onboarding copy remains useful
+as a fallback, not as the normal empty-state experience:
 
 ```text
 NoMux keeps terminal workspaces running.
@@ -383,11 +608,23 @@ The visual language must work without color, Unicode, or a wide terminal:
 - Modify `src/cli.rs`: pass loaded config into Zellij config materialization, add `nomux action layout`, improve help topics.
 - Modify `src/config.rs`: no schema expansion is planned; use the existing `mouse` and `unicode` settings.
 - Modify `README.md`: update controls, layout, and mouse sections.
+- Modify `plugins/nomux-app-shell/README.md`: keep plugin behavior and
+  validation claims aligned with the packaged app shell.
+- Modify `install.sh`: verify one-command release install and add local
+  checkout/source install support when needed.
+- Modify `.github/workflows/release.yml`: keep release archives aligned with
+  README install claims.
+- Modify `docs/assets/nomux-screenshot.svg`: keep the GitHub landing-page
+  screenshot faithful to final visible behavior.
+- Modify `docs/dogfood-matrix.md` and `docs/validation-log.md`: record final
+  validation/install evidence.
 - Modify `tests/control_executor.rs`: unit-test bar rendering and action behavior.
 - Create `tests/control_panels.rs`: unit-test boxed panel rendering, ASCII fallback, and width constraints.
 - Modify `tests/layout_resolution.rs`: test generated KDL for new keys, mouse settings, and layout files.
 - Modify `tests/cli_smoke.rs`: test help output, action bar output, and new action CLI.
 - Modify `tests/config_state.rs`: only update if config parsing expectations change; otherwise leave it untouched.
+- Modify `tests/manual_validation_scripts.rs`: test install/release/documentation
+  guardrails.
 
 ## Cross-Cutting Implementation Rules
 
@@ -429,20 +666,26 @@ Run this checklist after each phase:
 Run this checklist before a release-ready claim:
 
 - [ ] `cargo test`
+- [ ] `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml`
 - [ ] `scripts/manual/preflight_validation.sh`
 - [ ] `scripts/manual/validation_report.sh --self-test`
 - [ ] `scripts/manual/release_gate.sh --self-test`
+- [ ] `./install.sh --dry-run`
+- [ ] `./install.sh --from-source --source-dir . --dry-run`
+- [ ] Final `./install.sh --from-source --source-dir .` has installed NoMux on
+  this box.
 - [ ] Human-attached validation rows are filled for local terminal, SSH, nested
-  mux, F-keys, Alt+Arrow, mouse, copy/scrollback, ASCII, no-color, small
-  terminal, CLI fallback parity, and recovery guidance.
+  mux, F-keys, Alt+Arrow, app-shell plugin menu, mouse, copy/scrollback, ASCII,
+  no-color, small terminal, CLI fallback parity, install behavior, and recovery
+  guidance.
 
 ## Known Deferrals
 
-These are intentionally out of scope for this plan:
+These are intentionally out of scope for the static fallback strip:
 
-- Clickable NoMux status-bar buttons.
-- Mouse-driven NoMux command palette.
-- True interactive `F9` menu that captures `1`, `2`, `4`, or clicks.
+- Clickable fallback status-bar buttons.
+- Mouse-driven fallback command palette.
+- True interactive fallback `F9` menu that captures `1`, `2`, `4`, or clicks.
 - Undo for arbitrary terminal commands.
 - `nomux pane reopen-last`; this plan only improves recovery guidance through
   existing saved-command history.
@@ -460,6 +703,7 @@ These are intentionally out of scope for this plan:
 | Pane count shown in the bar becomes stale. | Users mistrust the UI. | Only show pane count from explicit input or metadata; omit it when unknown. |
 | Close-pane remains immediately destructive through direct Zellij keybinding. | Users may terminate work accidentally. | Mark it visually as dangerous now; track plugin/TUI confirmation as a future project. |
 | Quick layout override disrupts existing panes unexpectedly. | Applying layouts feels unsafe. | Use `retain_existing_terminal_panes true` and `apply_only_to_active_tab true`; validate with real panes before release-ready claims. |
+| Bare `nomux` auto-start creates duplicate or nested workspaces. | The easy default becomes surprising and messy. | Guard `ZELLIJ`/nested contexts, route stale/recovery rows to the chooser, and use numbered suffixes only for true normal-name collisions. |
 
 ## Definition Of Done By Phase
 
@@ -473,7 +717,21 @@ Phase 2 is complete when:
 
 - [ ] Help and layout panels have Unicode and ASCII renderers.
 - [ ] Boxed panels fit in 80 columns.
-- [ ] Empty-state onboarding tells users how to start, leave, and return.
+- [ ] Bare interactive `nomux` inside an existing Zellij client does not start
+  a nested workspace.
+- [ ] Bare interactive `nomux` starts a new workspace when no sessions exist.
+- [ ] Bare interactive `nomux` does not auto-start when the Zellij backend is
+  unavailable; it shows the backend warning and doctor guidance instead.
+- [ ] Bare non-interactive `nomux` keeps stable onboarding/session output and
+  does not auto-start a workspace.
+- [ ] The session chooser handles multiple running, exited, stale, unmanaged,
+  and project-matching rows with explicit next actions.
+- [ ] Interactive session chooser accepts `Enter`, row numbers, `n`, `d`, `?`,
+  and `q` without requiring raw terminal mode.
+- [ ] Invalid chooser input, EOF, and empty row sets exit without side effects.
+- [ ] PTY smoke checks prove interactive bare `nomux` starts or attaches when
+  the backend is available, and refuses to auto-start when the backend is
+  unavailable.
 
 Phase 3 is complete when:
 
@@ -522,6 +780,19 @@ Phase 8 is complete when:
   fallback parity, and recovery guidance.
 - [ ] `scripts/manual/validation_report.sh --self-test` passes.
 - [ ] `scripts/manual/release_gate.sh --self-test` passes.
+
+Phase 9 is complete when:
+
+- [ ] `install.sh --dry-run` shows the one-command release install path.
+- [ ] Local source install works from this checkout without requiring a GitHub
+  release.
+- [ ] Release packaging contains `nomux`, `nomux_app_shell.wasm`, and `README.md`
+  for every supported target.
+- [ ] The installed `nomux` on this box is the final built version.
+- [ ] README, plugin README, install docs, screenshot, dogfood matrix, and
+  validation log match the final installed behavior.
+- [ ] Stale probe sessions/metadata from implementation are cleaned up or
+  documented.
 
 ---
 
@@ -606,7 +877,7 @@ git commit -m "docs: clarify visible workspace controls"
 
 ---
 
-## Phase 2: Add Visual Panels And Onboarding
+## Phase 2: Add Visual Panels And The Friendly Default Entrypoint
 
 ### Task 2: Add Boxed Help And Layout Panel Renderers
 
@@ -783,79 +1054,742 @@ git add src/control/panels.rs src/control/mod.rs tests/control_panels.rs
 git commit -m "feat: render boxed control panels"
 ```
 
-### Task 3: Add First-Run Onboarding Copy
+### Task 3: Make Bare `nomux` The Friendly Entrypoint
 
 **Files:**
 - Modify: `src/cli.rs`
+- Modify: `src/commands/workspace.rs`
 - Test: `tests/cli_smoke.rs`
+- Test: `tests/workspace_commands.rs`
 - Docs: `README.md`
 
-- [ ] **Step 1: Write failing first-run test**
+- [ ] **Step 1: Write failing default-action tests**
 
-Update `tests/cli_smoke.rs::default_command_lists_single_running_workspace_when_not_a_terminal` or add a focused test for no sessions:
+Update `tests/workspace_commands.rs` with focused tests for the product
+decision:
 
 ```rust
 #[test]
-fn default_empty_state_shows_onboarding_workflow() {
-    let home = tempfile::tempdir().unwrap();
-    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+fn default_action_starts_new_workspace_when_no_sessions_exist() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
 
-    let mut cmd = Command::cargo_bin("nomux").unwrap();
-    cmd.env("NOMUX_HOME", home.path())
-        .env("PATH", fake_zellij.path())
-        .assert()
-        .success()
-        .stdout(contains("NoMux keeps terminal workspaces running"))
-        .stdout(contains("Start:"))
-        .stdout(contains("nomux new dev"))
-        .stdout(contains("Later:"))
-        .stdout(contains("F1 Help"))
-        .stdout(contains("F9 Layouts"))
-        .stdout(contains("F10 Leave"));
+    assert_eq!(
+        manager.default_action().unwrap(),
+        DefaultAction::StartNew
+    );
+}
+
+#[test]
+fn default_action_uses_lobby_for_recovery_only_rows() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let stale = setup_manager
+        .create_workspace("old".to_string(), "simple".to_string(), true)
+        .unwrap();
+    assert_eq!(stale.display_name, "old");
+
+    let manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+
+    match manager.default_action().unwrap() {
+        DefaultAction::Lobby(rows) => {
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].display_name, "old");
+            assert_eq!(rows[0].state, ReconciledState::StaleMetadata);
+        }
+        other => panic!("expected lobby for stale row, got {other:?}"),
+    }
 }
 ```
 
 Run:
 
 ```bash
-cargo test --test cli_smoke default_empty_state_shows_onboarding_workflow
+cargo test --test workspace_commands default_action_starts_new_workspace_when_no_sessions_exist
+cargo test --test workspace_commands default_action_uses_lobby_for_recovery_only_rows
 ```
 
-Expected: fails because the current start screen does not include this copy.
+Expected: the first test fails because the current empty action is
+`DefaultAction::Empty`.
 
-- [ ] **Step 2: Update start screen**
+- [ ] **Step 2: Add the new default action**
 
-Modify `src/cli.rs::print_start_screen` to include:
+Modify `src/commands/workspace.rs`:
 
 ```rust
-println!("NoMux keeps terminal workspaces running.");
-println!();
-println!("Start:");
-println!("  nomux new dev");
-println!();
-println!("Later:");
-println!("  nomux");
-println!("  nomux attach dev");
-println!();
-println!("Inside a workspace:");
-println!("  F1 Help    F9 Layouts    F10 Leave");
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DefaultAction {
+    StartNew,
+    Attach(String),
+    Lobby(Vec<WorkspaceSummary>),
+}
 ```
 
-Keep any existing useful creation commands below this onboarding block.
+Then update `default_action_for`:
 
-- [ ] **Step 3: Run focused test**
+```rust
+match normal.as_slice() {
+    [] if sessions.is_empty() => DefaultAction::StartNew,
+    [] => DefaultAction::Lobby(sessions),
+    [summary] => DefaultAction::Attach(summary.display_name.clone()),
+    _ => DefaultAction::Lobby(sessions),
+}
+```
+
+Keep the existing earlier guard that sends mixed normal/recovery rows to the
+lobby.
+
+- [ ] **Step 3: Add a testable runtime-mode seam**
+
+Modify `src/cli.rs` so production still uses real terminal detection, but tests
+can cover behavior without opening a PTY. Also pass the loaded paths/config into
+the default path so auto-start uses the same default layout and app-shell
+resolution as `nomux new`:
+
+First update `src/cli.rs::default_action_for_sessions` to match the new
+workspace-level behavior:
+
+```rust
+fn default_action_for_sessions(sessions: Vec<WorkspaceSummary>) -> DefaultAction {
+    let normal: Vec<_> = sessions
+        .iter()
+        .filter(|summary| summary.state == ReconciledState::Normal)
+        .cloned()
+        .collect();
+
+    if normal.len() != sessions.len() && !sessions.is_empty() {
+        return DefaultAction::Lobby(sessions);
+    }
+
+    match normal.as_slice() {
+        [] if sessions.is_empty() => DefaultAction::StartNew,
+        [] => DefaultAction::Lobby(sessions),
+        [summary] => DefaultAction::Attach(summary.display_name.clone()),
+        _ => DefaultAction::Lobby(sessions),
+    }
+}
+```
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DefaultRuntimeMode {
+    Interactive,
+    NonInteractive,
+}
+
+fn default_runtime_mode() -> DefaultRuntimeMode {
+    if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
+        DefaultRuntimeMode::Interactive
+    } else {
+        DefaultRuntimeMode::NonInteractive
+    }
+}
+```
+
+Then split the current default path:
+
+```rust
+fn run_default(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+) -> Result<()> {
+    if std::env::var_os("ZELLIJ").is_some() {
+        println!("You are already inside NoMux/Zellij.");
+        println!("Press F1 for help or F10 to leave a NoMux workspace.");
+        return Ok(());
+    }
+    run_default_with_mode(paths, config, manager, default_runtime_mode())
+}
+
+fn run_default_with_mode(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    mode: DefaultRuntimeMode,
+) -> Result<()> {
+    let report = manager.session_report()?;
+    let backend_unavailable = report.backend_warning.is_some();
+    print_backend_warning(report.backend_warning.as_deref());
+    match default_action_for_sessions(report.sessions) {
+        DefaultAction::StartNew if backend_unavailable => {
+            print_start_screen();
+            print_first_run_tip();
+        }
+        DefaultAction::StartNew => match mode {
+            DefaultRuntimeMode::Interactive => {
+                let metadata =
+                    create_default_workspace(paths, config, manager, default_workspace_name())?;
+                println!("Started workspace {}", metadata.display_name);
+            }
+            DefaultRuntimeMode::NonInteractive => {
+                print_start_screen();
+                print_first_run_tip();
+            }
+        },
+        DefaultAction::Attach(name) => match mode {
+            DefaultRuntimeMode::Interactive => {
+                let metadata = manager.attach_workspace(Some(&name))?;
+                println!("Attached workspace {}", metadata.display_name);
+            }
+            DefaultRuntimeMode::NonInteractive => {
+                let sessions = manager.sessions()?;
+                print_sessions(&sessions);
+                println!("Attach with: nomux attach {}", quote_command_arg(&name));
+            }
+        },
+        DefaultAction::Lobby(sessions) => {
+            print_lobby(&sessions);
+        }
+    }
+    Ok(())
+}
+```
+
+Add a helper that extracts the existing `Command::New` default-layout
+resolution instead of duplicating or hardcoding layout names:
+
+```rust
+fn create_default_workspace(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    name: String,
+) -> Result<WorkspaceMetadata> {
+    let layout = config.workspace.default_layout.clone();
+    let layout = resolve_layout_reference_with_context(
+        paths,
+        &layout,
+        Some(BuiltinLayoutContext {
+            workspace_name: name.clone(),
+            mouse: config.ui.mouse.clone(),
+        }),
+        action_surface_for_config(paths, config)?,
+    )?;
+    print_first_run_tip();
+    manager.create_workspace_with_action_bar(
+        name,
+        layout,
+        false,
+        config.ui.show_action_bar,
+    )
+}
+```
+
+Then update `match command { None => ... }`:
+
+```rust
+None => run_default(
+    &paths,
+    config
+        .as_ref()
+        .expect("config is loaded for workspace commands"),
+    &manager,
+),
+```
+
+If `create_default_workspace` rejects the default name because stale metadata
+exists, the final implementation must not overwrite it. The preferred behavior
+is already covered by `DefaultAction::Lobby` when recovery rows exist. Use a
+numbered suffix helper only for true normal-name collisions.
+
+- [ ] **Step 4: Write CLI tests for non-interactive safety**
+
+Add a nested-context regression test:
+
+```rust
+#[test]
+fn default_inside_zellij_does_not_start_nested_workspace() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "1")
+        .assert()
+        .success()
+        .stdout(contains("already inside NoMux/Zellij"))
+        .stdout(contains("F1"))
+        .stdout(contains("F10"));
+
+    let sessions = std::fs::read_dir(home.path().join("workspaces"));
+    assert!(sessions.is_err(), "nested nomux must not create metadata");
+}
+```
+
+Keep this no-session non-interactive behavior:
+
+```rust
+#[test]
+fn default_non_interactive_empty_state_shows_onboarding_without_starting() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env_remove("ZELLIJ")
+        .env_remove("ZELLIJ_SESSION_NAME")
+        .assert()
+        .success()
+        .stdout(contains("NoMux keeps terminal workspaces running"))
+        .stdout(contains("Start:"))
+        .stdout(contains("nomux new dev"))
+        .stdout(contains("Later:"));
+
+    let sessions = std::fs::read_dir(home.path().join("workspaces"));
+    assert!(sessions.is_err(), "non-interactive nomux must not create metadata");
+}
+```
+
+Run:
 
 ```bash
-cargo test --test cli_smoke default_empty_state_shows_onboarding_workflow
+cargo test --test cli_smoke default_non_interactive_empty_state_shows_onboarding_without_starting
+```
+
+Expected: pass once `DefaultAction::StartNew` is guarded by
+`DefaultRuntimeMode::NonInteractive`.
+
+Add a backend-unavailable regression test next to the fake-Zellij helpers in
+`tests/cli_smoke.rs`. The helper should write a fake `zellij` executable whose
+`list-sessions` command exits non-zero:
+
+```rust
+#[test]
+fn default_backend_unavailable_does_not_autostart_workspace() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_list_error("zellij unavailable");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env_remove("ZELLIJ")
+        .env_remove("ZELLIJ_SESSION_NAME")
+        .assert()
+        .success()
+        .stderr(contains("Backend warning"))
+        .stderr(contains("nomux doctor"))
+        .stdout(contains("NoMux keeps terminal workspaces running"));
+
+    let sessions = std::fs::read_dir(home.path().join("workspaces"));
+    assert!(
+        sessions.is_err(),
+        "backend failure must not create workspace metadata"
+    );
+}
+```
+
+Add this helper beside `fake_zellij_dir_with_log`:
+
+```rust
+fn fake_zellij_dir_with_list_error(message: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("zellij");
+    std::fs::write(
+        &script,
+        format!(
+            r#"#!/bin/sh
+if [ "$1" = "--config" ]; then
+  shift 2
+fi
+if [ "$1" = "list-sessions" ]; then
+  echo "{message}" >&2
+  exit 1
+fi
+exit 0
+"#
+        ),
+    )
+    .unwrap();
+    make_executable(&script);
+    dir
+}
+```
+
+- [ ] **Step 5: Write CLI test for existing single-session attach fallback**
+
+Keep non-interactive single-session output command-oriented:
+
+```bash
+cargo test --test cli_smoke default_command_quotes_single_workspace_attach_command
+```
+
+Expected: pass and continue to print `Attach with: nomux attach <name>` rather
+than attaching when stdin/stdout are not terminals.
+
+- [ ] **Step 6: Update README and plan-facing copy**
+
+Update README so the user-facing first command is:
+
+```text
+nomux
+```
+
+Then describe command mode directly below:
+
+```text
+Use explicit commands when you want exact control:
+  nomux new [name]
+  nomux attach [name]
+  nomux sessions
+  nomux doctor
+```
+
+Do not make the README imply users must learn `nomux new dev` before trying
+NoMux.
+
+- [ ] **Step 7: Run focused tests**
+
+```bash
+cargo test --test workspace_commands default_action_starts_new_workspace_when_no_sessions_exist
+cargo test --test workspace_commands default_action_uses_lobby_for_recovery_only_rows
+cargo test --test cli_smoke default_inside_zellij_does_not_start_nested_workspace
+cargo test --test cli_smoke default_non_interactive_empty_state_shows_onboarding_without_starting
+cargo test --test cli_smoke default_backend_unavailable_does_not_autostart_workspace
+cargo test --test cli_smoke default_command_quotes_single_workspace_attach_command
 ```
 
 Expected: pass.
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 8: Commit**
 
 ```bash
-git add src/cli.rs tests/cli_smoke.rs README.md
-git commit -m "docs: add first-run workspace onboarding"
+git add src/cli.rs src/commands/workspace.rs tests/cli_smoke.rs tests/workspace_commands.rs README.md
+git commit -m "feat: make bare nomux start or reconnect"
+```
+
+### Task 3a: Add A Real Line-Oriented Session Chooser
+
+**Files:**
+- Modify: `src/cli.rs`
+- Modify: `src/control/session_picker.rs`
+- Test: `tests/session_picker.rs`
+- Test: `tests/cli_smoke.rs`
+
+- [ ] **Step 1: Write parser tests for chooser input**
+
+Add to `tests/session_picker.rs`:
+
+```rust
+#[test]
+fn chooser_input_parses_default_numbers_and_commands() {
+    assert_eq!(parse_lobby_choice("", 4).unwrap(), LobbyChoice::Row(0));
+    assert_eq!(parse_lobby_choice("1", 4).unwrap(), LobbyChoice::Row(0));
+    assert_eq!(parse_lobby_choice("4", 4).unwrap(), LobbyChoice::Row(3));
+    assert_eq!(parse_lobby_choice("n", 4).unwrap(), LobbyChoice::New);
+    assert_eq!(parse_lobby_choice("D", 4).unwrap(), LobbyChoice::Doctor);
+    assert_eq!(parse_lobby_choice("?", 4).unwrap(), LobbyChoice::Help);
+    assert_eq!(parse_lobby_choice("q", 4).unwrap(), LobbyChoice::Quit);
+}
+
+#[test]
+fn chooser_input_rejects_out_of_range_rows() {
+    let error = parse_lobby_choice("5", 4).unwrap_err().to_string();
+    assert!(error.contains("choose 1-4"));
+}
+
+#[test]
+fn chooser_input_rejects_empty_default_without_rows() {
+    let error = parse_lobby_choice("", 0).unwrap_err().to_string();
+    assert!(error.contains("no sessions"));
+}
+```
+
+Run:
+
+```bash
+cargo test --test session_picker chooser_input_parses_default_numbers_and_commands
+cargo test --test session_picker chooser_input_rejects_out_of_range_rows
+```
+
+Expected: fail because `LobbyChoice` and `parse_lobby_choice` do not exist.
+
+- [ ] **Step 2: Implement the parser**
+
+Add to `src/control/session_picker.rs`:
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LobbyChoice {
+    Row(usize),
+    New,
+    Doctor,
+    Help,
+    Quit,
+}
+
+pub fn parse_lobby_choice(input: &str, row_count: usize) -> anyhow::Result<LobbyChoice> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        if row_count == 0 {
+            anyhow::bail!("no sessions to choose");
+        }
+        return Ok(LobbyChoice::Row(0));
+    }
+    match trimmed.to_ascii_lowercase().as_str() {
+        "n" => Ok(LobbyChoice::New),
+        "d" => Ok(LobbyChoice::Doctor),
+        "?" | "h" | "help" => Ok(LobbyChoice::Help),
+        "q" | "quit" | "esc" => Ok(LobbyChoice::Quit),
+        value => {
+            let number: usize = value
+                .parse()
+                .map_err(|_| anyhow::anyhow!("unknown choice '{trimmed}'"))?;
+            if number == 0 || number > row_count {
+                anyhow::bail!("choose 1-{row_count}, Enter, n, d, ?, or q");
+            }
+            Ok(LobbyChoice::Row(number - 1))
+        }
+    }
+}
+```
+
+Update the `src/cli.rs` session-picker import to include the parser and choice
+type:
+
+```rust
+session_picker::{
+    parse_lobby_choice, LobbyChoice, SessionPickerAction, SessionPickerFooterMode,
+    SessionPickerRow, SessionPickerTable,
+},
+```
+
+- [ ] **Step 3: Render numbered rows and prompt only for interactive output**
+
+Replace the `DefaultAction::Lobby` arm in `run_default_with_mode` so
+interactive lobbies execute a choice instead of only printing commands:
+
+```rust
+DefaultAction::Lobby(sessions) => {
+    run_lobby(paths, config, manager, &sessions, mode)?;
+}
+```
+
+Add `run_lobby` in `src/cli.rs`:
+
+```rust
+fn run_lobby(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    sessions: &[WorkspaceSummary],
+    mode: DefaultRuntimeMode,
+) -> Result<()> {
+    if sessions.is_empty() {
+        print_start_screen();
+        return Ok(());
+    }
+
+    let current_project = current_project_path_for_lobby();
+    let table = SessionPickerTable::from_summaries_for_project(
+        sessions.to_vec(),
+        current_project.as_deref(),
+    );
+
+    match mode {
+        DefaultRuntimeMode::NonInteractive => {
+            print_lobby_commands(&table, sessions);
+            Ok(())
+        }
+        DefaultRuntimeMode::Interactive => {
+            print_lobby_interactive(&table);
+            print!("Enter choice: ");
+            std::io::stdout().flush()?;
+
+            let mut input = String::new();
+            if std::io::stdin().read_line(&mut input)? == 0 {
+                return Ok(());
+            }
+            match parse_lobby_choice(&input, table.rows.len()) {
+                Ok(choice) => run_lobby_choice(paths, config, manager, &table.rows, choice),
+                Err(err) => {
+                    eprintln!("{err}");
+                    eprintln!("Valid choices: Enter, 1-{}, n, d, ?, q", table.rows.len());
+                    Ok(())
+                }
+            }
+        }
+    }
+}
+```
+
+Split the existing print-only behavior into small helpers:
+
+```rust
+fn print_lobby_interactive(table: &SessionPickerTable) {
+    println!("NoMux Sessions");
+    for (index, row) in table.rows.iter().enumerate() {
+        print_lobby_session_numbered(index + 1, row);
+    }
+    println!("Enter/1 Attach   N New   D Doctor   ? Help   Q Quit");
+}
+
+fn print_lobby_commands(table: &SessionPickerTable, sessions: &[WorkspaceSummary]) {
+    println!("NoMux Sessions");
+    println!("Run one of the shown commands to continue.");
+    for row in &table.rows {
+        print_lobby_session(row);
+    }
+    for line in SessionPickerTable::footer(SessionPickerFooterMode::Commands).lines {
+        println!("{line}");
+    }
+    print_session_guidance(sessions);
+}
+```
+
+Add a numbered-row printer that preserves the current row text but prefixes the
+stable chooser number:
+
+```rust
+fn print_lobby_session_numbered(index: usize, row: &SessionPickerRow) {
+    print!("[{index}] ");
+    print_lobby_session(row);
+}
+```
+
+Interactive output must show numbered rows and this prompt:
+
+```text
+Enter choice:
+```
+
+Non-interactive output must keep command lines and must not block reading stdin.
+If reading the interactive line returns EOF, treat it as `LobbyChoice::Quit`.
+
+- [ ] **Step 4: Dispatch row choices through existing primary actions**
+
+In `src/cli.rs`, add a helper that maps the selected row to the row's existing
+primary action:
+
+```rust
+fn run_lobby_choice(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    rows: &[SessionPickerRow],
+    choice: LobbyChoice,
+) -> Result<()> {
+    match choice {
+        LobbyChoice::Row(index) => match &rows[index].primary_action {
+            SessionPickerAction::Attach { .. } | SessionPickerAction::Resurrect { .. } => {
+                let metadata = manager.attach_workspace(Some(&rows[index].name))?;
+                println!("Attached workspace {}", metadata.display_name);
+            }
+            SessionPickerAction::Cleanup { .. } => {
+                println!(
+                    "Cleanup requires confirmation: nomux cleanup {} --yes",
+                    quote_command_arg(&rows[index].name)
+                );
+            }
+            SessionPickerAction::InspectBackend { command } => println!("Run: {command}"),
+        },
+        LobbyChoice::New => {
+            let metadata =
+                create_default_workspace(paths, config, manager, default_workspace_name())?;
+            println!("Started workspace {}", metadata.display_name);
+        }
+        LobbyChoice::Doctor => {
+            let report = nomux::commands::doctor::build_report();
+            nomux::commands::doctor::print_report(&report);
+        }
+        LobbyChoice::Help => {
+            print_start_screen();
+        }
+        LobbyChoice::Quit => {}
+    }
+    Ok(())
+}
+```
+
+Keep cleanup destructive actions command-only in this phase; do not delete
+metadata from a single unconfirmed keypress.
+
+If `LobbyChoice::New` fails because the default name already exists, print the
+exact explicit command the user can run with a custom name:
+
+```rust
+println!("Workspace name is already in use. Start with: nomux new <name>");
+```
+
+- [ ] **Step 5: Add non-interactive regression test**
+
+Add a `tests/cli_smoke.rs` test that creates two workspaces, runs bare `nomux`
+through `assert_cmd`, and asserts output includes commands but the process does
+not wait for input:
+
+```rust
+.stdout(contains("NoMux Sessions"))
+.stdout(contains("Attach: nomux attach"))
+.stdout(contains("New: nomux new"))
+```
+
+- [ ] **Step 6: Add PTY smoke coverage for interactive default behavior**
+
+Add a manual script or focused test helper that runs bare `nomux` under a PTY
+with fake Zellij on `PATH`. Use the existing fake-Zellij pattern from
+`tests/cli_smoke.rs` and the system `script` command when available:
+
+```bash
+script -qfec 'env -u ZELLIJ -u ZELLIJ_SESSION_NAME NOMUX_HOME="$tmp_home" PATH="$fake_zellij_dir:$PATH" nomux' /dev/null
+```
+
+Expected evidence:
+
+- the output contains `Started workspace`,
+- fake Zellij log contains an attach/create command,
+- one workspace metadata file exists under `$NOMUX_HOME/workspaces`,
+- the output does not contain the passive onboarding-only `Start:` block.
+
+Add the matching backend-failure PTY smoke with a fake `zellij` that exits
+non-zero for `list-sessions` after shifting any leading `--config <path>` args:
+
+```bash
+tmp_home="$(mktemp -d)"
+fake_zellij_dir="$(mktemp -d)"
+cat > "$fake_zellij_dir/zellij" <<'SH'
+#!/bin/sh
+if [ "$1" = "--config" ]; then
+  shift 2
+fi
+if [ "$1" = "list-sessions" ]; then
+  echo "zellij unavailable" >&2
+  exit 1
+fi
+exit 0
+SH
+chmod +x "$fake_zellij_dir/zellij"
+script -qfec 'env -u ZELLIJ -u ZELLIJ_SESSION_NAME NOMUX_HOME="'"$tmp_home"'" PATH="'"$fake_zellij_dir"':$PATH" nomux' /dev/null
+test ! -d "$tmp_home/workspaces"
+```
+
+Expected evidence:
+
+- the output contains `Backend warning`,
+- the output contains `nomux doctor`,
+- the output does not contain `Started workspace`,
+- no workspace metadata directory is created.
+
+If `script` is unavailable on a target platform, record that as an N/A manual
+validation cell and keep the Linux CI smoke active.
+
+- [ ] **Step 7: Run focused tests**
+
+```bash
+cargo test --test session_picker chooser_input_parses_default_numbers_and_commands
+cargo test --test session_picker chooser_input_rejects_out_of_range_rows
+cargo test --test session_picker chooser_input_rejects_empty_default_without_rows
+cargo test --test cli_smoke default_lobby_shows_attach_commands_for_multiple_running_workspaces
+```
+
+Expected: pass.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add src/cli.rs src/control/session_picker.rs tests/session_picker.rs tests/cli_smoke.rs
+git commit -m "feat: add line-oriented session chooser"
 ```
 
 ---
@@ -1441,7 +2375,7 @@ bind "F12" { ToggleMouseMode; }
 README text:
 
 ```text
-Mouse: when enabled, Zellij can handle pane focus and pane-border resizing in terminals that support it. Mouse wheel behavior depends on the terminal, Zellij mode, and the focused program. Press F12 to toggle mouse mode temporarily if selection/copy gets in the way. Hold Shift when selecting or copying terminal text. NoMux action-bar labels are not clickable yet.
+Mouse: when enabled, Zellij can handle pane focus and pane-border resizing in terminals that support it. Mouse wheel behavior depends on the terminal, Zellij mode, and the focused program. Press F12 to toggle mouse mode temporarily if selection/copy gets in the way. Hold Shift when selecting or copying terminal text. Static fallback labels are not clickable; the app-shell plugin is the clickable menu path when its WASM artifact is installed and validated.
 ```
 
 In `nomux help terminal`, include:
@@ -2072,6 +3006,18 @@ git commit -m "docs: add terminal fallback and recovery guidance"
 Add rows for:
 
 ```text
+Bare nomux starts a workspace when none exist
+Bare nomux attaches the only running workspace
+Bare nomux shows chooser for multiple running workspaces
+Chooser Enter attaches the first row
+Chooser number attaches the selected row
+Chooser N starts a new workspace
+Chooser D shows doctor output
+Chooser ? shows help
+Chooser Q exits without side effects
+Chooser invalid input exits without side effects
+Backend unavailable default shows warning and doctor guidance
+Inside-Zellij bare nomux does not start nested workspace
 Visible controls readable
 Alt+Arrow focus
 F1 help
@@ -2096,26 +3042,38 @@ Post-leave reconnect understanding
 Add instructions:
 
 ```text
-1. Start `nomux new control-validation`.
-2. Confirm the action bar does not use unexplained abbreviations.
-3. Press F3 and F4 and confirm the visible pane shape changes.
-4. Press Alt+Arrow between panes and record whether focus moves.
-5. Press F1 and confirm help opens without losing the workspace.
-6. Press F9 and confirm the layout menu is readable.
-7. With `mouse = "enabled"`, click panes and record whether focus changes.
-8. With `mouse = "enabled"`, drag pane borders and record whether resize works.
-9. With `mouse = "enabled"`, use the mouse wheel in shell output and in a scroll-aware program, then record what happens.
-10. Press F12 and confirm mouse capture toggles for the current client.
-11. Press F12 again and confirm mouse behavior returns.
-12. Hold Shift and select text to confirm terminal copy still works.
-13. With `mouse = "disabled"`, confirm normal terminal text selection works.
-14. Run `nomux action bar --workspace-name dev --pane-count 3 --mouse on --width 120` and confirm mouse state is visible.
-15. Run `nomux action bar --mouse maybe` and confirm the error tells the user to use `on` or `off`.
-16. Run `NO_COLOR=1 nomux action bar --width 80` and confirm the output is understandable.
-17. Run `nomux action bar --width 40 --ascii` and confirm the small fallback still shows help/leave.
-18. Confirm `nomux help actions` gives a CLI fallback for each visible key.
-19. Run a saved command, close its pane, and confirm `nomux command history` gives the user a recovery clue.
-20. Detach/leave and confirm the user can understand how to reconnect with `nomux`.
+1. Use a clean temporary `NOMUX_HOME`, run bare `nomux`, and confirm it starts a workspace instead of printing only onboarding.
+2. Detach, run bare `nomux` again with one running workspace, and confirm it attaches.
+3. Create two running workspaces, run bare `nomux`, and confirm the chooser appears with numbered rows.
+4. In the chooser, press Enter and confirm row 1 attaches.
+5. Reopen the chooser, type a row number, and confirm the selected workspace attaches.
+6. Reopen the chooser, type `n`, and confirm a new workspace starts.
+7. Reopen the chooser, type `d`, and confirm doctor output is shown.
+8. Reopen the chooser, type `?`, and confirm help is shown without side effects.
+9. Reopen the chooser, type `q`, and confirm the command exits without creating, attaching, or deleting a workspace.
+10. Reopen the chooser, type an invalid value, and confirm it prints valid choices and exits without side effects.
+11. Simulate backend failure or remove Zellij from `PATH`, run bare `nomux`, and confirm it shows a backend warning plus `nomux doctor` guidance without creating metadata.
+12. From inside a NoMux/Zellij workspace, run bare `nomux` and confirm it does not start a nested workspace.
+13. Start `nomux new control-validation`.
+14. Confirm the action bar does not use unexplained abbreviations.
+15. Press F3 and F4 and confirm the visible pane shape changes.
+16. Press Alt+Arrow between panes and record whether focus moves.
+17. Press F1 and confirm help opens without losing the workspace.
+18. Press F9 and confirm the layout menu is readable.
+19. With `mouse = "enabled"`, click panes and record whether focus changes.
+20. With `mouse = "enabled"`, drag pane borders and record whether resize works.
+21. With `mouse = "enabled"`, use the mouse wheel in shell output and in a scroll-aware program, then record what happens.
+22. Press F12 and confirm mouse capture toggles for the current client.
+23. Press F12 again and confirm mouse behavior returns.
+24. Hold Shift and select text to confirm terminal copy still works.
+25. With `mouse = "disabled"`, confirm normal terminal text selection works.
+26. Run `nomux action bar --workspace-name dev --pane-count 3 --mouse on --width 120` and confirm mouse state is visible.
+27. Run `nomux action bar --mouse maybe` and confirm the error tells the user to use `on` or `off`.
+28. Run `NO_COLOR=1 nomux action bar --width 80` and confirm the output is understandable.
+29. Run `nomux action bar --width 40 --ascii` and confirm the small fallback still shows help/leave.
+30. Confirm `nomux help actions` gives a CLI fallback for each visible key.
+31. Run a saved command, close its pane, and confirm `nomux command history` gives the user a recovery clue.
+32. Detach/leave and confirm the user can understand how to reconnect with `nomux`.
 ```
 
 - [ ] **Step 3: Run release gate self-test**
@@ -2136,12 +3094,407 @@ git commit -m "test: add discoverable controls validation"
 
 ---
 
+## Phase 9: Package, Install, And Document Final Behavior
+
+### Task 14: Close Install, Release, And Documentation Gaps
+
+**Files:**
+- Modify: `install.sh`
+- Modify: `.github/workflows/release.yml`
+- Modify: `README.md`
+- Modify: `plugins/nomux-app-shell/README.md`
+- Modify: `docs/assets/nomux-screenshot.svg`
+- Modify: `docs/dogfood-matrix.md`
+- Modify: `docs/validation-log.md`
+- Test: `tests/manual_validation_scripts.rs`
+
+- [ ] **Step 1: Write install-script tests for local source install**
+
+Add tests in `tests/manual_validation_scripts.rs` that prove local development
+install is truly one command and does not silently clone the wrong source when
+run from this checkout:
+
+```rust
+#[test]
+fn install_script_documents_local_source_install() {
+    let script = std::fs::read_to_string("install.sh").unwrap();
+    assert!(script.contains("--source-dir <dir>"));
+    assert!(script.contains("NOMUX_SOURCE_DIR"));
+    assert!(script.contains("cargo install --path \"$src_dir\" --locked --force"));
+    assert!(script.contains("plugins/nomux-app-shell/Cargo.toml"));
+}
+
+#[test]
+fn readme_documents_one_command_release_and_local_install() {
+    let readme = std::fs::read_to_string("README.md").unwrap();
+    assert!(readme.contains("curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh"));
+    assert!(readme.contains("./install.sh --from-source --source-dir ."));
+    assert!(readme.contains("You do not need Rust, Cargo, Git, or build tools for the normal install path."));
+}
+```
+
+Run:
+
+```bash
+cargo test --test manual_validation_scripts install_script_documents_local_source_install
+cargo test --test manual_validation_scripts readme_documents_one_command_release_and_local_install
+```
+
+Expected: fail until `install.sh` supports `--source-dir` and README explains
+the local checkout path clearly.
+
+- [ ] **Step 2: Add `--source-dir` to `install.sh`**
+
+Modify `install.sh` to support using the current checkout as the source. Add
+`source_dir=""` near the other top-level variables:
+
+```sh
+source_dir="${NOMUX_SOURCE_DIR:-}"
+```
+
+Update `usage()`:
+
+```text
+  --source-dir <dir> Build from an existing checkout with --from-source
+```
+
+Update the option parser:
+
+```sh
+    --source-dir)
+      if [ "$#" -lt 2 ]; then
+        echo "ERROR: --source-dir needs a value" >&2
+        exit 2
+      fi
+      source_dir="$2"
+      shift 2
+      ;;
+```
+
+Replace the start of `install_from_source()` with:
+
+```sh
+install_from_source() {
+  need cargo
+  need rustup
+  echo "Building and installing NoMux from source."
+
+  if [ "${source_dir:-}" ]; then
+    src_dir="$source_dir"
+  elif [ -f "./Cargo.toml" ] && [ -d "./src" ]; then
+    src_dir="."
+  else
+    need git
+    if [ "$dry_run" -eq 1 ]; then
+      src_dir="${TMPDIR:-/tmp}/nomux-source"
+    else
+      tmp_dir="$(mktemp -d 2>/dev/null || mktemp -d -t nomux-source)"
+      trap 'rm -rf "$tmp_dir"' EXIT INT TERM
+      src_dir="${tmp_dir}/src"
+    fi
+    run git clone --depth 1 "$repo_url" "$src_dir"
+  fi
+
+  run cargo install --path "$src_dir" --locked --force
+  install_app_shell_plugin_from_source "$src_dir"
+}
+```
+
+Do not require `git` when `--source-dir` or the current checkout is used.
+
+- [ ] **Step 3: Add release packaging tests**
+
+Add tests that keep release packaging and final validation schema aligned with
+README install claims:
+
+```rust
+#[test]
+fn release_workflow_packages_binary_plugin_and_readme() {
+    let workflow = std::fs::read_to_string(".github/workflows/release.yml").unwrap();
+    assert!(workflow.contains("cargo test --locked"));
+    assert!(workflow.contains("cargo test --locked --manifest-path plugins/nomux-app-shell/Cargo.toml"));
+    assert!(workflow.contains("cargo build --locked --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release"));
+    assert!(workflow.contains("cp \"target/${{ matrix.target }}/release/nomux\" \"$staging/nomux\""));
+    assert!(workflow.contains("cp \"plugin-dist/nomux_app_shell.wasm\" \"$staging/nomux_app_shell.wasm\""));
+    assert!(workflow.contains("cp README.md \"$staging/README.md\""));
+    assert!(workflow.contains("tar -czf \"${staging}.tar.gz\" -C \"$staging\" nomux nomux_app_shell.wasm README.md"));
+}
+
+#[test]
+fn dogfood_matrix_requires_app_shell_and_install_evidence() {
+    let matrix = std::fs::read_to_string("docs/dogfood-matrix.md").unwrap();
+    assert!(matrix.contains("App-shell plugin"));
+    assert!(matrix.contains("Install behavior"));
+
+    let validation_report = std::fs::read_to_string("scripts/manual/validation_report.sh").unwrap();
+    assert!(validation_report.contains("App-shell plugin"));
+    assert!(validation_report.contains("Install behavior"));
+    assert!(validation_report.contains("plugin menu opens with keyboard and mouse"));
+    assert!(validation_report.contains("one-command install or local source install was verified"));
+
+    let release_gate = std::fs::read_to_string("scripts/manual/release_gate.sh").unwrap();
+    assert!(release_gate.contains("App-shell plugin"));
+    assert!(release_gate.contains("Install behavior"));
+}
+```
+
+Run:
+
+```bash
+cargo test --test manual_validation_scripts release_workflow_packages_binary_plugin_and_readme
+cargo test --test manual_validation_scripts dogfood_matrix_requires_app_shell_and_install_evidence
+```
+
+Expected: pass if the release workflow already packages all required artifacts;
+fix `.github/workflows/release.yml` if it fails. The matrix/schema test should
+fail until `docs/dogfood-matrix.md`, `scripts/manual/validation_report.sh`, and
+`scripts/manual/release_gate.sh` are updated.
+
+- [ ] **Step 4: Extend validation matrix and release gate schema**
+
+Update `docs/dogfood-matrix.md` coverage table to include these columns before
+`Evidence link`:
+
+```text
+App-shell plugin
+Install behavior
+```
+
+Every required real-environment row must have a value for both columns. Use
+`N/A` only when the environment genuinely cannot test that column and the
+validation-log section explains why.
+
+Update `scripts/manual/validation_report.sh::matrix_result_cells` so generated
+rows include placeholders for the new columns:
+
+```bash
+printf 'TODO | TODO | N/A | TODO | TODO | TODO | TODO | TODO'
+```
+
+for local terminal rows, and:
+
+```bash
+printf 'TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO'
+```
+
+for SSH/nested rows.
+
+Add manual checklist rows to `scripts/manual/validation_report.sh`:
+
+```text
+- [ ] App-shell plugin menu opens with keyboard (`Alt+M`) and mouse click when the plugin artifact is installed.
+- [ ] App-shell Session menu can list/switch running or exited sessions, or the failure is recorded with fallback commands.
+- [ ] App-shell Commands menu can show configured commands/saved prompts, or unvalidated actions are clearly hints/fallbacks.
+- [ ] Static fallback strip is used when the plugin artifact is absent and does not look clickable.
+- [ ] One-command release install or local source install was verified in this environment.
+- [ ] Installed `nomux --version`, `nomux doctor`, and plugin artifact path were recorded.
+```
+
+Add matrix evidence rows:
+
+```text
+| App-shell plugin | TODO | TODO plugin menu opens with keyboard/mouse or fallback is explicitly validated |
+| Install behavior | TODO | TODO one-command install or local source install was verified |
+```
+
+Update `scripts/manual/release_gate.sh` self-test fixtures so the expected
+columns include `App-shell plugin` and `Install behavior`, and every generated
+valid row includes `Pass` or `N/A` for those columns. The gate must continue to
+require matching `Matrix Cell Evidence` for any `Pass` cell.
+
+Run:
+
+```bash
+cargo test --test manual_validation_scripts dogfood_matrix_requires_app_shell_and_install_evidence
+scripts/manual/validation_report.sh --self-test
+scripts/manual/release_gate.sh --self-test
+```
+
+Expected: pass.
+
+- [ ] **Step 5: Update all public documentation**
+
+Update `README.md` so the first screen remains user-focused and accurate:
+
+```text
+NoMux is a visible dashboard for terminal workspaces: run `nomux`, pick or
+start the workspace you need, and use the visible menu/keys instead of memorizing
+multiplexer shortcuts.
+```
+
+Required README facts:
+
+- one-command public release install:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh
+```
+
+- local checkout/source install:
+
+```bash
+./install.sh --from-source --source-dir .
+```
+
+- normal release install does not require Rust, Cargo, Git, or build tools,
+- source install does require Rust/Cargo/rustup and builds the plugin,
+- `nomux` starts, attaches, or shows a chooser depending on workspace state,
+- installed plugin provides the clickable app shell when
+  `nomux_app_shell.wasm` is available,
+- fallback static strip is not clickable,
+- unvalidated plugin actions are described as hints/fallbacks, not promises,
+- screenshot matches the final visible default UI.
+
+Update `plugins/nomux-app-shell/README.md` so its Runtime Validation section
+matches final evidence. It must clearly separate:
+
+- validated clickable behavior,
+- validated keyboard behavior,
+- hint-only/fallback behavior,
+- remaining blocked behavior, if any.
+
+Update `docs/assets/nomux-screenshot.svg` or replace it with a current
+screenshot asset so the GitHub README first viewport shows the final menu/bar
+state. If using an SVG mock, keep it faithful to the actual rendered labels and
+do not show clickability unless the plugin is installed and validated.
+
+- [ ] **Step 6: Run documentation consistency tests**
+
+```bash
+cargo test --test manual_validation_scripts install_script_documents_local_source_install
+cargo test --test manual_validation_scripts readme_documents_one_command_release_and_local_install
+cargo test --test manual_validation_scripts release_workflow_packages_binary_plugin_and_readme
+cargo test --test manual_validation_scripts dogfood_matrix_requires_app_shell_and_install_evidence
+```
+
+Expected: pass.
+
+- [ ] **Step 7: Verify one-command paths**
+
+Run:
+
+```bash
+./install.sh --dry-run
+./install.sh --from-source --source-dir . --dry-run
+```
+
+Expected:
+
+- first command prints the GitHub release asset URL for the current platform and
+  the install target for `nomux` plus `nomux_app_shell.wasm`,
+- second command prints local `cargo install --path . --locked --force`,
+  `rustup target add wasm32-wasip1`, plugin build, and plugin install commands,
+- neither dry run mutates the filesystem beyond temporary directories.
+
+- [ ] **Step 8: Install final build on this box**
+
+Run from the final committed checkout:
+
+```bash
+./install.sh --from-source --source-dir .
+hash -r
+nomux --version
+nomux doctor
+```
+
+Expected:
+
+- `nomux --version` reports the final package version,
+- `command -v nomux` points to the configured install directory,
+- the app-shell plugin exists under the NoMux data home:
+
+```bash
+test -f "${NOMUX_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/nomux}/plugins/nomux_app_shell.wasm" || test -f "$HOME/Library/Application Support/nomux/plugins/nomux_app_shell.wasm"
+```
+
+- `nomux doctor` passes or reports only known environment prerequisites such as
+  missing `zellij`.
+
+- [ ] **Step 9: Clean stale probe sessions and metadata**
+
+List sessions:
+
+```bash
+nomux sessions
+```
+
+For stale probe rows created during implementation, run:
+
+```bash
+nomux cleanup <name> --yes
+```
+
+For running probe rows that are no longer needed, run:
+
+```bash
+nomux kill <name> --yes
+```
+
+Do not remove user workspaces. If a probe row cannot be safely removed, record
+its name and reason in `docs/validation-log.md`.
+
+- [ ] **Step 10: Update validation records**
+
+Append a validation-log section recording:
+
+```text
+## <date> Final Install And Documentation Closure
+
+Commands:
+- cargo fmt --check
+- cargo test
+- cargo test --test manual_validation_scripts install_script_documents_local_source_install
+- cargo test --test manual_validation_scripts readme_documents_one_command_release_and_local_install
+- cargo test --test manual_validation_scripts release_workflow_packages_binary_plugin_and_readme
+- ./install.sh --dry-run
+- ./install.sh --from-source --source-dir . --dry-run
+- ./install.sh --from-source --source-dir .
+- nomux --version
+- nomux doctor
+- nomux sessions
+
+Outcome:
+- Overall: Pass
+- Installed binary: <path>
+- Plugin artifact: <path>
+- App-shell plugin validation: <pass/blocked/scope>
+- Install behavior validation: <pass/blocked/scope>
+- Stale probes cleaned: <yes/no/list>
+- Documentation updated: README, plugin README, screenshot, install script, release workflow
+```
+
+Update `docs/dogfood-matrix.md` if the final attached validation closes any
+required row.
+
+- [ ] **Step 11: Run final verification**
+
+```bash
+cargo fmt --check
+cargo test
+cargo test --test manual_validation_scripts dogfood_matrix_requires_app_shell_and_install_evidence
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
+scripts/manual/preflight_validation.sh --dry-run
+scripts/manual/validation_report.sh --self-test
+scripts/manual/release_gate.sh --self-test
+```
+
+Expected: pass.
+
+- [ ] **Step 12: Commit**
+
+```bash
+git add install.sh .github/workflows/release.yml README.md plugins/nomux-app-shell/README.md docs/assets/nomux-screenshot.svg docs/dogfood-matrix.md docs/validation-log.md tests/manual_validation_scripts.rs
+git commit -m "chore: close install and documentation readiness"
+```
+
+---
+
 ## Logical Additions Beyond The Original Request
 
 1. **F1 Help should exist.** A discoverable interface needs the universal help affordance.
 2. **Use "Leave" in the bar, keep "detach" in detail.** Users want to leave without killing work; experts can still see the exact term.
 3. **Expose Alt+Arrow focus.** Cycling with `F7` is acceptable fallback, but directional movement is the mental model users expect from pane grids.
-4. **Do not overpromise mouse.** Mouse focus/resize can ride on Zellij; clickable NoMux buttons and live mouse-state detection require a future event receiver.
+4. **Do not overpromise mouse.** Mouse focus/resize can ride on Zellij; static fallback labels are not clickable, and app-shell clickability must be backed by plugin validation.
 5. **Make close visibly dangerous.** Closing panes is not equivalent to focus or zoom.
 6. **Add real terminal validation.** Function keys, Alt+Arrow, and mouse behavior vary across terminals, SSH, and nested multiplexers.
 7. **Keep context visible.** Workspace name, pane count when known, mouse mode, help, and leave/reconnect should be visible without opening docs.
@@ -2156,9 +3509,12 @@ Run before claiming implementation complete:
 ```bash
 cargo fmt --check
 cargo test
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
 scripts/manual/preflight_validation.sh --dry-run
 scripts/manual/validation_report.sh --self-test
 scripts/manual/release_gate.sh --self-test
+./install.sh --dry-run
+./install.sh --from-source --source-dir . --dry-run
 ```
 
 Run in real terminals before release-ready claims:
@@ -2167,11 +3523,11 @@ Run in real terminals before release-ready claims:
 scripts/manual/preflight_validation.sh
 ```
 
-Then complete the human-attached validation rows for Linux/macOS local terminals, SSH, nested mux, small terminal, no-color rendering, ASCII rendering, copy/scrollback, F-key behavior, Alt+Arrow behavior, mouse behavior, CLI fallback parity, and recovery guidance.
+Then complete the human-attached validation rows for Linux/macOS local terminals, SSH, nested mux, small terminal, no-color rendering, ASCII rendering, copy/scrollback, F-key behavior, Alt+Arrow behavior, app-shell plugin menu behavior, mouse behavior, CLI fallback parity, install behavior, and recovery guidance.
 
 ## Self-Review
 
-- Spec coverage: Covers clearer controls, visual panels, first-run onboarding, 2-pane and 4-pane layouts, pane selection, mouse startup config, temporary F12 mouse toggle, close-pane safety, live context, command fallback parity, recovery guidance, accessibility modes, docs, and validation.
+- Spec coverage: Covers clearer controls, visual panels, friendly bare-`nomux` start/attach/chooser behavior, non-interactive command safety, 2-pane and 4-pane layouts, pane selection, mouse startup config, temporary F12 mouse toggle, close-pane safety, live context, command fallback parity, recovery guidance, accessibility modes, app-shell plugin validation, one-command install, final local install, docs, and validation.
 - Placeholder scan: No placeholder sections remain; each phase has concrete files, tests, and commands.
 - Type consistency: Existing names are preserved where known: `MouseMode`, `materialize_zellij_config`, `render_action_bar`, `ActionCommand`, `SplitDirection`, `PaneDirection`.
 - Risk: `F1` help and `F9` layout menu use Zellij `Run`/`OverrideLayout` behavior and must be validated against the installed Zellij version. If KDL syntax differs, keep the user-facing model but adjust generated KDL to the version-supported form.

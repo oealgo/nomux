@@ -32,6 +32,8 @@ expected_columns = [
     "Full-screen programs",
     "Small terminal",
     "Copy/scrollback",
+    "App-shell plugin",
+    "Install behavior",
     "Evidence link",
 ]
 required_environments = [
@@ -56,7 +58,7 @@ def matrix_text(rows: list[str]) -> str:
             "# Dogfood Matrix",
             "",
             "| " + " | ".join(expected_columns) + " |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
             *rows,
             "",
         ]
@@ -342,15 +344,15 @@ def validate_matrix_text(text: str, validation_text: str) -> list[str]:
 
 def valid_required_row(env: str) -> str:
     ssh_nested = "N/A" if n_a_allowed(env, "SSH/nested reconnect") else "Pass"
-    return f"| {env} | Pass | Pass | {ssh_nested} | Pass | Pass | Pass | [evidence](validation-log.md#{slugify(env)}) |"
+    return f"| {env} | Pass | Pass | {ssh_nested} | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#{slugify(env)}) |"
 
 
 def valid_supplemental_row() -> str:
-    return "| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: bounded F-key smoke | Partial pass: bounded nested smoke | Partial pass: bounded pane-program smoke | Partial pass: bounded 40x12 PTY smoke | N/A: bounded smoke only | [evidence](validation-log.md#linux-pty-f-key-action-smoke), [evidence](validation-log.md#linux-pty-small-terminal-smoke) |"
+    return "| Codex Linux PTY smoke | Partial pass: create, detach, attachability | Partial pass: bounded F-key smoke | Partial pass: bounded nested smoke | Partial pass: bounded pane-program smoke | Partial pass: bounded 40x12 PTY smoke | N/A: bounded smoke only | N/A: bounded smoke only | Partial pass: dry-run/source checks only | [evidence](validation-log.md#linux-pty-f-key-action-smoke), [evidence](validation-log.md#linux-pty-small-terminal-smoke) |"
 
 
 def valid_ssh_supplemental_row() -> str:
-    return "| Bounded SSH smoke | Partial pass: detached create/list/cleanup over SSH | N/A: bounded smoke only | Partial pass: SSH diagnostic and second-command list smoke | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [evidence](validation-log.md#bounded-ssh-smoke-helper) |"
+    return "| Bounded SSH smoke | Partial pass: detached create/list/cleanup over SSH | N/A: bounded smoke only | Partial pass: SSH diagnostic and second-command list smoke | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [evidence](validation-log.md#bounded-ssh-smoke-helper) |"
 
 
 def fkey_evidence_table() -> str:
@@ -388,6 +390,8 @@ Matrix Cell Evidence:
 | Full-screen programs | Pass | pane-program keys were tested without NoMux stealing normal input |
 | Small terminal | Pass | narrow terminal display remained legible and detach/reconnect stayed visible |
 | Copy/scrollback | Pass | terminal copy and scrollback fallback were usable |
+| App-shell plugin | Pass | plugin menu opens with keyboard and mouse or fallback is explicitly validated |
+| Install behavior | Pass | one-command install or local source install was verified |
 """
 
 
@@ -404,6 +408,9 @@ def required_pass_body(env: str = "SSH to Linux host") -> str:
 
 
 def run_self_test() -> None:
+    def assert_no_errors(errors: list[str]) -> None:
+        assert errors == [], repr(errors)
+
     valid_log = validation_log_text(
         {
             env: required_pass_body(env)
@@ -411,7 +418,7 @@ def run_self_test() -> None:
         }
     )
     valid_text = matrix_text([valid_required_row(env) for env in required_environments])
-    assert validate_matrix_text(valid_text, valid_log) == []
+    assert_no_errors(validate_matrix_text(valid_text, valid_log))
 
     supplemental_valid_log = validation_log_text(
         {
@@ -424,7 +431,7 @@ def run_self_test() -> None:
             "Bounded SSH Smoke Helper": "Result:\n\n- Overall: Partial pass\n- Release impact: bounded smoke evidence",
         }
     )
-    assert (
+    assert_no_errors(
         validate_matrix_text(
             matrix_text(
                 [
@@ -435,7 +442,6 @@ def run_self_test() -> None:
             ),
             supplemental_valid_log,
         )
-        == []
     )
 
     supplemental_pass_rows = [
@@ -443,7 +449,7 @@ def run_self_test() -> None:
         valid_ssh_supplemental_row(),
         *[valid_required_row(env) for env in required_environments],
     ]
-    supplemental_pass_rows[0] = "| Codex Linux PTY smoke | Pass | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#linux-pty-f-key-action-smoke) |"
+    supplemental_pass_rows[0] = "| Codex Linux PTY smoke | Pass | Pass | Pass | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#linux-pty-f-key-action-smoke) |"
     supplemental_pass_errors = "\n".join(validate_matrix_text(matrix_text(supplemental_pass_rows), valid_log))
     assert "Codex Linux PTY smoke / supplemental row must remain bounded smoke evidence" in supplemental_pass_errors
 
@@ -452,15 +458,15 @@ def run_self_test() -> None:
         valid_ssh_supplemental_row(),
         *[valid_required_row(env) for env in required_environments],
     ]
-    ssh_supplemental_pass_rows[1] = "| Bounded SSH smoke | Pass | N/A: bounded smoke only | Pass | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [evidence](validation-log.md#bounded-ssh-smoke-helper) |"
+    ssh_supplemental_pass_rows[1] = "| Bounded SSH smoke | Pass | N/A: bounded smoke only | Pass | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | N/A: bounded smoke only | [evidence](validation-log.md#bounded-ssh-smoke-helper) |"
     ssh_supplemental_pass_errors = "\n".join(
         validate_matrix_text(matrix_text(ssh_supplemental_pass_rows), supplemental_valid_log)
     )
     assert "Bounded SSH smoke / supplemental row must remain bounded smoke evidence" in ssh_supplemental_pass_errors
 
     partial_rows = [valid_required_row(env) for env in required_environments]
-    partial_rows[0] = "| Linux local terminal | Partial pass: create only | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#linux) |"
-    partial_rows[-1] = "| Existing Zellij session | Pass | Evidence only: bytes captured | Pass | Pass | Pass | Pass | [evidence](validation-log.md#zellij) |"
+    partial_rows[0] = "| Linux local terminal | Partial pass: create only | Pass | N/A | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#linux) |"
+    partial_rows[-1] = "| Existing Zellij session | Pass | Evidence only: bytes captured | Pass | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#zellij) |"
     partial_errors = "\n".join(validate_matrix_text(matrix_text(partial_rows), valid_log))
     assert "Partial pass: create only" in partial_errors
     assert "Evidence only: bytes captured" in partial_errors
@@ -522,7 +528,7 @@ def run_self_test() -> None:
     assert "F-key actions Pass lacks complete physical byte and behavior evidence" in incomplete_fkey_errors
 
     invalid_na_rows = [valid_required_row(env) for env in required_environments]
-    invalid_na_rows[-1] = "| Existing Zellij session | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#existing-zellij-session) |"
+    invalid_na_rows[-1] = "| Existing Zellij session | Pass | Pass | N/A | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#existing-zellij-session) |"
     invalid_na_errors = "\n".join(validate_matrix_text(matrix_text(invalid_na_rows), valid_log))
     assert "Existing Zellij session / SSH/nested reconnect: N/A" in invalid_na_errors
 
@@ -535,17 +541,17 @@ def run_self_test() -> None:
     assert "duplicate required dogfood matrix rows" in duplicate_row_errors
 
     todo_rows = [valid_required_row(env) for env in required_environments]
-    todo_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | TODO |"
+    todo_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | Pass | Pass | TODO |"
     todo_errors = "\n".join(validate_matrix_text(matrix_text(todo_rows), valid_log))
     assert "Evidence link: TODO" in todo_errors
 
     wrong_link_rows = [valid_required_row(env) for env in required_environments]
-    wrong_link_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#default-width-action-bar-discoverability) |"
+    wrong_link_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#default-width-action-bar-discoverability) |"
     wrong_link_errors = "\n".join(validate_matrix_text(matrix_text(wrong_link_rows), valid_log))
     assert "Evidence link target does not match row" in wrong_link_errors
 
     missing_link_rows = [valid_required_row(env) for env in required_environments]
-    missing_link_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | [evidence](validation-log.md#linux-local-terminal-missing-target) |"
+    missing_link_rows[0] = "| Linux local terminal | Pass | Pass | N/A | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#linux-local-terminal-missing-target) |"
     missing_link_errors = "\n".join(validate_matrix_text(matrix_text(missing_link_rows), valid_log))
     assert "Evidence link target missing: linux-local-terminal-missing-target" in missing_link_errors
 
@@ -585,7 +591,7 @@ def run_self_test() -> None:
     assert "Evidence section does not record Overall: Pass: linux-local-terminal" in no_pass_errors
 
     scoped_rows = [valid_required_row(env) for env in required_environments]
-    scoped_rows[0] = "| Linux local terminal | Pass | Scoped: F5 unsupported in this terminal | N/A | Pass | Pass | Pass | [evidence](validation-log.md#linux-local-terminal) |"
+    scoped_rows[0] = "| Linux local terminal | Pass | Scoped: F5 unsupported in this terminal | N/A | Pass | Pass | Pass | Pass | Pass | [evidence](validation-log.md#linux-local-terminal) |"
     scoped_missing_errors = "\n".join(validate_matrix_text(matrix_text(scoped_rows), valid_log))
     assert "Scoped cell lacks matching validation-log decision: linux-local-terminal" in scoped_missing_errors
 
@@ -628,7 +634,7 @@ def run_self_test() -> None:
             for env in required_environments
         }
     )
-    assert validate_matrix_text(matrix_text(scoped_rows), scoped_log) == []
+    assert_no_errors(validate_matrix_text(matrix_text(scoped_rows), scoped_log))
 
     print("release_gate self-test ok")
 

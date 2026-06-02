@@ -1,7 +1,8 @@
 use nomux::{
     commands::workspace::WorkspaceSummary,
     control::session_picker::{
-        SessionPickerAction, SessionPickerFooterMode, SessionPickerState, SessionPickerTable,
+        parse_lobby_choice, LobbyChoice, SessionPickerAction, SessionPickerFooterMode,
+        SessionPickerState, SessionPickerTable,
     },
     metadata::ReconciledState,
 };
@@ -44,6 +45,29 @@ fn summary_with_last_used(
         pane_summary: pane_summary.map(str::to_string),
         last_used_at: last_used_at.map(str::to_string),
     }
+}
+
+#[test]
+fn chooser_input_parses_default_numbers_and_commands() {
+    assert_eq!(parse_lobby_choice("", 4).unwrap(), LobbyChoice::Row(0));
+    assert_eq!(parse_lobby_choice("1", 4).unwrap(), LobbyChoice::Row(0));
+    assert_eq!(parse_lobby_choice("4", 4).unwrap(), LobbyChoice::Row(3));
+    assert_eq!(parse_lobby_choice("n", 4).unwrap(), LobbyChoice::New);
+    assert_eq!(parse_lobby_choice("D", 4).unwrap(), LobbyChoice::Doctor);
+    assert_eq!(parse_lobby_choice("?", 4).unwrap(), LobbyChoice::Help);
+    assert_eq!(parse_lobby_choice("q", 4).unwrap(), LobbyChoice::Quit);
+}
+
+#[test]
+fn chooser_input_rejects_out_of_range_rows() {
+    let error = parse_lobby_choice("5", 4).unwrap_err().to_string();
+    assert!(error.contains("choose 1-4"));
+}
+
+#[test]
+fn chooser_input_rejects_empty_default_without_rows() {
+    let error = parse_lobby_choice("", 0).unwrap_err().to_string();
+    assert!(error.contains("no sessions"));
 }
 
 #[test]

@@ -7,6 +7,7 @@ version="${NOMUX_VERSION:-latest}"
 bin_dir="${NOMUX_BIN_DIR:-$HOME/.local/bin}"
 dry_run=0
 from_source=0
+source_dir="${NOMUX_SOURCE_DIR:-}"
 
 nomux_data_home() {
   if [ "${NOMUX_HOME:-}" ]; then
@@ -34,6 +35,7 @@ Options:
   --bin-dir <dir>   Install directory. Default: $HOME/.local/bin
   --version <tag>   Release tag to install, for example v0.1.0. Default: latest
   --from-source     Build with Cargo instead of downloading a release binary
+  --source-dir <dir> Build from an existing checkout with --from-source
   --dry-run         Print what would happen without changing files
   -h, --help        Show this help
 
@@ -42,6 +44,7 @@ Environment:
   NOMUX_VERSION       Release tag, or "latest".
   NOMUX_REPO          GitHub repo slug. Default: oldrichsmejkal/nomux.
   NOMUX_INSTALL_REPO  Git repository URL for --from-source.
+  NOMUX_SOURCE_DIR    Existing checkout for --from-source.
 USAGE
 }
 
@@ -66,6 +69,14 @@ while [ "$#" -gt 0 ]; do
     --from-source)
       from_source=1
       shift
+      ;;
+    --source-dir)
+      if [ "$#" -lt 2 ]; then
+        echo "ERROR: --source-dir needs a value" >&2
+        exit 2
+      fi
+      source_dir="$2"
+      shift 2
       ;;
     --dry-run)
       dry_run=1
@@ -147,17 +158,25 @@ download() {
 
 install_from_source() {
   need cargo
-  need git
   need rustup
   echo "Building and installing NoMux from source."
-  if [ "$dry_run" -eq 1 ]; then
-    src_dir="${TMPDIR:-/tmp}/nomux-source"
+
+  if [ "${source_dir:-}" ]; then
+    src_dir="$source_dir"
+  elif [ -f "./Cargo.toml" ] && [ -d "./src" ]; then
+    src_dir="."
   else
-    tmp_dir="$(mktemp -d 2>/dev/null || mktemp -d -t nomux-source)"
-    trap 'rm -rf "$tmp_dir"' EXIT INT TERM
-    src_dir="${tmp_dir}/src"
+    need git
+    if [ "$dry_run" -eq 1 ]; then
+      src_dir="${TMPDIR:-/tmp}/nomux-source"
+    else
+      tmp_dir="$(mktemp -d 2>/dev/null || mktemp -d -t nomux-source)"
+      trap 'rm -rf "$tmp_dir"' EXIT INT TERM
+      src_dir="${tmp_dir}/src"
+    fi
+    run git clone --depth 1 "$repo_url" "$src_dir"
   fi
-  run git clone --depth 1 "$repo_url" "$src_dir"
+
   run cargo install --path "$src_dir" --locked --force
   install_app_shell_plugin_from_source "$src_dir"
 }
