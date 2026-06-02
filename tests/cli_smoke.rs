@@ -725,6 +725,8 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .assert()
         .success()
         .stdout(contains("nomux palette --query split"))
+        .stdout(contains("nomux palette --query mouse"))
+        .stdout(contains("nomux palette --query f12"))
         .stdout(contains("nomux palette --run logs --workspace"));
 
     let mut layouts = Command::cargo_bin("nomux").unwrap();

@@ -508,6 +508,8 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("Palette");
             println!("  nomux palette");
             println!("  nomux palette --query split");
+            println!("  nomux palette --query mouse");
+            println!("  nomux palette --query f12");
             println!("  nomux palette --query running");
             println!("  nomux palette --run logs --workspace <workspace>");
             println!("  rows show type, label, and the exact command to run");
