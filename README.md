@@ -381,8 +381,14 @@ nomux action layout 2x2
 nomux action layouts
 ```
 
-Mouse support is optional. The current action bar is keyboard-first; it does
-not expose clickable actions until a reliable in-session event receiver exists.
+Mouse support is optional. `mouse = "auto"` and `mouse = "enabled"` generate
+Zellij `mouse_mode true`; `mouse = "disabled"` generates `mouse_mode false`.
+When enabled, Zellij can handle pane focus and pane-border resizing in
+terminals that support it. Mouse wheel behavior depends on the terminal,
+Zellij mode, and the focused program. Press `F12` to toggle mouse mode for the
+current Zellij client when selection or copy gets in the way. Hold Shift when
+selecting or copying terminal text. NoMux action-bar labels are not clickable
+yet.
 
 Copy and scrollback stay with the terminal emulator. If a full-screen pane
 program captures keys, use the terminal emulator's copy mode or scrollback, and

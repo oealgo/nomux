@@ -4,8 +4,8 @@ use nomux::{
     backend::{zellij::ZellijBackend, PaneDirection, ResizeAmount, SplitDirection},
     commands::workspace::{DefaultAction, WorkspaceManager, WorkspaceSummary},
     config::{
-        add_saved_command, load_config_with_project, remove_saved_command, Config, SavedCommand,
-        UnicodeMode,
+        add_saved_command, load_config_with_project, remove_saved_command, Config, MouseMode,
+        SavedCommand, UnicodeMode,
     },
     control::{
         actions::{essential_actions, Action},
@@ -207,7 +207,11 @@ pub fn run(cli: Cli) -> Result<()> {
     let backend = if matches!(command, Some(Command::Doctor | Command::Version)) {
         ZellijBackend::new("zellij")
     } else {
-        let zellij_config = materialize_zellij_config(&paths)?;
+        let mouse = config
+            .as_ref()
+            .map(|config| config.ui.mouse.clone())
+            .unwrap_or(MouseMode::Auto);
+        let zellij_config = materialize_zellij_config(&paths, mouse)?;
         ZellijBackend::with_config("zellij", zellij_config)
     };
     let manager = WorkspaceManager::new(backend.clone(), paths.metadata_dir.clone());
@@ -451,7 +455,13 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!(
                 "  Mouse wheel behavior depends on terminal, Zellij mode, and focused program."
             );
-            println!("  Hold Shift to select/copy terminal text.");
+            println!("  F12 toggles Zellij mouse mode for this client.");
+            println!(
+                "  Hold Shift to let the terminal select/copy text while mouse mode is enabled."
+            );
+            println!(
+                "  This is keybinding-only; Zellij 0.43.1 has no `zellij action toggle-mouse-mode` CLI fallback."
+            );
             println!("Compatibility checks:");
             println!("  nomux doctor");
             println!("  NO_COLOR=1 nomux doctor");

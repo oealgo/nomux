@@ -681,7 +681,12 @@ fn contextual_help_terminal_fallbacks_are_discoverable() {
         .stdout(contains("Mouse enabled?"))
         .stdout(contains("Drag pane borders to resize"))
         .stdout(contains("Mouse wheel behavior depends"))
+        .stdout(contains("F12 toggles Zellij mouse mode"))
         .stdout(contains("Hold Shift"))
+        .stdout(contains("keybinding-only"))
+        .stdout(contains(
+            "no `zellij action toggle-mouse-mode` CLI fallback",
+        ))
         .stdout(contains("NO_COLOR=1 nomux doctor"))
         .stdout(contains("TERM=dumb nomux doctor"))
         .stdout(contains("nomux action bar --width 40 --ascii"));
@@ -901,6 +906,29 @@ fn action_bar_remains_keyboard_first_when_mouse_is_disabled() {
         .stdout(contains("F4 D").not())
         .stdout(contains("F5 Ren").not())
         .stdout(contains("click").not());
+}
+
+#[test]
+fn workspace_creation_applies_mouse_config_to_zellij_config() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(None);
+    std::fs::write(
+        home.path().join("config.toml"),
+        "[ui]\nmouse = \"disabled\"\n",
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["new", "--detach", "mouse-off"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+
+    let zellij_config = std::fs::read_to_string(home.path().join("zellij").join("config.kdl"))
+        .expect("zellij config should be materialized");
+    assert!(zellij_config.contains("mouse_mode false"));
+    assert!(zellij_config.contains("bind \"F12\" { ToggleMouseMode; }"));
 }
 
 #[test]

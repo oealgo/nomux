@@ -1,4 +1,4 @@
-use nomux::{layouts, paths::NomuxPaths};
+use nomux::{config::MouseMode, layouts, paths::NomuxPaths};
 
 #[test]
 fn simple_layout_is_materialized_into_nomux_home() {
@@ -86,7 +86,7 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
     let temp_dir = tempfile::tempdir().unwrap();
     let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
 
-    let config_path = layouts::materialize_zellij_config(&paths).unwrap();
+    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Auto).unwrap();
     let config = std::fs::read_to_string(&config_path).unwrap();
 
     assert_eq!(
@@ -122,4 +122,37 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
     assert!(config.contains("retain_existing_terminal_panes true"));
     assert!(config.contains("apply_only_to_active_tab true"));
     assert!(config.contains("bind \"F10\" { Detach; }"));
+}
+
+#[test]
+fn zellij_config_enables_mouse_by_default() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+
+    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Auto).unwrap();
+    let config = std::fs::read_to_string(config_path).unwrap();
+
+    assert!(config.contains("mouse_mode true"));
+}
+
+#[test]
+fn zellij_config_can_disable_mouse() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+
+    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Disabled).unwrap();
+    let config = std::fs::read_to_string(config_path).unwrap();
+
+    assert!(config.contains("mouse_mode false"));
+}
+
+#[test]
+fn zellij_config_binds_f12_to_toggle_mouse_mode() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+
+    let config_path = layouts::materialize_zellij_config(&paths, MouseMode::Auto).unwrap();
+    let config = std::fs::read_to_string(config_path).unwrap();
+
+    assert!(config.contains("bind \"F12\" { ToggleMouseMode; }"));
 }

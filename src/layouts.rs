@@ -1,4 +1,5 @@
 use crate::{
+    config::MouseMode,
     metadata::{PaneKind, PaneMetadata},
     paths::NomuxPaths,
 };
@@ -306,22 +307,25 @@ pub fn resolve_layout_reference(paths: &NomuxPaths, layout: &str) -> anyhow::Res
     }
 }
 
-pub fn materialize_zellij_config(paths: &NomuxPaths) -> anyhow::Result<PathBuf> {
+pub fn materialize_zellij_config(paths: &NomuxPaths, mouse: MouseMode) -> anyhow::Result<PathBuf> {
     let quick = materialize_quick_layouts(paths)?;
     let config_dir = paths.home_dir.join("zellij");
     std::fs::create_dir_all(&config_dir)?;
     let config_path = config_dir.join("config.kdl");
-    std::fs::write(&config_path, zellij_config(&quick))?;
+    std::fs::write(&config_path, zellij_config(&quick, mouse))?;
     Ok(config_path)
 }
 
-fn zellij_config(quick: &QuickLayoutPaths) -> String {
+fn zellij_config(quick: &QuickLayoutPaths, mouse: MouseMode) -> String {
     let side_by_side = kdl_string(&quick.side_by_side);
     let stacked = kdl_string(&quick.stacked);
     let grid = kdl_string(&quick.grid);
+    let mouse_mode = zellij_mouse_value(mouse);
 
     format!(
-        r#"keybinds {{
+        r#"mouse_mode {mouse_mode}
+
+keybinds {{
     shared_except "locked" {{
         bind "F1" {{
             Run "nomux" "action" "help" {{
@@ -338,6 +342,7 @@ fn zellij_config(quick: &QuickLayoutPaths) -> String {
         bind "F6" {{ CloseFocus; }}
         bind "F7" {{ FocusNextPane; }}
         bind "F8" {{ ToggleFocusFullscreen; }}
+        bind "F12" {{ ToggleMouseMode; }}
         bind "F9" {{
             Run "nomux" "action" "layouts" {{
                 floating true
@@ -376,6 +381,13 @@ fn zellij_config(quick: &QuickLayoutPaths) -> String {
 }}
 "#
     )
+}
+
+fn zellij_mouse_value(mouse: MouseMode) -> &'static str {
+    match mouse {
+        MouseMode::Auto | MouseMode::Enabled => "true",
+        MouseMode::Disabled => "false",
+    }
 }
 
 fn quick_layout(template: &str) -> String {
