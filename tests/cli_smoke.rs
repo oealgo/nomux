@@ -762,10 +762,11 @@ fn visible_controls_have_cli_and_help_fallbacks() {
         .stdout(contains("F8 Zoom"))
         .stdout(contains("nomux action zoom"))
         .stdout(contains("F9 Layouts"))
-        .stdout(contains("nomux action layout 2x2"))
+        .stdout(contains("nomux action layouts"))
+        .stdout(contains("nomux action layout 2x1|1x2|2x2"))
         .stdout(contains("F10 Leave"))
         .stdout(contains("Return later with: nomux"))
-        .stdout(contains("F6 Close Pane"))
+        .stdout(contains("F6 Close Pane..."))
         .stdout(contains("nomux action close-pane --yes"));
 }
 

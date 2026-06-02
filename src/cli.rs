@@ -472,9 +472,10 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  F7 Focus Next     nomux action focus-next");
             println!("  F8 Zoom           nomux action zoom");
             println!("  Resize Pane       nomux action resize increase right");
-            println!("  F9 Layouts        nomux action layout 2x2");
+            println!("  F9 Layouts        nomux action layouts");
+            println!("  Apply Layout      nomux action layout 2x1|1x2|2x2");
             println!("  F10 Leave         Return later with: nomux");
-            println!("  F6 Close Pane     nomux action close-pane --yes");
+            println!("  F6 Close Pane...  nomux action close-pane --yes");
             println!("  F6 close pane may terminate the command running there");
             println!("  CLI close still requires: nomux action close-pane --yes");
             println!("  F-keys not working? Run `nomux help terminal` for fallbacks.");
