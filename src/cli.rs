@@ -520,15 +520,22 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux action split-down");
             println!("  nomux action focus-next");
             println!("  nomux action focus left");
-            println!("Mouse enabled?");
+            println!("Mouse not behaving?");
             println!("  Click panes to focus when supported.");
             println!("  Drag pane borders to resize when supported.");
+            println!("  Keyboard fallback: Alt+Arrow or F7 changes focus without mouse.");
             println!(
                 "  Mouse wheel behavior depends on terminal, Zellij mode, and focused program."
             );
             println!("  F12 toggles Zellij mouse mode for this client.");
             println!(
                 "  Hold Shift to let the terminal select/copy text while mouse mode is enabled."
+            );
+            println!(
+                "  Set mouse = \"disabled\" if this terminal needs normal selection by default."
+            );
+            println!(
+                "  NoMux cannot detect live mouse capture state from a detached CLI command yet."
             );
             println!(
                 "  This is keybinding-only; Zellij 0.43.1 has no `zellij action toggle-mouse-mode` CLI fallback."

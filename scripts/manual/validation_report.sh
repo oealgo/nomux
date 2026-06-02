@@ -297,9 +297,15 @@ gate blocks evidence sections that still contain unchecked `- [ ]` items.
 - [ ] Mouse click-to-focus behavior is recorded with `mouse = "enabled"`.
 - [ ] Mouse border-drag resize behavior is recorded with `mouse = "enabled"`.
 - [ ] Mouse wheel behavior is recorded in shell output and a scroll-aware program.
+- [ ] Mouse focus: works / does not work / not tested.
+- [ ] Mouse border resize: works / does not work / not tested.
+- [ ] Mouse wheel: terminal scrollback / pane app / inconsistent / not tested.
 - [ ] F12 mouse toggle behavior is recorded for the current client.
+- [ ] F12 toggle: works / intercepted / not tested.
 - [ ] Shift-selection copy works when mouse is enabled, or the terminal-specific exception is recorded.
+- [ ] Shift-copy: works / terminal-specific exception / not tested.
 - [ ] `mouse = "disabled"` leaves terminal selection usable.
+- [ ] Durable fallback: mouse = "disabled" confirmed / not tested.
 - [ ] `nomux action bar --workspace-name dev --pane-count 3 --mouse on --width 120` shows explicit mouse context.
 - [ ] `nomux action bar --mouse maybe` rejects invalid mouse context with an `on` or `off` hint.
 - [ ] `NO_COLOR=1 nomux action bar --width 80` remains understandable.
@@ -315,6 +321,15 @@ gate blocks evidence sections that still contain unchecked `- [ ]` items.
 - [ ] Saved command pane opens from an attached workspace.
 - [ ] Pane preset opens from an attached workspace.
 - [ ] Destructive operations explain confirmation and consequences.
+
+Mouse Capability Evidence:
+
+- Mouse focus: works / does not work / not tested
+- Mouse border resize: works / does not work / not tested
+- Mouse wheel: terminal scrollback / pane app / inconsistent / not tested
+- Shift-copy: works / terminal-specific exception / not tested
+- F12 toggle: works / intercepted / not tested
+- Durable fallback: mouse = "disabled" confirmed / not tested
 
 Matrix Cell Evidence:
 

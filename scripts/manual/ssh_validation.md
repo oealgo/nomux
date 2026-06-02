@@ -187,9 +187,14 @@ TERM=dumb target/debug/nomux doctor
 Then resize the real terminal to a narrow width and confirm the action display
 remains legible and does not hide the detach/reconnect path.
 Confirm `nomux help terminal` names `unicode = "ascii"`, `mouse = "disabled"`,
-`nomux command history`, and saved-command rerun recovery.
+`nomux command history`, saved-command rerun recovery, the configured mouse
+mode in `nomux doctor`, the `F12` mouse toggle, and the fact that NoMux cannot
+detect live per-client mouse capture from a detached CLI command.
 Confirm the visible controls in `nomux help actions` have CLI fallbacks for
 new pane, split, focus, zoom, layouts, leave/reconnect, and close-pane.
+Confirm mouse focus, border resize, wheel behavior, Shift-copy, F12 toggle, and
+the durable `mouse = "disabled"` fallback are each recorded as working,
+unavailable, or not tested for this terminal.
 Confirm terminal-emulator copy and scrollback still work from a shell pane and
 while a full-screen pane program such as `less` or `nvim` is focused.
 

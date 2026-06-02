@@ -69,8 +69,8 @@ def section_by_anchor(text: str, anchor: str) -> str | None:
     return None
 
 
-def matrix_cell_evidence(section: str) -> dict[str, str]:
-    evidence: dict[str, str] = {}
+def matrix_cell_evidence(section: str) -> dict[str, tuple[str, str]]:
+    evidence: dict[str, tuple[str, str]] = {}
     for line in section.splitlines():
         if not line.startswith("|"):
             continue
@@ -80,7 +80,7 @@ def matrix_cell_evidence(section: str) -> dict[str, str]:
         if row[0] in {"Matrix cell", "---"} or re.fullmatch(r":?-{3,}:?", row[0]):
             continue
         if row[0] in MATRIX_CELL_COLUMNS:
-            evidence[row[0]] = row[1]
+            evidence[row[0]] = (row[1], row[2])
     return evidence
 
 
@@ -95,12 +95,121 @@ def section_is_applyable(section: str) -> list[str]:
     return errors
 
 
-def matrix_row(label: str, anchor: str, evidence: dict[str, str]) -> str:
+def is_placeholder_evidence(value: str) -> bool:
+    stripped = value.strip()
+    lowered = stripped.lower()
+    return not stripped or any(
+        token in lowered
+        for token in [
+            "todo",
+            "not recorded",
+            "not run",
+            "n/a",
+            "unknown",
+            "placeholder",
+        ]
+    )
+
+
+def n_a_allowed(label: str, column: str) -> bool:
+    local_terminal_rows = {
+        "Linux local terminal",
+        "macOS Terminal.app",
+        "iTerm2",
+        "VS Code integrated terminal",
+        "Basic xterm-compatible terminal",
+    }
+    return label in local_terminal_rows and column == "SSH/nested reconnect"
+
+
+def is_releasable_cell(label: str, column: str, value: str) -> bool:
+    lowered = value.lower()
+    if value == "Pass":
+        return True
+    if value.startswith("N/A") and n_a_allowed(label, column):
+        return True
+    if value.startswith("Scoped:"):
+        return True
+    if any(token in lowered for token in ["todo", "not run", "fail", "blocked", "partial", "evidence only"]):
+        return False
+    return False
+
+
+def section_has_overall_pass(section: str) -> bool:
+    return re.search(r"(?im)^-\s*Overall:\s*Pass\b", section) is not None
+
+
+def section_has_scope_decisions(section: str, decisions: list[str]) -> bool:
+    return all(
+        re.search(rf"(?im)^-\s*{re.escape(decision)}\b", section) is not None
+        for decision in decisions
+    )
+
+
+def section_has_complete_fkey_evidence(section: str) -> bool:
+    required_keys = {"F2", "F3", "F4", "F5", "F6", "F7", "F8", "F10"}
+    evidence: dict[str, tuple[str, str]] = {}
+
+    for line in section.splitlines():
+        if not line.startswith("|"):
+            continue
+        row = cells(line)
+        if len(row) < 3:
+            continue
+        if row[0] in {"Key", "---"} or re.fullmatch(r":?-{3,}:?", row[0]):
+            continue
+        key = row[0].strip("` ")
+        if key in required_keys:
+            evidence[key] = (row[1], row[2])
+
+    if set(evidence) != required_keys:
+        return False
+
+    return all(
+        not is_placeholder_evidence(bytes_value)
+        and not is_placeholder_evidence(behavior_value)
+        for bytes_value, behavior_value in evidence.values()
+    )
+
+
+def validate_applyable_evidence(
+    label: str, section: str, evidence: dict[str, tuple[str, str]]
+) -> list[str]:
+    errors: list[str] = []
+    scoped_decisions: list[str] = []
+
+    for column in MATRIX_CELL_COLUMNS:
+        if column not in evidence:
+            errors.append(f"missing Matrix Cell Evidence row: {column}")
+            continue
+
+        result, summary = evidence[column]
+        if not is_releasable_cell(label, column, result):
+            errors.append(f"{column} result is not releasable: {result}")
+        if result == "Pass" and is_placeholder_evidence(summary):
+            errors.append(f"{column} Pass requires a non-placeholder evidence summary")
+        if result.startswith("Scoped:"):
+            scoped_decisions.append(result)
+        if column == "F-key actions" and result == "Pass" and not section_has_complete_fkey_evidence(section):
+            errors.append(
+                "F-key actions Pass requires complete physical byte and behavior evidence"
+            )
+
+    if scoped_decisions:
+        if not section_has_scope_decisions(section, scoped_decisions):
+            errors.append("Scoped matrix cells require matching Scoped: decisions in the validation section")
+    elif not section_has_overall_pass(section):
+        errors.append("unscoped matrix updates require Overall: Pass")
+
+    return errors
+
+
+def matrix_row(label: str, anchor: str, evidence: dict[str, tuple[str, str]]) -> str:
     missing = [column for column in MATRIX_CELL_COLUMNS if column not in evidence]
     if missing:
         raise ValueError("missing Matrix Cell Evidence rows: " + ", ".join(missing))
 
-    values = [evidence[column] for column in MATRIX_CELL_COLUMNS]
+    values = [evidence[column][0] for column in MATRIX_CELL_COLUMNS]
     return f"| {label} | {' | '.join(values)} | [validation evidence](validation-log.md#{anchor}) |"
 
 
@@ -138,6 +247,7 @@ def run_self_test() -> None:
 Result:
 
 - Overall: Pass
+- Scoped: F5 unsupported
 
 Matrix Cell Evidence:
 
@@ -151,8 +261,9 @@ Matrix Cell Evidence:
 | Copy/scrollback | Pass | done |
 """
     evidence = matrix_cell_evidence(section)
-    assert evidence["Core create/reconnect"] == "Pass"
-    assert evidence["F-key actions"] == "Scoped: F5 unsupported"
+    assert evidence["Core create/reconnect"][0] == "Pass"
+    assert evidence["F-key actions"][0] == "Scoped: F5 unsupported"
+    assert validate_applyable_evidence("Linux local terminal", section, evidence) == []
     assert section_is_applyable(section) == []
     row = matrix_row("Linux local terminal", "linux-local-terminal", evidence)
     assert row.startswith("| Linux local terminal | Pass | Scoped: F5 unsupported | N/A |")
@@ -198,6 +309,12 @@ def main() -> int:
         return 1
 
     evidence = matrix_cell_evidence(section)
+    evidence_errors = validate_applyable_evidence(args.label, section, evidence)
+    if evidence_errors:
+        for error in evidence_errors:
+            print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+
     try:
         row = matrix_row(args.label, args.anchor, evidence)
     except ValueError as exc:

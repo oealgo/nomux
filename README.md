@@ -394,9 +394,12 @@ Zellij `mouse_mode true`; `mouse = "disabled"` generates `mouse_mode false`.
 When enabled, Zellij can handle pane focus and pane-border resizing in
 terminals that support it. Mouse wheel behavior depends on the terminal,
 Zellij mode, and the focused program. Press `F12` to toggle mouse mode for the
-current Zellij client when selection or copy gets in the way. Hold Shift when
-selecting or copying terminal text. NoMux action-bar labels are not clickable
-yet.
+current Zellij client when selection or copy gets in the way. If mouse behavior
+is inconsistent, `Alt+Arrow` or `F7` changes pane focus without mouse support.
+Hold Shift when selecting or copying terminal text, or set `mouse = "disabled"`
+when a terminal needs normal selection by default. `nomux doctor` reports the
+configured mouse mode, but it cannot detect live per-client mouse capture from a
+detached CLI command. NoMux action-bar labels are not clickable yet.
 
 Copy and scrollback stay with the terminal emulator. If a full-screen pane
 program captures keys, use the terminal emulator's copy mode or scrollback, and

@@ -211,10 +211,18 @@ fn validation_report_label_generates_required_row_scope() {
     .stdout(contains("Mouse click-to-focus behavior is recorded"))
     .stdout(contains("Mouse border-drag resize behavior is recorded"))
     .stdout(contains("Mouse wheel behavior is recorded"))
+    .stdout(contains("Mouse focus: works / does not work / not tested"))
+    .stdout(contains("Mouse border resize: works / does not work / not tested"))
+    .stdout(contains("Mouse wheel: terminal scrollback / pane app / inconsistent / not tested"))
     .stdout(contains("F12 mouse toggle behavior is recorded"))
+    .stdout(contains("F12 toggle: works / intercepted / not tested"))
     .stdout(contains("Shift-selection copy works when mouse is enabled"))
+    .stdout(contains("Shift-copy: works / terminal-specific exception / not tested"))
     .stdout(contains(
         "`mouse = \"disabled\"` leaves terminal selection usable",
+    ))
+    .stdout(contains(
+        "Durable fallback: mouse = \"disabled\" confirmed / not tested",
     ))
     .stdout(contains("nomux action bar --workspace-name dev --pane-count 3 --mouse on --width 120"))
     .stdout(contains("nomux action bar --mouse maybe"))
@@ -344,7 +352,7 @@ fn apply_validation_result_dry_run_uses_completed_matrix_cell_evidence() {
     .unwrap();
     fs::write(
         &log_path,
-        "# Validation Log\n\n## 2026-06-02 Linux Local Terminal\n\nResult:\n\n- Overall: Pass\n\nMatrix Cell Evidence:\n\n| Matrix cell | Result | Evidence summary |\n| --- | --- | --- |\n| Core create/reconnect | Pass | created and reattached |\n| F-key actions | Scoped: F5 unsupported in this terminal | scoped |\n| SSH/nested reconnect | N/A | local row |\n| Full-screen programs | Pass | tested |\n| Small terminal | Pass | tested |\n| Copy/scrollback | Pass | tested |\n",
+        "# Validation Log\n\n## 2026-06-02 Linux Local Terminal\n\nResult:\n\n- Overall: Pass\n- Scoped: F5 unsupported in this terminal\n\nMatrix Cell Evidence:\n\n| Matrix cell | Result | Evidence summary |\n| --- | --- | --- |\n| Core create/reconnect | Pass | created and reattached |\n| F-key actions | Scoped: F5 unsupported in this terminal | scoped |\n| SSH/nested reconnect | N/A | local row |\n| Full-screen programs | Pass | tested |\n| Small terminal | Pass | tested |\n| Copy/scrollback | Pass | tested |\n",
     )
     .unwrap();
 
@@ -401,4 +409,78 @@ fn apply_validation_result_refuses_todo_evidence() {
     .assert()
     .failure()
     .stderr(contains("validation section still contains TODO"));
+}
+
+#[test]
+fn apply_validation_result_refuses_fkey_pass_without_key_behavior_evidence() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let matrix_path = temp_dir.path().join("dogfood-matrix.md");
+    let log_path = temp_dir.path().join("validation-log.md");
+
+    fs::write(
+        &matrix_path,
+        "# Dogfood Matrix\n\n| Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | Evidence link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |\n",
+    )
+    .unwrap();
+    fs::write(
+        &log_path,
+        "# Validation Log\n\n## 2026-06-02 Linux Local Terminal\n\nResult:\n\n- Overall: Pass\n\nMatrix Cell Evidence:\n\n| Matrix cell | Result | Evidence summary |\n| --- | --- | --- |\n| Core create/reconnect | Pass | created and reattached |\n| F-key actions | Pass | all function-key behaviors were observed |\n| SSH/nested reconnect | N/A | local row |\n| Full-screen programs | Pass | tested |\n| Small terminal | Pass | tested |\n| Copy/scrollback | Pass | tested |\n",
+    )
+    .unwrap();
+
+    let mut cmd = Command::new("python3");
+    cmd.args([
+        "scripts/manual/apply_validation_result.py",
+        "--label",
+        "Linux local terminal",
+        "--anchor",
+        "2026-06-02-linux-local-terminal",
+        "--matrix",
+        matrix_path.to_str().unwrap(),
+        "--validation-log",
+        log_path.to_str().unwrap(),
+        "--dry-run",
+    ])
+    .assert()
+    .failure()
+    .stderr(contains(
+        "F-key actions Pass requires complete physical byte and behavior evidence",
+    ));
+}
+
+#[test]
+fn apply_validation_result_refuses_pass_with_placeholder_summary() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let matrix_path = temp_dir.path().join("dogfood-matrix.md");
+    let log_path = temp_dir.path().join("validation-log.md");
+
+    fs::write(
+        &matrix_path,
+        "# Dogfood Matrix\n\n| Environment | Core create/reconnect | F-key actions | SSH/nested reconnect | Full-screen programs | Small terminal | Copy/scrollback | Evidence link |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Linux local terminal | Not run | Not run | N/A | Not run | Not run | Not run | TODO |\n",
+    )
+    .unwrap();
+    fs::write(
+        &log_path,
+        "# Validation Log\n\n## 2026-06-02 Linux Local Terminal\n\nResult:\n\n- Overall: Pass\n\nMatrix Cell Evidence:\n\n| Matrix cell | Result | Evidence summary |\n| --- | --- | --- |\n| Core create/reconnect | Pass | unknown |\n| F-key actions | Scoped: F5 unsupported in this terminal | Scoped: F5 unsupported in this terminal |\n| SSH/nested reconnect | N/A | local row |\n| Full-screen programs | Pass | tested |\n| Small terminal | Pass | tested |\n| Copy/scrollback | Pass | tested |\n",
+    )
+    .unwrap();
+
+    let mut cmd = Command::new("python3");
+    cmd.args([
+        "scripts/manual/apply_validation_result.py",
+        "--label",
+        "Linux local terminal",
+        "--anchor",
+        "2026-06-02-linux-local-terminal",
+        "--matrix",
+        matrix_path.to_str().unwrap(),
+        "--validation-log",
+        log_path.to_str().unwrap(),
+        "--dry-run",
+    ])
+    .assert()
+    .failure()
+    .stderr(contains(
+        "Core create/reconnect Pass requires a non-placeholder evidence summary",
+    ));
 }

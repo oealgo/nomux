@@ -54,7 +54,9 @@ Candidate C: configurable prefix sequence
 - Works inside Zellij: conflict risk; must detect parent mux and warn.
 - Conflicts with shell/editor: lower if it is a deliberate prefix mode rather than global printable letters.
 - Discoverability: good if action bar always shows the current configured entry.
-- Decision: preferred product model for MVP: `control_entry = "auto"` with visible fallback and user override.
+- Decision: defer prefix mode. The implemented MVP uses visible function-key
+  bindings plus CLI fallbacks instead of a configurable `control_entry` option;
+  keeping a parsed-but-unwired prefix setting would mislead users.
 
 Candidate D: mouse/action-bar click
 

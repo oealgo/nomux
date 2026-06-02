@@ -1,6 +1,6 @@
 use crate::{
     backend::{zellij::ZellijBackend, Backend, BackendSession},
-    config::load_config_with_project,
+    config::{load_config_with_project, MouseMode},
     metadata::read_metadata,
     paths::NomuxPaths,
 };
@@ -11,6 +11,7 @@ use std::{env, fs, path::PathBuf};
 pub struct DoctorReport {
     pub zellij: String,
     pub config: String,
+    pub mouse: String,
     pub metadata: String,
     pub terminal: String,
 }
@@ -23,20 +24,22 @@ pub fn build_report() -> DoctorReport {
     };
 
     let backend_sessions = backend.list_sessions().ok();
-    let (config, metadata) = match NomuxPaths::resolve() {
+    let (config, mouse, metadata) = match NomuxPaths::resolve() {
         Ok(paths) => (
             config_summary(&paths),
+            mouse_summary(&paths),
             metadata_summary(&paths, backend_sessions.as_deref()),
         ),
         Err(err) => {
             let message = format!("path resolution failed: {err}");
-            (message.clone(), message)
+            (message.clone(), message.clone(), message)
         }
     };
 
     DoctorReport {
         zellij,
         config,
+        mouse,
         metadata,
         terminal: terminal_summary(),
     }
@@ -67,6 +70,24 @@ fn project_config_path() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("."))
         .join(".nomux")
         .join("config.toml")
+}
+
+fn mouse_summary(paths: &NomuxPaths) -> String {
+    match load_config_with_project(&paths.config_path, &project_config_path()) {
+        Ok(config) => format!(
+            "configured mouse mode: {}; live capture: unknown; press F12 inside a NoMux workspace to toggle it for the current client; fallback: set mouse = \"disabled\" if selection/copy is more important than click/drag pane control",
+            mouse_mode_label(&config.ui.mouse)
+        ),
+        Err(err) => format!("configured mouse mode: unknown; config invalid: {err:#}"),
+    }
+}
+
+fn mouse_mode_label(mode: &MouseMode) -> &'static str {
+    match mode {
+        MouseMode::Auto => "auto",
+        MouseMode::Enabled => "enabled",
+        MouseMode::Disabled => "disabled",
+    }
 }
 
 fn metadata_summary(paths: &NomuxPaths, backend_sessions: Option<&[BackendSession]>) -> String {
@@ -159,6 +180,7 @@ fn terminal_summary() -> String {
 pub fn print_report(report: &DoctorReport) {
     println!("Zellij: {}", report.zellij);
     println!("Config: {}", report.config);
+    println!("Mouse: {}", report.mouse);
     println!("Metadata: {}", report.metadata);
     println!("Terminal: {}", report.terminal);
 }

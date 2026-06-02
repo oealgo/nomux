@@ -1245,3 +1245,28 @@ Result:
   validation and does not mark matrix rows as pass.
 - `scripts/manual/preflight_validation.sh` now includes the wrapper self-test so
   future preflight runs catch wrapper regressions before manual dogfood testing.
+
+## 2026-06-02 Matrix Apply Strictness
+
+Automated verification:
+
+```bash
+cargo test --test manual_validation_scripts apply_validation_result
+python3 -m py_compile scripts/manual/apply_validation_result.py
+scripts/manual/apply_validation_result.py --self-test
+scripts/manual/release_gate.sh --self-test
+```
+
+Result:
+
+- Overall: Partial pass
+- Release impact: prevents the matrix updater from writing rows that the
+  release gate would immediately reject, but does not close any required
+  human-attached dogfood row.
+- `scripts/manual/apply_validation_result.py` now rejects `Pass` cells with
+  placeholder evidence summaries.
+- It rejects `F-key actions = Pass` unless the validation section includes a
+  complete physical-key byte and observed-behavior table for F2/F3/F4/F5/F6/F7/F8/F10.
+- Scoped matrix cells now require an explicit `- Scoped: ...` decision line;
+  the scoped value appearing only inside the Matrix Cell Evidence table is not
+  enough. `scripts/manual/release_gate.sh --self-test` covers the same rule.

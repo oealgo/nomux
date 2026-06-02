@@ -149,7 +149,10 @@ def section_has_overall_pass(section: str) -> bool:
 
 
 def section_has_scope_decisions(section: str, decisions: list[str]) -> bool:
-    return all(decision in section for decision in decisions)
+    return all(
+        re.search(rf"(?im)^-\s*{re.escape(decision)}\b", section) is not None
+        for decision in decisions
+    )
 
 
 def section_has_unchecked_checklist_items(section: str) -> bool:
@@ -585,6 +588,27 @@ def run_self_test() -> None:
     scoped_rows[0] = "| Linux local terminal | Pass | Scoped: F5 unsupported in this terminal | N/A | Pass | Pass | Pass | [evidence](validation-log.md#linux-local-terminal) |"
     scoped_missing_errors = "\n".join(validate_matrix_text(matrix_text(scoped_rows), valid_log))
     assert "Scoped cell lacks matching validation-log decision: linux-local-terminal" in scoped_missing_errors
+
+    scoped_table_only_log = validation_log_text(
+        {
+            env: (
+                "Result:\n\n"
+                "- Overall: Blocked\n"
+                "- Release impact: narrows scope\n\n"
+                + matrix_cell_evidence_table("Linux local terminal").replace(
+                    "| F-key actions | Pass | physical bytes and matching NoMux/Zellij behavior recorded below |",
+                    "| F-key actions | Scoped: F5 unsupported in this terminal | table-only scope text is not enough |",
+                )
+                if env == "Linux local terminal"
+                else required_pass_body(env)
+            )
+            for env in required_environments
+        }
+    )
+    scoped_table_only_errors = "\n".join(
+        validate_matrix_text(matrix_text(scoped_rows), scoped_table_only_log)
+    )
+    assert "Scoped cell lacks matching validation-log decision: linux-local-terminal" in scoped_table_only_errors
 
     scoped_log = validation_log_text(
         {

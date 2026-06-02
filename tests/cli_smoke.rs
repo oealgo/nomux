@@ -17,6 +17,10 @@ fn doctor_prints_actionable_sections() {
         .success()
         .stdout(contains("Zellij:"))
         .stdout(contains("Config:"))
+        .stdout(contains("Mouse:"))
+        .stdout(contains("configured mouse mode: auto"))
+        .stdout(contains("live capture: unknown"))
+        .stdout(contains("mouse = \"disabled\""))
         .stdout(contains("Metadata:"))
         .stdout(contains("Terminal:"));
 }
@@ -806,7 +810,14 @@ fn contextual_help_terminal_fallbacks_are_discoverable() {
         .stdout(contains("F-keys or Alt+Arrows not working?"))
         .stdout(contains("nomux action split-right"))
         .stdout(contains("nomux action focus left"))
-        .stdout(contains("Mouse enabled?"))
+        .stdout(contains("Mouse not behaving?"))
+        .stdout(contains("Keyboard fallback: Alt+Arrow or F7"))
+        .stdout(contains(
+            "Set mouse = \"disabled\" if this terminal needs normal selection by default",
+        ))
+        .stdout(contains(
+            "NoMux cannot detect live mouse capture state from a detached CLI command yet",
+        ))
         .stdout(contains("Drag pane borders to resize"))
         .stdout(contains("Mouse wheel behavior depends"))
         .stdout(contains("F12 toggles Zellij mouse mode"))

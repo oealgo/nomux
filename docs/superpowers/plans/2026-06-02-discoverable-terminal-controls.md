@@ -29,6 +29,9 @@ Problems:
 - Mouse mode is important context, but it should be shown only when known from
   explicit config/layout/CLI context; NoMux should not guess live per-client
   mouse capture state.
+- Mouse discoverability is not just a config toggle. Users need a clear way to
+  tell whether a mouse problem is caused by terminal support, SSH/nested mux
+  behavior, Zellij mouse mode, or NoMux config.
 
 ## Mission-Level Product Principles
 
@@ -110,6 +113,16 @@ Supported:
 - Document that pane borders can usually be dragged to resize when mouse mode is enabled, but this is backend/terminal-dependent.
 - Document mouse wheel behavior honestly: wheel input may scroll terminal scrollback or the focused pane depending on terminal, shell program, and Zellij mode.
 - Explain that holding Shift lets the terminal handle selection/copy when Zellij mouse mode captures mouse events.
+- Pair every mouse gesture with a keyboard equivalent in help and validation:
+  click-to-focus maps to `Alt+Arrow`/`F7`, border drag maps to keyboard resize
+  actions, wheel/scrollback maps to terminal scrollback/copy-mode guidance, and
+  selection/copy maps to Shift-selection or `mouse = "disabled"`.
+- Provide a mouse troubleshooting path in `nomux help terminal` and `nomux
+  doctor`: show the configured `ui.mouse` value, explain that live mouse
+  capture cannot be detected yet, and point to `F12` plus durable config
+  fallback.
+- Treat mouse as a convenience layer, never as the only way to reach a core
+  operation.
 
 Not supported in this phase:
 
@@ -118,6 +131,9 @@ Not supported in this phase:
 - Live detection of per-client mouse capture state. `F12` can toggle it, but
   NoMux should not claim the current runtime state until a future backend API or
   event receiver can report it.
+- Right-click context menus, double-click actions, drag-and-drop pane movement,
+  or clickable tab/pane labels. These require a real event receiver and would be
+  misleading if described as supported by static terminal output.
 
 References:
 
@@ -274,10 +290,13 @@ Mouse:
 
 ```text
 Click panes to focus when mouse is enabled and supported by the terminal/backend.
+Keyboard equivalent: Alt+Arrow or F7 Focus Next.
 Drag pane borders to resize when supported.
+Keyboard equivalent: nomux action resize increase|decrease left|right|up|down.
 Mouse wheel behavior depends on terminal, Zellij mode, and the focused program.
 F12 toggles mouse mode for this Zellij client when copy/selection gets in the way.
 Hold Shift when selecting/copying terminal text.
+Durable fallback: set mouse = "disabled" if this terminal makes copy/scrollback painful.
 ```
 
 ### Help Panel
@@ -479,6 +498,9 @@ Phase 5 is complete when:
 - [ ] Help explains that `F12` is keybinding-only because Zellij 0.43.1 does
   not expose a CLI mouse-toggle action.
 - [ ] Help explains Shift-selection for terminal copy.
+- [ ] Help and doctor show the configured mouse mode and explain that live
+  mouse capture state cannot yet be detected.
+- [ ] Help pairs each mouse gesture with a keyboard/CLI fallback.
 
 Phase 6 is complete when:
 
@@ -845,6 +867,7 @@ git commit -m "docs: add first-run workspace onboarding"
 **Files:**
 - Modify: `src/layouts.rs`
 - Modify: `src/cli.rs`
+- Modify: `src/commands/doctor.rs`
 - Test: `tests/layout_resolution.rs`
 - Test: `tests/cli_smoke.rs`
 - Docs: `README.md`
@@ -1426,10 +1449,26 @@ In `nomux help terminal`, include:
 ```rust
 println!("  F12 toggles Zellij mouse mode for this client.");
 println!("  Click panes to focus and drag borders to resize when your terminal/backend supports it.");
+println!("  Keyboard fallback: Alt+Arrow or F7 changes focus without mouse.");
 println!("  Mouse wheel behavior depends on terminal, Zellij mode, and the focused program.");
 println!("  Hold Shift to let the terminal select/copy text while mouse mode is enabled.");
+println!("  Durable fallback: set `mouse = \"disabled\"` if this terminal makes copy/scrollback painful.");
 println!("  This is keybinding-only; Zellij 0.43.1 has no `zellij action toggle-mouse-mode` CLI fallback.");
 ```
+
+In `nomux doctor`, include a non-authoritative mouse section:
+
+```rust
+println!("Mouse:");
+println!("  configured mouse mode: {}", mouse_mode_label(config.ui.mouse));
+println!("  live capture: unknown; press F12 inside a NoMux workspace to toggle it for the current client");
+println!("  fallback: set `mouse = \"disabled\"` if selection/copy is more important than click/drag pane control");
+```
+
+Do not report "mouse works" or "mouse is currently on" from `doctor`; a
+non-attached command cannot know what the current terminal client is doing.
+Use a small helper such as `mouse_mode_label(MouseMode) -> &'static str` rather
+than relying on `MouseMode` implementing `Display`.
 
 - [ ] **Step 5: Run focused tests**
 
@@ -1437,6 +1476,7 @@ println!("  This is keybinding-only; Zellij 0.43.1 has no `zellij action toggle-
 cargo test --test layout_resolution
 cargo test --test cli_smoke action_bar_remains_keyboard_first_when_mouse_is_disabled
 cargo test --test cli_smoke contextual_help_terminal_fallbacks_are_discoverable
+cargo test --test cli_smoke doctor_prints_actionable_sections
 ```
 
 Expected: pass.
@@ -1444,8 +1484,75 @@ Expected: pass.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/layouts.rs src/cli.rs tests/layout_resolution.rs tests/cli_smoke.rs README.md
+git add src/layouts.rs src/cli.rs src/commands/doctor.rs tests/layout_resolution.rs tests/cli_smoke.rs README.md
 git commit -m "feat: apply mouse mode to nomux sessions"
+```
+
+### Task 8a: Make Mouse Troubleshooting Discoverable
+
+**Files:**
+- Modify: `src/cli.rs`
+- Modify: `src/commands/doctor.rs`
+- Modify: `README.md`
+- Modify: `scripts/manual/ssh_validation.md`
+- Modify: `scripts/manual/validation_report.sh`
+- Test: `tests/cli_smoke.rs`
+
+- [ ] **Step 1: Add help/doctor assertions**
+
+Extend `contextual_help_terminal_fallbacks_are_discoverable` and
+`doctor_prints_actionable_sections` to assert:
+
+```rust
+.stdout(contains("Mouse:"))
+.stdout(contains("configured mouse mode"))
+.stdout(contains("live capture: unknown"))
+.stdout(contains("Keyboard fallback: Alt+Arrow or F7"))
+.stdout(contains("mouse = \"disabled\""))
+```
+
+- [ ] **Step 2: Add a concise mouse troubleshooting section**
+
+`nomux help terminal` should answer:
+
+```text
+Mouse not behaving?
+  F12 toggles Zellij mouse mode for this client.
+  Keyboard fallback: Alt+Arrow or F7 changes focus.
+  Hold Shift to select/copy text while mouse mode is enabled.
+  Set mouse = "disabled" if this terminal needs normal selection by default.
+  NoMux cannot detect live mouse capture state from a detached CLI command yet.
+```
+
+`nomux doctor` should show the configured mouse mode and the same caveat without
+trying to test mouse events.
+
+- [ ] **Step 3: Add validation rows for terminal-specific mouse capability**
+
+Record each target terminal as one of:
+
+```text
+Mouse focus: works / does not work / not tested
+Mouse border resize: works / does not work / not tested
+Mouse wheel: terminal scrollback / pane app / inconsistent / not tested
+Shift-copy: works / terminal-specific exception / not tested
+F12 toggle: works / intercepted / not tested
+Durable fallback: mouse = "disabled" confirmed / not tested
+```
+
+- [ ] **Step 4: Run focused checks**
+
+```bash
+cargo test --test cli_smoke contextual_help_terminal_fallbacks_are_discoverable
+cargo test --test cli_smoke doctor_prints_actionable_sections
+scripts/manual/validation_report.sh --self-test
+```
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/cli.rs src/commands/doctor.rs tests/cli_smoke.rs README.md scripts/manual/ssh_validation.md scripts/manual/validation_report.sh
+git commit -m "docs: make mouse troubleshooting discoverable"
 ```
 
 ---
