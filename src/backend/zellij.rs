@@ -235,10 +235,14 @@ impl Backend for ZellijBackend {
             .command()
             .args(["list-sessions", "--no-formatting"])
             .output()?;
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
         if !output.status.success() {
+            if is_no_active_sessions_output(&stdout) || is_no_active_sessions_output(&stderr) {
+                return Ok(Vec::new());
+            }
             anyhow::bail!("zellij list-sessions exited with {}", output.status);
         }
-        let stdout = String::from_utf8_lossy(&output.stdout);
         Ok(parse_list_sessions(&stdout))
     }
 
@@ -328,6 +332,12 @@ pub fn parse_list_sessions(stdout: &str) -> Vec<BackendSession> {
             }
         })
         .collect()
+}
+
+fn is_no_active_sessions_output(stdout: &str) -> bool {
+    stdout
+        .trim()
+        .eq_ignore_ascii_case("No active zellij sessions found.")
 }
 
 fn strip_ansi(input: &str) -> String {

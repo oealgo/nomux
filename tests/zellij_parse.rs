@@ -45,6 +45,16 @@ fn list_sessions_requests_unformatted_output() {
     assert!(log.contains("list-sessions --no-formatting"));
 }
 
+#[test]
+fn list_sessions_treats_no_active_sessions_exit_as_empty() {
+    let fake_zellij = fake_zellij_dir_with_no_active_sessions();
+    let backend = ZellijBackend::new(fake_zellij.path().join("zellij").display().to_string());
+
+    let sessions = backend.list_sessions().unwrap();
+
+    assert!(sessions.is_empty());
+}
+
 fn fake_zellij_dir() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let binary = dir.path().join("zellij");
@@ -55,6 +65,24 @@ printf '%s\n' "$*" >> "$(dirname "$0")/zellij.log"
 if [ "$1" = "list-sessions" ] && [ "$2" = "--no-formatting" ]; then
   printf '%s\n' "demo [Created 0s ago]"
   exit 0
+fi
+exit 2
+"#,
+    )
+    .unwrap();
+    make_executable(&binary);
+    dir
+}
+
+fn fake_zellij_dir_with_no_active_sessions() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("zellij");
+    std::fs::write(
+        &binary,
+        r#"#!/bin/sh
+if [ "$1" = "list-sessions" ] && [ "$2" = "--no-formatting" ]; then
+  printf '%s\n' "No active zellij sessions found." >&2
+  exit 1
 fi
 exit 2
 "#,
