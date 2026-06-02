@@ -27,6 +27,30 @@ Problems:
 - `mouse = "auto" | "enabled" | "disabled"` exists in config, but generated Zellij config does not currently apply it.
 - Mouse support can be supported for backend pane interactions, but not for clicking text in the current static action bar.
 
+## Mission-Level Product Principles
+
+These principles should guide every control, menu, label, and fallback:
+
+1. **No dead ends.** Every screen should answer what the user can do next, how
+   to leave safely, and how to get back.
+2. **Plain-language intent first.** Prefer `Leave`, `New Pane`, `Split Right`,
+   `Layouts`, and `Reconnect` in visible UI. Keep technical words such as
+   `detach`, `backend session`, and `metadata` in detailed help.
+3. **Three paths for important actions.** Core operations must be reachable by
+   visible keybinding, menu/help/palette discovery, and explicit CLI command.
+4. **Current context is always visible.** The user should see workspace name,
+   pane count when known, mouse mode, and the safest escape/reconnect hint.
+5. **Safe before powerful.** Destructive actions should look different, explain
+   the consequence, and have a recovery path where possible.
+6. **Terminal variability is normal.** F-keys, Alt keys, mouse capture, Unicode,
+   color, SSH, and nested multiplexers vary. NoMux should detect, document, and
+   offer fallbacks instead of assuming the best case.
+7. **Visual, not noisy.** Use boxes, grouping, and whitespace for menus/help,
+   but keep the persistent bar compact enough that it does not steal the user's
+   workspace.
+8. **Do not fake interactivity.** Do not make text look clickable until NoMux has
+   an event receiver that can actually handle clicks.
+
 ## Visual Design Decision
 
 NoMux should not use only plain text separated by `|` as its primary visual
@@ -140,6 +164,18 @@ Very narrow bar:
 NoMux | F1 Help | F10 Leave
 ```
 
+The bar should answer four questions without requiring help:
+
+```text
+Where am I?       NoMux dev
+What is running?  3 panes
+How do I learn?   F1 Help
+How do I leave?   F10 Leave
+```
+
+If context cannot be known live, show only truthful static information and point
+to `nomux sessions` or `F1 Help`; do not show stale pane counts.
+
 Terminology:
 
 - Use `Leave` in the bar for normal users.
@@ -225,12 +261,49 @@ F-keys not working?
   nomux action focus-next
 ```
 
+### Leaving And Returning
+
+Leaving is a core flow, not an advanced action. The user model should be:
+
+```text
+F10 Leave
+Your workspace keeps running.
+Return later with: nomux
+```
+
+If Zellij cannot show a post-detach message from the keybinding, NoMux should
+communicate this before detach in the help panel, onboarding, README, and attach
+flow.
+
+### Recovery From Mistakes
+
+Closing a pane may terminate work. NoMux cannot undo every terminal command, but
+it can reduce damage:
+
+- make close visually dangerous,
+- prefer confirmation where NoMux controls the action,
+- keep recent saved-command and pane-preset history visible,
+- provide `nomux command history` and future `nomux pane reopen-last` behavior
+  for commands NoMux launched itself.
+
+### Accessibility And Rendering
+
+The visual language must work without color, Unicode, or a wide terminal:
+
+- Never rely on color alone.
+- Every arrow/icon must have an ASCII word fallback.
+- Boxed panels must fit in 80 columns and have ASCII variants.
+- Small terminals should degrade to `F1 Help | F10 Leave`.
+- `NO_COLOR=1`, `TERM=dumb`, `unicode = "ascii"`, and `mouse = "disabled"`
+  should remain first-class validation paths.
+
 ## File Structure
 
 - Modify `src/control/render.rs`: render clearer labels, contextual workspace/pane summary, and width-aware variants.
 - Create `src/control/panels.rs`: render boxed help and layout panels with Unicode and ASCII modes.
 - Modify `src/control/actions.rs`: add clearer action labels and layout action model.
 - Modify `src/control/executor.rs`: execute layout actions or return precise unsupported messages.
+- Modify `src/history.rs`: expose recent NoMux-launched commands as recovery affordances where applicable.
 - Modify `src/backend/mod.rs`: add backend operations for directional focus and layout application if needed.
 - Modify `src/backend/zellij.rs`: add Zellij calls for layout application if supported through CLI; otherwise keep keybinding-only layout application in generated KDL.
 - Modify `src/layouts.rs`: generate richer NoMux Zellij config, mouse options, directional focus keys, F1 help, F9 layout menu support, and quick layout files.
@@ -241,6 +314,7 @@ F-keys not working?
 - Create `tests/control_panels.rs`: unit-test boxed panel rendering, ASCII fallback, and width constraints.
 - Modify `tests/layout_resolution.rs`: test generated KDL for new keys, mouse settings, and layout files.
 - Modify `tests/cli_smoke.rs`: test help output, action bar output, and new action CLI.
+- Modify `tests/config_state.rs`: test accessibility/rendering config remains accepted and documented.
 
 ---
 
@@ -1011,9 +1085,304 @@ git commit -m "docs: mark close pane as destructive"
 
 ---
 
-## Phase 7: Validate In Real Terminals
+## Phase 7: Mission UX Hardening
 
-### Task 9: Extend Manual Validation For Controls And Mouse
+### Task 9: Add Context-Aware Action Bar Rendering
+
+**Files:**
+- Modify: `src/control/render.rs`
+- Test: `tests/control_executor.rs`
+- Docs: `README.md`
+
+- [ ] **Step 1: Write failing context render tests**
+
+Add to `tests/control_executor.rs`:
+
+```rust
+use nomux::control::render::{render_action_bar_with_context, ActionBarContext};
+
+#[test]
+fn action_bar_shows_truthful_workspace_context() {
+    let bar = render_action_bar_with_context(
+        &nomux::control::actions::essential_actions(),
+        ActionBarContext {
+            workspace: Some("dev".to_string()),
+            pane_count: Some(3),
+            mouse_enabled: Some(true),
+        },
+        120,
+        GlyphMode::Unicode,
+    );
+
+    assert!(bar.contains("NoMux dev"));
+    assert!(bar.contains("3 panes"));
+    assert!(bar.contains("mouse on"));
+    assert!(bar.contains("F1 Help"));
+    assert!(bar.contains("F10 Leave"));
+}
+
+#[test]
+fn action_bar_does_not_show_unknown_pane_count() {
+    let bar = render_action_bar_with_context(
+        &nomux::control::actions::essential_actions(),
+        ActionBarContext {
+            workspace: Some("dev".to_string()),
+            pane_count: None,
+            mouse_enabled: None,
+        },
+        80,
+        GlyphMode::Ascii,
+    );
+
+    assert!(bar.contains("NoMux dev"));
+    assert!(!bar.contains("panes"));
+    assert!(bar.contains("F1 Help"));
+    assert!(bar.contains("F10 Leave"));
+}
+```
+
+Run:
+
+```bash
+cargo test --test control_executor action_bar_shows_truthful_workspace_context
+```
+
+Expected: fails because `ActionBarContext` and `render_action_bar_with_context` do not exist.
+
+- [ ] **Step 2: Implement context struct and renderer**
+
+Add to `src/control/render.rs`:
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ActionBarContext {
+    pub workspace: Option<String>,
+    pub pane_count: Option<usize>,
+    pub mouse_enabled: Option<bool>,
+}
+
+pub fn render_action_bar_with_context(
+    actions: &[ActionLabel],
+    context: ActionBarContext,
+    width: usize,
+    glyphs: GlyphMode,
+) -> String {
+    let separator = match glyphs {
+        GlyphMode::Unicode => " | ",
+        GlyphMode::Ascii => " | ",
+    };
+    let mut prefix_parts = vec![match context.workspace {
+        Some(workspace) if !workspace.trim().is_empty() => format!("NoMux {workspace}"),
+        _ => "NoMux".to_string(),
+    }];
+
+    if let Some(count) = context.pane_count {
+        let noun = if count == 1 { "pane" } else { "panes" };
+        prefix_parts.push(format!("{count} {noun}"));
+    }
+    if let Some(mouse_enabled) = context.mouse_enabled {
+        prefix_parts.push(if mouse_enabled { "mouse on" } else { "mouse off" }.to_string());
+    }
+
+    let control_bar = render_action_bar(actions, width, glyphs);
+    let controls = control_bar
+        .strip_prefix("NoMux")
+        .map(str::trim_start_matches)
+        .unwrap_or(control_bar.as_str());
+    let candidate = format!("{}{}{}", prefix_parts.join(separator), separator, controls);
+
+    if candidate.chars().count() <= width {
+        candidate
+    } else {
+        render_action_bar(actions, width, glyphs)
+    }
+}
+```
+
+- [ ] **Step 3: Run focused tests**
+
+```bash
+cargo test --test control_executor action_bar_shows_truthful_workspace_context action_bar_does_not_show_unknown_pane_count
+```
+
+Expected: pass.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/control/render.rs tests/control_executor.rs README.md
+git commit -m "feat: show workspace context in action bar"
+```
+
+### Task 10: Enforce Action Parity Across Keys, Help, Palette, And CLI
+
+**Files:**
+- Modify: `src/cli.rs`
+- Test: `tests/cli_smoke.rs`
+- Docs: `README.md`
+
+- [ ] **Step 1: Write failing parity test**
+
+Add to `tests/cli_smoke.rs`:
+
+```rust
+#[test]
+fn visible_controls_have_cli_and_help_fallbacks() {
+    let mut help = Command::cargo_bin("nomux").unwrap();
+    help.args(["help", "actions"])
+        .assert()
+        .success()
+        .stdout(contains("F2"))
+        .stdout(contains("nomux action new-shell"))
+        .stdout(contains("F3"))
+        .stdout(contains("nomux action split-right"))
+        .stdout(contains("F4"))
+        .stdout(contains("nomux action split-down"))
+        .stdout(contains("F7"))
+        .stdout(contains("nomux action focus-next"))
+        .stdout(contains("F8"))
+        .stdout(contains("nomux action zoom"))
+        .stdout(contains("F9"))
+        .stdout(contains("nomux action layout 2x2"))
+        .stdout(contains("F10"))
+        .stdout(contains("Return later with: nomux"));
+}
+```
+
+Run:
+
+```bash
+cargo test --test cli_smoke visible_controls_have_cli_and_help_fallbacks
+```
+
+Expected: fails until help text includes every visible action and fallback.
+
+- [ ] **Step 2: Update action help to show every fallback**
+
+In `src/cli.rs::print_help_topic`, make `actions` help include:
+
+```rust
+println!("Visible controls and command fallbacks");
+println!("  F2 New Pane       nomux action new-shell");
+println!("  F3 Split Right    nomux action split-right");
+println!("  F4 Split Down     nomux action split-down");
+println!("  Alt+Arrow Focus   nomux action focus <left|right|up|down>");
+println!("  F7 Focus Next     nomux action focus-next");
+println!("  F8 Zoom           nomux action zoom");
+println!("  F9 Layouts        nomux action layout 2x2");
+println!("  F10 Leave         Return later with: nomux");
+println!("  F6 Close Pane     nomux action close-pane --yes");
+println!("Danger: close pane may terminate the command running there.");
+```
+
+- [ ] **Step 3: Run focused test**
+
+```bash
+cargo test --test cli_smoke visible_controls_have_cli_and_help_fallbacks
+```
+
+Expected: pass after the help text is complete.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/cli.rs tests/cli_smoke.rs README.md
+git commit -m "docs: align visible controls with CLI fallbacks"
+```
+
+### Task 11: Add Recovery And Accessibility Validation
+
+**Files:**
+- Modify: `src/cli.rs`
+- Modify: `README.md`
+- Modify: `scripts/manual/ssh_validation.md`
+- Modify: `docs/dogfood-matrix.md`
+- Test: `tests/cli_smoke.rs`
+
+- [ ] **Step 1: Write failing terminal help test**
+
+Add to `tests/cli_smoke.rs`:
+
+```rust
+#[test]
+fn terminal_help_covers_accessibility_and_recovery() {
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["help", "terminal"])
+        .assert()
+        .success()
+        .stdout(contains("NO_COLOR=1 nomux doctor"))
+        .stdout(contains("TERM=dumb nomux doctor"))
+        .stdout(contains("unicode = \"ascii\""))
+        .stdout(contains("mouse = \"disabled\""))
+        .stdout(contains("Hold Shift"))
+        .stdout(contains("nomux command history"))
+        .stdout(contains("F-keys not working?"));
+}
+```
+
+Run:
+
+```bash
+cargo test --test cli_smoke terminal_help_covers_accessibility_and_recovery
+```
+
+Expected: fails until terminal help includes the missing guidance.
+
+- [ ] **Step 2: Update terminal help**
+
+In `src/cli.rs::print_help_topic`, make `terminal` help include:
+
+```rust
+println!("F-keys not working?");
+println!("  nomux help actions");
+println!("  nomux action split-right");
+println!("  nomux action split-down");
+println!("  nomux action focus-next");
+println!("Accessibility and fallback checks:");
+println!("  NO_COLOR=1 nomux doctor");
+println!("  TERM=dumb nomux doctor");
+println!("  unicode = \"ascii\"");
+println!("  mouse = \"disabled\"");
+println!("Mouse and copy:");
+println!("  Hold Shift to let the terminal select/copy text.");
+println!("Recovery:");
+println!("  nomux command history");
+println!("  Re-run saved commands with `nomux command run <name>`.");
+```
+
+- [ ] **Step 3: Update manual validation rows**
+
+Add validation rows:
+
+```text
+No-color rendering
+ASCII/unicode fallback
+Small terminal density
+Visible CLI fallback for each key
+Recent command recovery
+Post-leave reconnect understanding
+```
+
+- [ ] **Step 4: Run focused tests**
+
+```bash
+cargo test --test cli_smoke terminal_help_covers_accessibility_and_recovery
+```
+
+Expected: pass.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/cli.rs tests/cli_smoke.rs README.md scripts/manual/ssh_validation.md docs/dogfood-matrix.md
+git commit -m "docs: add terminal fallback and recovery guidance"
+```
+
+---
+
+## Phase 8: Validate In Real Terminals
+
+### Task 12: Extend Manual Validation For Controls And Mouse
 
 **Files:**
 - Modify: `scripts/manual/ssh_validation.md`
@@ -1033,6 +1402,11 @@ F9 layout menu
 Mouse focus when enabled
 Shift-copy with mouse enabled
 Mouse disabled copy behavior
+No-color rendering
+ASCII/unicode fallback
+Visible CLI fallback for each key
+Recent command recovery
+Post-leave reconnect understanding
 ```
 
 - [ ] **Step 2: Add exact manual instructions**
@@ -1049,6 +1423,11 @@ Add instructions:
 7. With `mouse = "enabled"`, click panes and record whether focus changes.
 8. Hold Shift and select text to confirm terminal copy still works.
 9. With `mouse = "disabled"`, confirm normal terminal text selection works.
+10. Run `NO_COLOR=1 nomux action bar --width 80` and confirm the output is understandable.
+11. Run `nomux action bar --width 40 --ascii` and confirm the small fallback still shows help/leave.
+12. Confirm `nomux help actions` gives a CLI fallback for each visible key.
+13. Run a saved command, close its pane, and confirm `nomux command history` gives the user a recovery clue.
+14. Detach/leave and confirm the user can understand how to reconnect with `nomux`.
 ```
 
 - [ ] **Step 3: Run release gate self-test**
@@ -1077,6 +1456,10 @@ git commit -m "test: add discoverable controls validation"
 4. **Do not overpromise mouse.** Mouse focus/resize can ride on Zellij; clickable NoMux buttons require a future event receiver.
 5. **Make close visibly dangerous.** Closing panes is not equivalent to focus or zoom.
 6. **Add real terminal validation.** Function keys, Alt+Arrow, and mouse behavior vary across terminals, SSH, and nested multiplexers.
+7. **Keep context visible.** Workspace name, pane count when known, mouse mode, help, and leave/reconnect should be visible without opening docs.
+8. **Make every visible action reachable another way.** If a key fails, users need the matching CLI command and help/palette path.
+9. **Design for recovery.** NoMux cannot undo arbitrary terminal work, but it can expose recent NoMux-launched commands and make close/leave consequences clear.
+10. **Validate accessibility modes.** No-color, ASCII, small terminal, mouse-disabled, SSH, and nested mux paths are not edge cases for this product.
 
 ## Verification Checklist
 
@@ -1096,11 +1479,11 @@ Run in real terminals before release-ready claims:
 scripts/manual/preflight_validation.sh
 ```
 
-Then complete the human-attached validation rows for Linux/macOS local terminals, SSH, nested mux, small terminal, copy/scrollback, F-key behavior, Alt+Arrow behavior, and mouse behavior.
+Then complete the human-attached validation rows for Linux/macOS local terminals, SSH, nested mux, small terminal, no-color rendering, ASCII rendering, copy/scrollback, F-key behavior, Alt+Arrow behavior, mouse behavior, CLI fallback parity, and recovery guidance.
 
 ## Self-Review
 
-- Spec coverage: Covers clearer controls, 2-pane and 4-pane layouts, pane selection, mouse support, close-pane safety, docs, and validation.
+- Spec coverage: Covers clearer controls, visual panels, first-run onboarding, 2-pane and 4-pane layouts, pane selection, mouse support, close-pane safety, live context, command fallback parity, recovery guidance, accessibility modes, docs, and validation.
 - Placeholder scan: No placeholder sections remain; each phase has concrete files, tests, and commands.
 - Type consistency: Existing names are preserved where known: `MouseMode`, `materialize_zellij_config`, `render_action_bar`, `ActionCommand`, `SplitDirection`, `PaneDirection`.
 - Risk: `F1` help and `F9` layout menu use Zellij `Run`/`OverrideLayout` behavior and must be validated against the installed Zellij version. If KDL syntax differs, keep the user-facing model but adjust generated KDL to the version-supported form.
