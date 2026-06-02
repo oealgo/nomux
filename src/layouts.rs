@@ -343,12 +343,12 @@ fn builtin_layout_contents(
     };
     layout.contents.replace(
         "nomux action bar --width 80",
-        &format!(
+        &kdl_string_escape(&format!(
             "nomux action bar --width 80 --workspace-name {} --pane-count {} --mouse {}",
             shell_quote(&context.workspace_name),
             layout.panes.len(),
             mouse_context(context.mouse.clone())
-        ),
+        )),
     )
 }
 
@@ -445,4 +445,8 @@ fn shell_quote(value: &str) -> String {
         return value.to_string();
     }
     format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+fn kdl_string_escape(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
 }
