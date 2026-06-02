@@ -112,6 +112,26 @@ References:
 - Zellij supports configurable keybindings and actions such as `NewPane`, `MoveFocus`, `Run`, `Detach`, `ToggleMouseMode`, and `OverrideLayout`: https://zellij.dev/documentation/keybindings-possible-actions.html
 - Zellij supports `mouse_mode` and notes mouse/copy tradeoffs: https://zellij.dev/documentation/options
 - Zellij compatibility docs describe using Shift to let the terminal handle selection/copy when mouse mode is active: https://zellij.dev/documentation/compatibility.html
+- Zellij documents `zellij action override-layout /path/to/layout.kdl --retain-existing-terminal-panes --apply-only-to-active-tab` for applying layouts to the active tab: https://zellij.dev/documentation/layouts.html
+
+## Plan Review Corrections
+
+This plan was reviewed against the current code and Zellij capabilities. These
+constraints are now part of the implementation contract:
+
+- `F9 Layouts` is a discoverability panel, not a truly interactive clickable or
+  key-capturing menu. A static command pane cannot receive `1`, `2`, `4`, or
+  mouse clicks as NoMux menu choices.
+- Immediate layout application must use direct keybindings such as `Alt+1`,
+  `Alt+2`, and `Alt+4`, plus CLI commands such as `nomux action layout 2x2`.
+- `nomux action layout <shape>` must be implemented before help, palette, or
+  validation can claim that CLI fallback exists.
+- Mouse mode should be implemented only through Zellij `mouse_mode` and
+  documented terminal behavior. Clickable NoMux action labels remain out of
+  scope until a Zellij plugin or persistent TUI event receiver exists.
+- Context-aware action bars may only show workspace name and pane count when
+  that data is known from metadata or explicit arguments. They must not pretend
+  to be live pane telemetry.
 
 ## Target User Flow
 
@@ -188,12 +208,13 @@ User should be able to create common shapes without thinking in multiplexer prim
 
 ```text
 ┌ NoMux Layouts ─────────────────────┐
-│ Choose a layout                    │
+│ Apply a layout                     │
 │                                    │
-│ 1  Side by side      2 panes       │
-│ 2  Stacked           2 panes       │
-│ 4  Grid              4 panes       │
+│ Alt+1  Side by side  2 panes       │
+│ Alt+2  Stacked       2 panes       │
+│ Alt+4  Grid          4 panes       │
 │                                    │
+│ CLI: nomux action layout 2x2       │
 │ Esc Cancel                         │
 └────────────────────────────────────┘
 ```
@@ -205,6 +226,13 @@ nomux action layout 2x1
 nomux action layout 1x2
 nomux action layout 2x2
 ```
+
+Future interactive menu:
+
+- A true `F9` menu where `1`, `2`, `4`, or mouse clicks apply a layout requires
+  a Zellij plugin, a persistent TUI pane with event handling, or an equivalent
+  event receiver.
+- Do not design static terminal text as if it were clickable or key-capturing.
 
 ### Pane Selection
 
@@ -301,11 +329,11 @@ The visual language must work without color, Unicode, or a wide terminal:
 
 - Modify `src/control/render.rs`: render clearer labels, contextual workspace/pane summary, and width-aware variants.
 - Create `src/control/panels.rs`: render boxed help and layout panels with Unicode and ASCII modes.
-- Modify `src/control/actions.rs`: add clearer action labels and layout action model.
-- Modify `src/control/executor.rs`: execute layout actions or return precise unsupported messages.
+- Modify `src/control/actions.rs`: add clearer action labels where needed.
+- Modify `src/control/executor.rs`: execute pane actions or return precise unsupported messages.
 - Modify `src/history.rs`: expose recent NoMux-launched commands as recovery affordances where applicable.
 - Modify `src/backend/mod.rs`: add backend operations for directional focus and layout application if needed.
-- Modify `src/backend/zellij.rs`: add Zellij calls for layout application if supported through CLI; otherwise keep keybinding-only layout application in generated KDL.
+- Modify `src/backend/zellij.rs`: add `zellij action override-layout` calls for layout application.
 - Modify `src/layouts.rs`: generate richer NoMux Zellij config, mouse options, directional focus keys, F1 help, F9 layout menu support, and quick layout files.
 - Modify `src/cli.rs`: pass loaded config into Zellij config materialization, add `nomux action layout`, improve help topics.
 - Modify `src/config.rs`: keep current mouse enum, add validation/doc coverage for action bar mode if introduced.
@@ -315,6 +343,60 @@ The visual language must work without color, Unicode, or a wide terminal:
 - Modify `tests/layout_resolution.rs`: test generated KDL for new keys, mouse settings, and layout files.
 - Modify `tests/cli_smoke.rs`: test help output, action bar output, and new action CLI.
 - Modify `tests/config_state.rs`: test accessibility/rendering config remains accepted and documented.
+
+## Definition Of Done By Phase
+
+Phase 1 is complete when:
+
+- [ ] The persistent action bar no longer contains unexplained abbreviations.
+- [ ] Wide, compact, and narrow bars remain within the requested width.
+- [ ] README examples use the same labels as the rendered bar.
+
+Phase 2 is complete when:
+
+- [ ] Help and layout panels have Unicode and ASCII renderers.
+- [ ] Boxed panels fit in 80 columns.
+- [ ] Empty-state onboarding tells users how to start, leave, and return.
+
+Phase 3 is complete when:
+
+- [ ] `F1` opens readable help.
+- [ ] Alt+Arrow focus bindings exist.
+- [ ] `nomux help terminal` documents fallback commands for broken keys.
+
+Phase 4 is complete when:
+
+- [ ] Quick layout files are materialized.
+- [ ] `F9` opens an honest layout help panel.
+- [ ] `Alt+1`, `Alt+2`, and `Alt+4` apply quick layouts with Zellij `OverrideLayout`.
+- [ ] `nomux action layout 2x1|1x2|2x2` applies the same layouts.
+
+Phase 5 is complete when:
+
+- [ ] `ui.mouse = "auto" | "enabled" | "disabled"` changes generated Zellij `mouse_mode`.
+- [ ] Help explains click-to-focus as backend/terminal-dependent.
+- [ ] Help explains Shift-selection for terminal copy.
+
+Phase 6 is complete when:
+
+- [ ] Close-pane labels communicate danger.
+- [ ] CLI-controlled close still requires `--yes`.
+- [ ] Help explains that close may terminate the command in the pane.
+
+Phase 7 is complete when:
+
+- [ ] The bar can show workspace name only when known.
+- [ ] The bar can show pane count only when known.
+- [ ] Each visible key has a documented CLI fallback.
+- [ ] Terminal help covers no-color, ASCII, mouse-disabled, and recovery paths.
+
+Phase 8 is complete when:
+
+- [ ] Manual validation rows cover local terminal, SSH, nested mux, F-keys,
+  Alt+Arrow, mouse, copy/scrollback, ASCII, no-color, small terminal, CLI
+  fallback parity, and recovery guidance.
+- [ ] `scripts/manual/validation_report.sh --self-test` passes.
+- [ ] `scripts/manual/release_gate.sh --self-test` passes.
 
 ---
 
@@ -435,10 +517,11 @@ fn layout_panel_uses_boxed_unicode_layout() {
     let panel = render_layout_panel(PanelGlyphMode::Unicode);
 
     assert!(panel.contains("┌ NoMux Layouts"));
-    assert!(panel.contains("Choose a layout"));
-    assert!(panel.contains("1  Side by side"));
-    assert!(panel.contains("2  Stacked"));
-    assert!(panel.contains("4  Grid"));
+    assert!(panel.contains("Apply a layout"));
+    assert!(panel.contains("Alt+1  Side by side"));
+    assert!(panel.contains("Alt+2  Stacked"));
+    assert!(panel.contains("Alt+4  Grid"));
+    assert!(panel.contains("nomux action layout 2x2"));
     assert!(panel.contains("Esc Cancel"));
 }
 
@@ -515,24 +598,26 @@ pub fn render_layout_panel(glyphs: PanelGlyphMode) -> String {
     match glyphs {
         PanelGlyphMode::Unicode => [
             "┌ NoMux Layouts ─────────────────────┐",
-            "│ Choose a layout                    │",
+            "│ Apply a layout                     │",
             "│                                    │",
-            "│ 1  Side by side      2 panes       │",
-            "│ 2  Stacked           2 panes       │",
-            "│ 4  Grid              4 panes       │",
+            "│ Alt+1  Side by side  2 panes       │",
+            "│ Alt+2  Stacked       2 panes       │",
+            "│ Alt+4  Grid          4 panes       │",
             "│                                    │",
+            "│ CLI: nomux action layout 2x2       │",
             "│ Esc Cancel                         │",
             "└────────────────────────────────────┘",
         ]
         .join("\n"),
         PanelGlyphMode::Ascii => [
             "+ NoMux Layouts --------------------+",
-            "| Choose a layout                   |",
+            "| Apply a layout                    |",
             "|                                   |",
-            "| 1  Side by side      2 panes      |",
-            "| 2  Stacked           2 panes      |",
-            "| 4  Grid              4 panes      |",
+            "| Alt+1  Side by side  2 panes      |",
+            "| Alt+2  Stacked       2 panes      |",
+            "| Alt+4  Grid          4 panes      |",
             "|                                   |",
+            "| CLI: nomux action layout 2x2      |",
             "| Esc Cancel                        |",
             "+-----------------------------------+",
         ]
@@ -699,7 +784,22 @@ Keep `F7 FocusNextPane` as fallback.
 
 - [ ] **Step 3: Update `nomux help actions`**
 
-In `src/cli.rs::print_help_topic`, update the action help copy:
+In `src/cli.rs::run_action`, make `ActionCommand::Help` render the boxed help
+panel from `src/control/panels.rs`:
+
+```rust
+if matches!(command, ActionCommand::Help) {
+    let glyphs = if config.ui.unicode == UnicodeMode::Ascii {
+        PanelGlyphMode::Ascii
+    } else {
+        PanelGlyphMode::Unicode
+    };
+    println!("{}", render_help_panel(glyphs));
+    return Ok(());
+}
+```
+
+In `src/cli.rs::print_help_topic`, update the `actions` topic copy:
 
 ```rust
 println!("  F1 help, F2 new pane, F3 split right, F4 split down");
@@ -714,6 +814,7 @@ println!("  F-keys not working? Run `nomux help terminal` for fallbacks.");
 ```bash
 cargo test --test layout_resolution zellij_config_materializes_nomux_function_key_bindings
 cargo test --test cli_smoke contextual_help_actions_and_commands_are_discoverable
+cargo test --test cli_smoke action_help_prints_discoverable_operations
 ```
 
 Expected: pass after updating expected help text.
@@ -775,7 +876,6 @@ fn quick_layouts_are_materialized_into_nomux_home() {
     assert!(quick.grid.ends_with("quick-2x2.kdl"));
 
     let grid = std::fs::read_to_string(&quick.grid).unwrap();
-    assert!(grid.contains("retain_existing_terminal_panes"));
     assert!(grid.contains("pane split_direction=\"vertical\""));
     assert!(grid.contains("pane split_direction=\"horizontal\""));
 }
@@ -855,6 +955,12 @@ assert!(config.contains("NoMux Layouts"));
 assert!(config.contains("quick-2x1.kdl"));
 assert!(config.contains("quick-1x2.kdl"));
 assert!(config.contains("quick-2x2.kdl"));
+assert!(config.contains("bind \"Alt 1\""));
+assert!(config.contains("bind \"Alt 2\""));
+assert!(config.contains("bind \"Alt 4\""));
+assert!(config.contains("OverrideLayout"));
+assert!(config.contains("retain_existing_terminal_panes true"));
+assert!(config.contains("apply_only_to_active_tab true"));
 ```
 
 Run:
@@ -870,32 +976,62 @@ Expected: fails because F9 is not generated.
 Replace `NOMUX_ZELLIJ_CONFIG` with a function:
 
 ```rust
-pub fn render_zellij_config(quick: &QuickLayoutPaths, mouse: MouseMode) -> String {
+pub fn render_zellij_config(quick: &QuickLayoutPaths) -> String {
     format!(
-        r#"mouse_mode {mouse_mode}
-
-keybinds {{
+        r#"keybinds {{
     shared_except "locked" {{
         bind "F9" {{
-            Run "sh" "-lc" "printf 'NoMux Layouts\n1 side-by-side\n2 stacked\n4 grid\nPress nomux action layout 2x2 from another pane for CLI fallback\n'; sleep 3600" {{
+            Run "sh" "-lc" "printf 'NoMux Layouts\nAlt+1 side-by-side\nAlt+2 stacked\nAlt+4 grid\nCLI: nomux action layout 2x2\n'; sleep 3600" {{
                 floating true
                 width "70%"
                 height "50%"
                 name "NoMux Layouts"
             }}
         }}
+        bind "Alt 1" {{
+            OverrideLayout {{
+                layout "{side_by_side}"
+                retain_existing_terminal_panes true
+                apply_only_to_active_tab true
+            }}
+        }}
+        bind "Alt 2" {{
+            OverrideLayout {{
+                layout "{stacked}"
+                retain_existing_terminal_panes true
+                apply_only_to_active_tab true
+            }}
+        }}
+        bind "Alt 4" {{
+            OverrideLayout {{
+                layout "{grid}"
+                retain_existing_terminal_panes true
+                apply_only_to_active_tab true
+            }}
+        }}
     }}
 }}
 "#,
-        mouse_mode = match mouse {
-            MouseMode::Disabled => "false",
-            MouseMode::Auto | MouseMode::Enabled => "true",
-        },
+        side_by_side = quick.side_by_side.display(),
+        stacked = quick.stacked.display(),
+        grid = quick.grid.display(),
     )
 }
 ```
 
-Use a dedicated helper to render the full config, including F1/F2/F3/F4/F5/F6/F7/F8/F10 and Alt+Arrow bindings.
+Use a dedicated helper to render the full config, including F1/F2/F3/F4/F5/F6/F7/F8/F10, Alt+Arrow bindings, F9 layout panel, and Alt+1/Alt+2/Alt+4 direct layout application.
+
+The F9 panel text must be honest:
+
+```text
+NoMux Layouts
+Alt+1 side-by-side
+Alt+2 stacked
+Alt+4 grid
+CLI: nomux action layout 2x2
+```
+
+Do not describe `F9` as a clickable or key-capturing menu in this phase.
 
 - [ ] **Step 3: Run focused tests**
 
@@ -912,11 +1048,171 @@ git add src/layouts.rs tests/layout_resolution.rs README.md
 git commit -m "feat: expose quick layout menu"
 ```
 
+### Task 7: Implement CLI Layout Action
+
+**Files:**
+- Modify: `src/cli.rs`
+- Modify: `src/layouts.rs`
+- Modify: `src/backend/zellij.rs`
+- Test: `tests/cli_smoke.rs`
+
+- [ ] **Step 1: Write failing CLI layout action test**
+
+Add to `tests/cli_smoke.rs`:
+
+```rust
+#[test]
+fn layout_action_applies_quick_layout_to_active_tab() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "--workspace", "running", "layout", "2x2"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Applied layout 2x2 to running"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action override-layout"));
+    assert!(log.contains("quick-2x2.kdl"));
+    assert!(log.contains("--retain-existing-terminal-panes"));
+    assert!(log.contains("--apply-only-to-active-tab"));
+}
+```
+
+Run:
+
+```bash
+cargo test --test cli_smoke layout_action_applies_quick_layout_to_active_tab
+```
+
+Expected: fails because `nomux action layout` does not exist.
+
+- [ ] **Step 2: Add layout action types**
+
+In `src/layouts.rs`, add:
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuickLayout {
+    TwoByOne,
+    OneByTwo,
+    TwoByTwo,
+}
+```
+
+Add a helper on `QuickLayoutPaths`:
+
+```rust
+impl QuickLayoutPaths {
+    pub fn path_for(&self, layout: QuickLayout) -> &Path {
+        match layout {
+            QuickLayout::TwoByOne => &self.side_by_side,
+            QuickLayout::OneByTwo => &self.stacked,
+            QuickLayout::TwoByTwo => &self.grid,
+        }
+    }
+}
+```
+
+In `src/cli.rs`, add to `ActionCommand`:
+
+```rust
+Layout {
+    shape: String,
+},
+```
+
+- [ ] **Step 3: Parse layout shape**
+
+Add to `src/cli.rs`:
+
+```rust
+fn parse_quick_layout(value: &str) -> Result<QuickLayout> {
+    match value {
+        "2x1" => Ok(QuickLayout::TwoByOne),
+        "1x2" => Ok(QuickLayout::OneByTwo),
+        "2x2" => Ok(QuickLayout::TwoByTwo),
+        other => bail!("unknown layout '{other}'; expected 2x1, 1x2, or 2x2"),
+    }
+}
+```
+
+- [ ] **Step 4: Add backend method**
+
+Implement in `src/backend/zellij.rs` using the materialized quick layout path:
+
+```rust
+pub fn override_layout(&self, _session: &str, layout_path: &Path) -> anyhow::Result<()> {
+    let status = self
+        .command()
+        .args([
+            "action",
+            "override-layout",
+            layout_path.to_str().context("layout path must be utf-8")?,
+            "--retain-existing-terminal-panes",
+            "--apply-only-to-active-tab",
+        ])
+        .status()?;
+    if !status.success() {
+        anyhow::bail!("zellij action override-layout exited with {status}");
+    }
+    Ok(())
+}
+```
+
+Do not route quick-layout application through `ActionBackend`; it needs a
+materialized layout path and is clearer as a CLI/backend operation.
+
+- [ ] **Step 5: Wire CLI action**
+
+In `run_action`, handle:
+
+```rust
+ActionCommand::Layout { shape } => {
+    let quick = materialize_quick_layouts(&NomuxPaths::resolve()?)?;
+    let layout_path = quick.path_for(parse_quick_layout(&shape)?);
+    backend.override_layout(&metadata.backend_session, layout_path)?;
+    println!("Applied layout {shape} to {}", metadata.display_name);
+    return Ok(());
+}
+```
+
+Use a helper such as `QuickLayoutPaths::path_for` to avoid duplicate path matching.
+
+- [ ] **Step 6: Run focused test**
+
+```bash
+cargo test --test cli_smoke layout_action_applies_quick_layout_to_active_tab
+```
+
+Expected: pass.
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add src/cli.rs src/layouts.rs src/backend/zellij.rs tests/cli_smoke.rs
+git commit -m "feat: add quick layout action"
+```
+
 ---
 
 ## Phase 5: Make Mouse Config Real
 
-### Task 7: Apply `ui.mouse` To Generated Zellij Config
+### Task 8: Apply `ui.mouse` To Generated Zellij Config
 
 **Files:**
 - Modify: `src/layouts.rs`
@@ -1023,7 +1319,7 @@ git commit -m "feat: apply mouse mode to nomux sessions"
 
 ## Phase 6: Make Close Pane Safer
 
-### Task 8: Stop Presenting Close As A Normal Action
+### Task 9: Stop Presenting Close As A Normal Action
 
 **Files:**
 - Modify: `src/control/render.rs`
@@ -1087,11 +1383,13 @@ git commit -m "docs: mark close pane as destructive"
 
 ## Phase 7: Mission UX Hardening
 
-### Task 9: Add Context-Aware Action Bar Rendering
+### Task 10: Add Context-Aware Action Bar Rendering
 
 **Files:**
+- Modify: `src/cli.rs`
 - Modify: `src/control/render.rs`
 - Test: `tests/control_executor.rs`
+- Test: `tests/cli_smoke.rs`
 - Docs: `README.md`
 
 - [ ] **Step 1: Write failing context render tests**
@@ -1199,22 +1497,74 @@ pub fn render_action_bar_with_context(
 }
 ```
 
-- [ ] **Step 3: Run focused tests**
+- [ ] **Step 3: Add explicit CLI inputs for known context**
+
+In `src/cli.rs`, extend `ActionCommand::Bar`:
+
+```rust
+Bar {
+    #[arg(long, default_value_t = 80)]
+    width: usize,
+    #[arg(long)]
+    ascii: bool,
+    #[arg(long)]
+    workspace_name: Option<String>,
+    #[arg(long)]
+    pane_count: Option<usize>,
+}
+```
+
+When either context field is passed, call `render_action_bar_with_context`.
+When neither field is passed, keep the current `render_action_bar` behavior.
+
+Do not infer live pane count from Zellij in this task. The count is only safe
+when supplied by metadata, a layout generator, or a future event receiver.
+
+- [ ] **Step 4: Add CLI context test**
+
+Add to `tests/cli_smoke.rs`:
+
+```rust
+#[test]
+fn action_bar_accepts_explicit_workspace_context() {
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args([
+        "action",
+        "bar",
+        "--width",
+        "120",
+        "--workspace-name",
+        "dev",
+        "--pane-count",
+        "3",
+    ])
+    .env("PATH", "")
+    .assert()
+    .success()
+    .stdout(contains("NoMux dev"))
+    .stdout(contains("3 panes"))
+    .stdout(contains("F1 Help"))
+    .stdout(contains("F10 Leave"));
+}
+```
+
+- [ ] **Step 5: Run focused tests**
 
 ```bash
 cargo test --test control_executor action_bar_shows_truthful_workspace_context action_bar_does_not_show_unknown_pane_count
+cargo test --test cli_smoke action_bar_accepts_explicit_workspace_context
 ```
 
 Expected: pass.
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
-git add src/control/render.rs tests/control_executor.rs README.md
+git add src/cli.rs src/control/render.rs tests/control_executor.rs tests/cli_smoke.rs README.md
 git commit -m "feat: show workspace context in action bar"
 ```
 
-### Task 10: Enforce Action Parity Across Keys, Help, Palette, And CLI
+### Task 11: Enforce Action Parity Across Keys, Help, Palette, And CLI
 
 **Files:**
 - Modify: `src/cli.rs`
@@ -1257,6 +1607,39 @@ cargo test --test cli_smoke visible_controls_have_cli_and_help_fallbacks
 
 Expected: fails until help text includes every visible action and fallback.
 
+Add a palette parity test:
+
+```rust
+#[test]
+fn palette_exposes_visible_layout_and_focus_actions() {
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["palette", "--query", "layout"])
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("layout"))
+        .stdout(contains("nomux action layout 2x2"))
+        .stdout(contains("nomux layout preview grid"));
+
+    let mut focus = Command::cargo_bin("nomux").unwrap();
+    focus
+        .args(["palette", "--query", "focus"])
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("nomux action focus-next"))
+        .stdout(contains("nomux action focus left"));
+}
+```
+
+Run:
+
+```bash
+cargo test --test cli_smoke palette_exposes_visible_layout_and_focus_actions
+```
+
+Expected: fails until palette entries include layout and directional focus fallbacks.
+
 - [ ] **Step 2: Update action help to show every fallback**
 
 In `src/cli.rs::print_help_topic`, make `actions` help include:
@@ -1275,22 +1658,49 @@ println!("  F6 Close Pane     nomux action close-pane --yes");
 println!("Danger: close pane may terminate the command running there.");
 ```
 
-- [ ] **Step 3: Run focused test**
+- [ ] **Step 3: Add palette rows for visible controls**
+
+In `src/cli.rs::action_palette_entries`, add entries for:
+
+```rust
+PaletteEntry {
+    kind: "action",
+    label: "layout-2x2".to_string(),
+    command: "nomux action layout 2x2".to_string(),
+    executable: PaletteExecutable::Action(ActionCommand::Layout {
+        shape: "2x2".to_string(),
+    }),
+}
+PaletteEntry {
+    kind: "action",
+    label: "focus-left".to_string(),
+    command: "nomux action focus left".to_string(),
+    executable: PaletteExecutable::Action(ActionCommand::Focus {
+        direction: "left".to_string(),
+    }),
+}
+```
+
+Also add `layout-2x1`, `layout-1x2`, `focus-right`, `focus-up`, and
+`focus-down` rows so users can discover the full set from fuzzy search.
+
+- [ ] **Step 4: Run focused tests**
 
 ```bash
 cargo test --test cli_smoke visible_controls_have_cli_and_help_fallbacks
+cargo test --test cli_smoke palette_exposes_visible_layout_and_focus_actions
 ```
 
-Expected: pass after the help text is complete.
+Expected: pass after the help and palette rows are complete.
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add src/cli.rs tests/cli_smoke.rs README.md
 git commit -m "docs: align visible controls with CLI fallbacks"
 ```
 
-### Task 11: Add Recovery And Accessibility Validation
+### Task 12: Add Recovery And Accessibility Validation
 
 **Files:**
 - Modify: `src/cli.rs`
@@ -1382,7 +1792,7 @@ git commit -m "docs: add terminal fallback and recovery guidance"
 
 ## Phase 8: Validate In Real Terminals
 
-### Task 12: Extend Manual Validation For Controls And Mouse
+### Task 13: Extend Manual Validation For Controls And Mouse
 
 **Files:**
 - Modify: `scripts/manual/ssh_validation.md`
