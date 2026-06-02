@@ -99,6 +99,18 @@ struct CommandRow {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+struct StyledSegment {
+    text: String,
+    x: usize,
+    y: usize,
+    selected: bool,
+    accent: bool,
+    dim: bool,
+    danger: bool,
+    fills_row: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum CommandAction {
     UserCommand { command: String, confirm: bool },
     SavedPrompt { text: String },
@@ -263,17 +275,9 @@ impl ZellijPlugin for NomuxAppShell {
     }
 
     fn render(&mut self, rows: usize, cols: usize) {
-        println!("{}", fit_line(&self.menu_bar(), cols));
+        render_styled_segments(self.styled_menu_bar_segments(cols));
         if rows > 1 {
-            let second = match self.mode {
-                Mode::MenuOpen => self.items_line(),
-                Mode::ConfirmClosePane => "Close focused pane? Enter confirms, Esc cancels".to_string(),
-                Mode::SessionPicker => self.session_picker_line(),
-                Mode::CommandPicker => self.command_picker_line(),
-                Mode::ConfirmCommand => "Run command? Enter confirms, Esc cancels".to_string(),
-                Mode::Idle | Mode::HintOpen => self.status.clone(),
-            };
-            println!("{}", fit_line(&second, cols));
+            render_styled_segments(self.styled_second_row_segments(cols));
         }
         if self.debug && rows > 2 {
             println!("{}", fit_line(&format!("event: {}", self.last_event), cols));
@@ -684,6 +688,92 @@ impl NomuxAppShell {
         CATEGORIES[self.category].items()
     }
 
+    fn styled_menu_bar_segments(&self, cols: usize) -> Vec<StyledSegment> {
+        let mut segments = vec![StyledSegment::fill(0, cols)];
+        let mut x = push_segment(&mut segments, 1, 0, "NoMux", |segment| {
+            segment.accent = true;
+        });
+        x += 2;
+        for (index, category) in CATEGORIES.iter().enumerate() {
+            let selected = self.mode == Mode::MenuOpen && index == self.category;
+            let text = if selected {
+                format!(" {} ", category.label().to_ascii_uppercase())
+            } else {
+                format!(" {} ", category.label())
+            };
+            x = push_segment(&mut segments, x, 0, &text, |segment| {
+                segment.selected = selected;
+                segment.accent = selected;
+                segment.dim = !selected && self.mode == Mode::MenuOpen;
+            }) + 1;
+        }
+        truncate_segments(segments, cols)
+    }
+
+    fn styled_second_row_segments(&self, cols: usize) -> Vec<StyledSegment> {
+        let mut segments = vec![StyledSegment::fill(1, cols)];
+        match self.mode {
+            Mode::MenuOpen => self.push_styled_items_line(&mut segments),
+            Mode::ConfirmClosePane => {
+                push_segment(&mut segments, 1, 1, "Close focused pane?", |segment| {
+                    segment.danger = true;
+                });
+                push_segment(&mut segments, 22, 1, "Enter confirms, Esc cancels", |segment| {
+                    segment.dim = true;
+                });
+            }
+            Mode::SessionPicker => {
+                push_segment(&mut segments, 1, 1, &self.session_picker_line(), |segment| {
+                    segment.accent = true;
+                });
+            }
+            Mode::CommandPicker => {
+                push_segment(&mut segments, 1, 1, &self.command_picker_line(), |segment| {
+                    segment.accent = true;
+                });
+            }
+            Mode::ConfirmCommand => {
+                push_segment(&mut segments, 1, 1, "Run command?", |segment| {
+                    segment.danger = true;
+                });
+                push_segment(&mut segments, 15, 1, "Enter confirms, Esc cancels", |segment| {
+                    segment.dim = true;
+                });
+            }
+            Mode::Idle | Mode::HintOpen => {
+                push_segment(&mut segments, 1, 1, &self.status, |segment| {
+                    segment.accent = matches!(self.mode, Mode::HintOpen);
+                });
+            }
+        }
+        truncate_segments(segments, cols)
+    }
+
+    fn push_styled_items_line(&self, segments: &mut Vec<StyledSegment>) {
+        let mut x = 1;
+        for (index, item) in self.current_items().iter().enumerate() {
+            let selected = index == self.item;
+            x = push_segment(segments, x, 1, item.label, |segment| {
+                segment.selected = selected;
+                segment.accent = selected;
+                segment.danger = matches!(item.action, MenuAction::ClosePaneConfirm);
+                segment.dim = !selected;
+            });
+            if !item.key.is_empty() {
+                x = push_segment(segments, x + 1, 1, item.key, |segment| {
+                    segment.dim = true;
+                });
+            }
+            x += 3;
+            if index + 1 < self.current_items().len() {
+                x = push_segment(segments, x, 1, "|", |segment| {
+                    segment.dim = true;
+                }) + 3;
+            }
+        }
+    }
+
+    #[cfg(test)]
     fn menu_bar(&self) -> String {
         let mut parts = vec!["NoMux".to_string()];
         for (index, category) in CATEGORIES.iter().enumerate() {
@@ -696,6 +786,7 @@ impl NomuxAppShell {
         parts.join("  ")
     }
 
+    #[cfg(test)]
     fn items_line(&self) -> String {
         self.current_items()
             .iter()
@@ -714,6 +805,93 @@ impl NomuxAppShell {
             })
             .collect::<Vec<_>>()
             .join("  |  ")
+    }
+}
+
+impl StyledSegment {
+    fn fill(y: usize, cols: usize) -> Self {
+        Self {
+            text: " ".repeat(cols),
+            x: 0,
+            y,
+            selected: false,
+            accent: false,
+            dim: false,
+            danger: false,
+            fills_row: true,
+        }
+    }
+
+    fn text(text: &str, x: usize, y: usize) -> Self {
+        Self {
+            text: text.to_string(),
+            x,
+            y,
+            selected: false,
+            accent: false,
+            dim: false,
+            danger: false,
+            fills_row: false,
+        }
+    }
+
+    fn to_text(&self) -> Text {
+        let mut text = Text::new(&self.text).opaque();
+        if self.selected {
+            text = text.selected();
+        }
+        if self.danger {
+            text = text.error_color_all();
+        } else if self.accent {
+            text = text.success_color_all();
+        }
+        if self.dim {
+            text = text.dim_all();
+        }
+        text
+    }
+}
+
+fn push_segment(
+    segments: &mut Vec<StyledSegment>,
+    x: usize,
+    y: usize,
+    text: &str,
+    style: impl FnOnce(&mut StyledSegment),
+) -> usize {
+    let mut segment = StyledSegment::text(text, x, y);
+    style(&mut segment);
+    let next = x + segment.text.chars().count();
+    segments.push(segment);
+    next
+}
+
+fn truncate_segments(mut segments: Vec<StyledSegment>, cols: usize) -> Vec<StyledSegment> {
+    for segment in &mut segments {
+        if segment.x >= cols {
+            segment.text.clear();
+            continue;
+        }
+        let available = cols - segment.x;
+        if segment.text.chars().count() > available {
+            segment.text = segment.text.chars().take(available).collect();
+        }
+    }
+    segments
+        .into_iter()
+        .filter(|segment| !segment.text.is_empty())
+        .collect()
+}
+
+fn render_styled_segments(segments: Vec<StyledSegment>) {
+    for segment in segments {
+        print_text_with_coordinates(
+            segment.to_text(),
+            segment.x,
+            segment.y,
+            Some(segment.text.chars().count()),
+            Some(1),
+        );
     }
 }
 
@@ -1001,6 +1179,43 @@ mod tests {
 
         assert_eq!(CATEGORIES[plugin.category], Category::Pane);
         assert!(plugin.menu_bar().contains("[Pane]"));
+    }
+
+    #[test]
+    fn styled_menu_bar_marks_selected_category_and_fills_the_row() {
+        let plugin = NomuxAppShell {
+            mode: Mode::MenuOpen,
+            category: 1,
+            ..Default::default()
+        };
+
+        let segments = plugin.styled_menu_bar_segments(80);
+
+        assert!(segments.first().unwrap().fills_row);
+        assert!(segments.iter().any(|segment| segment.text == "NoMux"));
+        let pane = segments
+            .iter()
+            .find(|segment| segment.text.trim().eq_ignore_ascii_case("Pane"))
+            .expect("pane segment");
+        assert!(pane.selected);
+        assert!(pane.accent);
+    }
+
+    #[test]
+    fn styled_status_line_uses_the_same_block_treatment_and_dims_shortcuts() {
+        let plugin = NomuxAppShell {
+            mode: Mode::MenuOpen,
+            category: 0,
+            ..Default::default()
+        };
+
+        let segments = plugin.styled_second_row_segments(80);
+
+        assert!(segments.first().unwrap().fills_row);
+        assert!(segments
+            .iter()
+            .any(|segment| segment.text.contains("Attach / switch sessions")));
+        assert!(segments.iter().any(|segment| segment.text.contains("F10") && segment.dim));
     }
 
     #[test]
