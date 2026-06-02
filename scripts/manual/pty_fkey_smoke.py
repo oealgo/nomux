@@ -21,7 +21,7 @@ except ImportError as exc:  # pragma: no cover - depends on local manual env
     ) from exc
 
 
-ACTION_BAR_PATTERN = r"NoMux(?: \||:)"
+ACTION_BAR_PATTERN = r"NoMux(?: [^|\r\n]+)?(?: \||:)"
 
 
 def acquire_validation_lock() -> Path:

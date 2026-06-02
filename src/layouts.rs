@@ -235,13 +235,30 @@ pub struct QuickLayoutPaths {
     pub grid: PathBuf,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuiltinLayoutContext {
+    pub workspace_name: String,
+    pub mouse: MouseMode,
+}
+
 pub fn materialize_builtin_layout(paths: &NomuxPaths, name: &str) -> anyhow::Result<PathBuf> {
+    materialize_builtin_layout_with_context(paths, name, None)
+}
+
+pub fn materialize_builtin_layout_with_context(
+    paths: &NomuxPaths,
+    name: &str,
+    context: Option<BuiltinLayoutContext>,
+) -> anyhow::Result<PathBuf> {
     let layout = builtin_layout(name)?;
 
     let layout_dir = paths.home_dir.join("layouts");
     std::fs::create_dir_all(&layout_dir)?;
     let layout_path = layout_dir.join(format!("{name}.kdl"));
-    std::fs::write(&layout_path, layout.contents)?;
+    std::fs::write(
+        &layout_path,
+        builtin_layout_contents(layout, context.as_ref()),
+    )?;
     Ok(layout_path)
 }
 
@@ -298,13 +315,41 @@ pub fn builtin_layout_panes(name: &str) -> Option<Vec<PaneMetadata>> {
 }
 
 pub fn resolve_layout_reference(paths: &NomuxPaths, layout: &str) -> anyhow::Result<String> {
+    resolve_layout_reference_with_context(paths, layout, None)
+}
+
+pub fn resolve_layout_reference_with_context(
+    paths: &NomuxPaths,
+    layout: &str,
+    context: Option<BuiltinLayoutContext>,
+) -> anyhow::Result<String> {
     if BUILTIN_LAYOUTS.iter().any(|builtin| builtin.name == layout) {
-        Ok(materialize_builtin_layout(paths, layout)?
-            .display()
-            .to_string())
+        Ok(
+            materialize_builtin_layout_with_context(paths, layout, context)?
+                .display()
+                .to_string(),
+        )
     } else {
         Ok(layout.to_string())
     }
+}
+
+fn builtin_layout_contents(
+    layout: &BuiltinLayout,
+    context: Option<&BuiltinLayoutContext>,
+) -> String {
+    let Some(context) = context else {
+        return layout.contents.to_string();
+    };
+    layout.contents.replace(
+        "nomux action bar --width 80",
+        &format!(
+            "nomux action bar --width 80 --workspace-name {} --pane-count {} --mouse {}",
+            shell_quote(&context.workspace_name),
+            layout.panes.len(),
+            mouse_context(context.mouse.clone())
+        ),
+    )
 }
 
 pub fn materialize_zellij_config(paths: &NomuxPaths, mouse: MouseMode) -> anyhow::Result<PathBuf> {
@@ -383,4 +428,21 @@ fn zellij_mouse_value(mouse: MouseMode) -> &'static str {
 
 fn quick_layout(template: &str) -> String {
     template.replace("__NOMUX_ACTION_BAR__", QUICK_ACTION_BAR)
+}
+
+fn mouse_context(mouse: MouseMode) -> &'static str {
+    match mouse {
+        MouseMode::Auto | MouseMode::Enabled => "on",
+        MouseMode::Disabled => "off",
+    }
+}
+
+fn shell_quote(value: &str) -> String {
+    if value
+        .chars()
+        .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.' | '/'))
+    {
+        return value.to_string();
+    }
+    format!("'{}'", value.replace('\'', "'\\''"))
 }

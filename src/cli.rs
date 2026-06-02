@@ -15,8 +15,8 @@ use nomux::{
     },
     history::{append_history, read_history, CommandHistoryEntry},
     layouts::{
-        builtin_layout, materialize_zellij_config, quick_layout_path, resolve_layout_reference,
-        BUILTIN_LAYOUTS,
+        builtin_layout, materialize_zellij_config, quick_layout_path,
+        resolve_layout_reference_with_context, BuiltinLayoutContext, BUILTIN_LAYOUTS,
     },
     metadata::ReconciledState,
     paths::NomuxPaths,
@@ -238,7 +238,19 @@ pub fn run(cli: Cli) -> Result<()> {
                     .default_layout
                     .clone()
             });
-            let layout = resolve_layout_reference(&paths, &layout)?;
+            let layout = resolve_layout_reference_with_context(
+                &paths,
+                &layout,
+                Some(BuiltinLayoutContext {
+                    workspace_name: name.clone(),
+                    mouse: config
+                        .as_ref()
+                        .expect("config is loaded for workspace commands")
+                        .ui
+                        .mouse
+                        .clone(),
+                }),
+            )?;
             if !detach {
                 print_first_run_tip();
             }
@@ -273,7 +285,19 @@ pub fn run(cli: Cli) -> Result<()> {
                 .default_layout
                 .clone();
             let layout = resolve_start_template(&template, default_layout)?;
-            let layout = resolve_layout_reference(&paths, &layout)?;
+            let layout = resolve_layout_reference_with_context(
+                &paths,
+                &layout,
+                Some(BuiltinLayoutContext {
+                    workspace_name: template.clone(),
+                    mouse: config
+                        .as_ref()
+                        .expect("config is loaded for workspace commands")
+                        .ui
+                        .mouse
+                        .clone(),
+                }),
+            )?;
             if !detach {
                 print_first_run_tip();
             }

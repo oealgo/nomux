@@ -1096,6 +1096,12 @@ fn workspace_creation_applies_mouse_config_to_zellij_config() {
         .expect("zellij config should be materialized");
     assert!(zellij_config.contains("mouse_mode false"));
     assert!(zellij_config.contains("bind \"F12\" { ToggleMouseMode; }"));
+
+    let metadata = only_workspace_metadata(home.path());
+    let layout = std::fs::read_to_string(metadata.layout).unwrap();
+    assert!(layout.contains(
+        "nomux action bar --width 80 --workspace-name mouse-off --pane-count 2 --mouse off"
+    ));
 }
 
 #[test]
@@ -1265,6 +1271,28 @@ fn new_workspace_accepts_dev_builtin_layout() {
     let layout = std::fs::read_to_string(expected_layout).unwrap();
     assert!(layout.contains("pane name=\"server\""));
     assert!(layout.contains("pane name=\"tests\""));
+    assert!(layout.contains(
+        "nomux action bar --width 80 --workspace-name dev-layout --pane-count 4 --mouse on"
+    ));
+}
+
+#[test]
+fn builtin_layout_action_bar_quotes_workspace_context() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(None);
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["new", "--detach", "--layout", "simple", "dev space"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+
+    let metadata = only_workspace_metadata(home.path());
+    let layout = std::fs::read_to_string(metadata.layout).unwrap();
+    assert!(layout.contains(
+        "nomux action bar --width 80 --workspace-name 'dev space' --pane-count 2 --mouse on"
+    ));
 }
 
 #[test]
