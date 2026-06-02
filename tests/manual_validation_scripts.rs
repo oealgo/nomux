@@ -171,7 +171,28 @@ fn validation_report_label_generates_required_row_scope() {
     .stdout(contains("| F2 | TODO | TODO opens a new shell pane |"))
     .stdout(contains(
         "| F10 | TODO | TODO detaches without killing the workspace |",
-    ));
+    ))
+    .stdout(contains("Visible controls are readable without unexplained abbreviations"))
+    .stdout(contains("Alt+Arrow focus moves between panes"))
+    .stdout(contains("F1 help opens without losing the workspace"))
+    .stdout(contains("F9 layout menu is readable"))
+    .stdout(contains("Mouse click-to-focus behavior is recorded"))
+    .stdout(contains("Mouse border-drag resize behavior is recorded"))
+    .stdout(contains("Mouse wheel behavior is recorded"))
+    .stdout(contains("F12 mouse toggle behavior is recorded"))
+    .stdout(contains("Shift-selection copy works when mouse is enabled"))
+    .stdout(contains(
+        "`mouse = \"disabled\"` leaves terminal selection usable",
+    ))
+    .stdout(contains("nomux action bar --workspace-name dev --pane-count 3 --mouse on --width 120"))
+    .stdout(contains("nomux action bar --mouse maybe"))
+    .stdout(contains("NO_COLOR=1 nomux action bar --width 80"))
+    .stdout(contains("nomux action bar --width 40 --ascii"))
+    .stdout(contains(
+        "`nomux help actions` gives a CLI fallback for each visible key",
+    ))
+    .stdout(contains("`nomux command history` gives a recovery clue"))
+    .stdout(contains("reconnect with `nomux` is understandable"));
 }
 
 #[test]

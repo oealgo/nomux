@@ -290,6 +290,23 @@ gate blocks evidence sections that still contain unchecked `- [ ]` items.
 - [ ] Existing Zellij behavior is usable or clearly degraded.
 - [ ] Small terminal display remains legible.
 - [ ] Terminal copy and scrollback fallback are usable.
+- [ ] Visible controls are readable without unexplained abbreviations.
+- [ ] Alt+Arrow focus moves between panes, or the terminal-specific failure is recorded with CLI fallback.
+- [ ] F1 help opens without losing the workspace.
+- [ ] F9 layout menu is readable and does not imply clickable/key-capturing behavior.
+- [ ] Mouse click-to-focus behavior is recorded with `mouse = "enabled"`.
+- [ ] Mouse border-drag resize behavior is recorded with `mouse = "enabled"`.
+- [ ] Mouse wheel behavior is recorded in shell output and a scroll-aware program.
+- [ ] F12 mouse toggle behavior is recorded for the current client.
+- [ ] Shift-selection copy works when mouse is enabled, or the terminal-specific exception is recorded.
+- [ ] `mouse = "disabled"` leaves terminal selection usable.
+- [ ] `nomux action bar --workspace-name dev --pane-count 3 --mouse on --width 120` shows explicit mouse context.
+- [ ] `nomux action bar --mouse maybe` rejects invalid mouse context with an `on` or `off` hint.
+- [ ] `NO_COLOR=1 nomux action bar --width 80` remains understandable.
+- [ ] `nomux action bar --width 40 --ascii` still shows help/leave.
+- [ ] `nomux help actions` gives a CLI fallback for each visible key.
+- [ ] `nomux command history` gives a recovery clue after closing a NoMux-launched command pane.
+- [ ] Post-leave reconnect with `nomux` is understandable.
 - [ ] `nvim` keys are not stolen.
 - [ ] `less` keys are not stolen.
 - [ ] `htop` keys are not stolen.

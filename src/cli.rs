@@ -470,6 +470,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!(
                 "  This is keybinding-only; Zellij 0.43.1 has no `zellij action toggle-mouse-mode` CLI fallback."
             );
+            println!("  copy and scrollback stay with the terminal emulator.");
             println!("Compatibility checks:");
             println!("  nomux doctor");
             println!("  NO_COLOR=1 nomux doctor");

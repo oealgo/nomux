@@ -751,6 +751,7 @@ fn contextual_help_terminal_fallbacks_are_discoverable() {
         .stdout(contains(
             "no `zellij action toggle-mouse-mode` CLI fallback",
         ))
+        .stdout(contains("copy and scrollback"))
         .stdout(contains("nomux help actions"))
         .stdout(contains("NO_COLOR=1 nomux doctor"))
         .stdout(contains("TERM=dumb nomux doctor"))
