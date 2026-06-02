@@ -309,7 +309,9 @@ fn preflight_validation_dry_run_lists_local_and_optional_ssh_checks() {
     .stdout(contains("scripts/manual/nested_mux_smoke.py"))
     .stdout(contains("scripts/manual/pty_small_terminal_smoke.py"))
     .stdout(contains("scripts/manual/validation_report.sh --self-test"))
-    .stdout(contains("scripts/manual/interactive_validation.sh --self-test"))
+    .stdout(contains(
+        "scripts/manual/interactive_validation.sh --self-test",
+    ))
     .stdout(contains(
         "scripts/manual/apply_validation_result.py --self-test",
     ))

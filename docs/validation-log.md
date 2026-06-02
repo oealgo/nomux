@@ -1222,3 +1222,26 @@ Remaining manual validation:
 - Real terminal resizing and visual legibility.
 - Physical F-key delivery at narrow sizes.
 - Copy/scrollback behavior in real terminal emulators while narrow.
+
+## 2026-06-02 Interactive Validation Wrapper
+
+Automated verification:
+
+```bash
+cargo test --test manual_validation_scripts interactive_validation
+bash -n scripts/manual/interactive_validation.sh scripts/manual/preflight_validation.sh
+scripts/manual/interactive_validation.sh --dry-run --label "Linux local terminal" --nomux-bin target/debug/nomux
+```
+
+Result:
+
+- Overall: Partial pass
+- Release impact: reduces manual dogfood setup friction, but does not close any
+  required release-gate matrix row.
+- `scripts/manual/interactive_validation.sh` prints the target row, binary
+  under test, evidence-template command, human checklist location, apply
+  command, and final release-gate command.
+- The helper explicitly states that it supports human-attached terminal
+  validation and does not mark matrix rows as pass.
+- `scripts/manual/preflight_validation.sh` now includes the wrapper self-test so
+  future preflight runs catch wrapper regressions before manual dogfood testing.
