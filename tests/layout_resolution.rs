@@ -55,6 +55,22 @@ fn workflow_layouts_are_materialized_into_nomux_home() {
 }
 
 #[test]
+fn quick_layouts_are_materialized_into_nomux_home() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+
+    let quick = layouts::materialize_quick_layouts(&paths).unwrap();
+
+    assert!(quick.side_by_side.ends_with("quick-2x1.kdl"));
+    assert!(quick.stacked.ends_with("quick-1x2.kdl"));
+    assert!(quick.grid.ends_with("quick-2x2.kdl"));
+
+    let grid = std::fs::read_to_string(&quick.grid).unwrap();
+    assert!(grid.contains("pane split_direction=\"vertical\""));
+    assert!(grid.contains("pane split_direction=\"horizontal\""));
+}
+
+#[test]
 fn unknown_builtin_layout_is_rejected() {
     let temp_dir = tempfile::tempdir().unwrap();
     let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
@@ -90,9 +106,20 @@ fn zellij_config_materializes_nomux_function_key_bindings() {
     assert!(config.contains("bind \"F6\" { CloseFocus; }"));
     assert!(config.contains("bind \"F7\" { FocusNextPane; }"));
     assert!(config.contains("bind \"F8\" { ToggleFocusFullscreen; }"));
+    assert!(config.contains("bind \"F9\""));
+    assert!(config.contains("NoMux Layouts"));
+    assert!(config.contains("quick-2x1.kdl"));
+    assert!(config.contains("quick-1x2.kdl"));
+    assert!(config.contains("quick-2x2.kdl"));
     assert!(config.contains("bind \"Alt Left\" { MoveFocus \"Left\"; }"));
     assert!(config.contains("bind \"Alt Right\" { MoveFocus \"Right\"; }"));
     assert!(config.contains("bind \"Alt Up\" { MoveFocus \"Up\"; }"));
     assert!(config.contains("bind \"Alt Down\" { MoveFocus \"Down\"; }"));
+    assert!(config.contains("bind \"Alt 1\""));
+    assert!(config.contains("bind \"Alt 2\""));
+    assert!(config.contains("bind \"Alt 4\""));
+    assert!(config.contains("OverrideLayout"));
+    assert!(config.contains("retain_existing_terminal_panes true"));
+    assert!(config.contains("apply_only_to_active_tab true"));
     assert!(config.contains("bind \"F10\" { Detach; }"));
 }

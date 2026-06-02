@@ -10,12 +10,13 @@ use nomux::{
     control::{
         actions::{essential_actions, Action},
         executor::{execute_action, ActionOutcome},
-        panels::{render_help_panel, PanelGlyphMode},
+        panels::{render_help_panel, render_layout_panel, PanelGlyphMode},
         render::{render_action_bar, GlyphMode},
     },
     history::{append_history, read_history, CommandHistoryEntry},
     layouts::{
-        builtin_layout, materialize_zellij_config, resolve_layout_reference, BUILTIN_LAYOUTS,
+        builtin_layout, materialize_zellij_config, quick_layout_path, resolve_layout_reference,
+        BUILTIN_LAYOUTS,
     },
     metadata::ReconciledState,
     paths::NomuxPaths,
@@ -118,6 +119,9 @@ pub enum ActionCommand {
     Focus {
         direction: String,
     },
+    Layout {
+        shape: String,
+    },
     ClosePane {
         #[arg(long)]
         yes: bool,
@@ -132,6 +136,7 @@ pub enum ActionCommand {
         #[arg(long)]
         ascii: bool,
     },
+    Layouts,
     Help,
 }
 
@@ -292,6 +297,7 @@ pub fn run(cli: Cli) -> Result<()> {
             config
                 .as_ref()
                 .expect("config is loaded for action commands"),
+            &paths,
             workspace.as_deref(),
             action,
         ),
@@ -308,6 +314,7 @@ pub fn run(cli: Cli) -> Result<()> {
             &manager,
             &backend,
             config.as_ref().expect("config is loaded for pane commands"),
+            &paths,
             command,
         ),
         Some(Command::Preset { command }) => run_pane_preset_command(
@@ -316,6 +323,7 @@ pub fn run(cli: Cli) -> Result<()> {
             config
                 .as_ref()
                 .expect("config is loaded for preset commands"),
+            &paths,
             command,
         ),
         Some(Command::Palette {
@@ -458,6 +466,11 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux new --layout dev --detach");
             println!("  nomux new --layout grid --detach");
             println!("  nomux start monitor --detach");
+            println!("  F9 opens layout help inside a workspace");
+            println!("  Alt+1 applies side-by-side, Alt+2 stacked, Alt+4 grid");
+            println!("  nomux action layout 2x1");
+            println!("  nomux action layout 1x2");
+            println!("  nomux action layout 2x2");
             Ok(())
         }
         "config" => {
@@ -480,11 +493,12 @@ fn run_pane_command(
     manager: &WorkspaceManager<ZellijBackend>,
     backend: &ZellijBackend,
     config: &Config,
+    paths: &NomuxPaths,
     command: PaneCommand,
 ) -> Result<()> {
     match command {
         PaneCommand::Preset { command } => {
-            run_pane_preset_command(manager, backend, config, command)
+            run_pane_preset_command(manager, backend, config, paths, command)
         }
     }
 }
@@ -493,6 +507,7 @@ fn run_pane_preset_command(
     manager: &WorkspaceManager<ZellijBackend>,
     backend: &ZellijBackend,
     config: &Config,
+    paths: &NomuxPaths,
     command: PanePresetCommand,
 ) -> Result<()> {
     match command {
@@ -511,7 +526,7 @@ fn run_pane_preset_command(
             Ok(())
         }
         PanePresetCommand::Run { name, workspace } => {
-            run_pane_preset_by_name(manager, backend, config, workspace.as_deref(), &name)
+            run_pane_preset_by_name(manager, backend, config, paths, workspace.as_deref(), &name)
         }
     }
 }
@@ -520,6 +535,7 @@ fn run_pane_preset_by_name(
     manager: &WorkspaceManager<ZellijBackend>,
     backend: &ZellijBackend,
     config: &Config,
+    paths: &NomuxPaths,
     workspace: Option<&str>,
     name: &str,
 ) -> Result<()> {
@@ -540,12 +556,20 @@ fn run_pane_preset_by_name(
             manager,
             backend,
             config,
+            paths,
             workspace,
             ActionCommand::Run { command: argv },
         )?;
     } else {
         println!("Opening pane preset {}: shell", preset.name);
-        run_action(manager, backend, config, workspace, ActionCommand::NewShell)?;
+        run_action(
+            manager,
+            backend,
+            config,
+            paths,
+            workspace,
+            ActionCommand::NewShell,
+        )?;
     }
     if let Some(workspace) = workspace {
         println!("Preset applied to {workspace}");
@@ -614,6 +638,7 @@ fn run_saved_command_command(
                     manager,
                     backend,
                     config,
+                    paths,
                     &paths.history_path,
                     workspace.as_deref(),
                     &name,
@@ -626,6 +651,7 @@ fn run_saved_command_command(
             manager,
             backend,
             config,
+            paths,
             &paths.history_path,
             workspace.as_deref(),
             &name,
@@ -754,18 +780,19 @@ fn run_palette_entry(
 ) -> Result<()> {
     match &entry.executable {
         PaletteExecutable::Action(action) => {
-            run_action(manager, backend, config, workspace, action.clone())
+            run_action(manager, backend, config, paths, workspace, action.clone())
         }
         PaletteExecutable::SavedCommand(name) => run_saved_command_by_name(
             manager,
             backend,
             config,
+            paths,
             &paths.history_path,
             workspace,
             name,
         ),
         PaletteExecutable::PanePreset(name) => {
-            run_pane_preset_by_name(manager, backend, config, workspace, name)
+            run_pane_preset_by_name(manager, backend, config, paths, workspace, name)
         }
         PaletteExecutable::AttachSession(name) => {
             let metadata = manager.attach_workspace(Some(name))?;
@@ -944,6 +971,30 @@ fn action_palette_entries() -> Vec<PaletteEntry> {
         },
         PaletteEntry {
             kind: "action",
+            label: "layout side by side".to_string(),
+            command: "nomux action layout 2x1".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Layout {
+                shape: "2x1".to_string(),
+            }),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "layout stacked".to_string(),
+            command: "nomux action layout 1x2".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Layout {
+                shape: "1x2".to_string(),
+            }),
+        },
+        PaletteEntry {
+            kind: "action",
+            label: "layout grid".to_string(),
+            command: "nomux action layout 2x2".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Layout {
+                shape: "2x2".to_string(),
+            }),
+        },
+        PaletteEntry {
+            kind: "action",
             label: "run-command".to_string(),
             command: "nomux action run -- <command> [args...]".to_string(),
             executable: PaletteExecutable::None,
@@ -996,6 +1047,7 @@ fn run_saved_command_by_name(
     manager: &WorkspaceManager<ZellijBackend>,
     backend: &ZellijBackend,
     config: &Config,
+    paths: &NomuxPaths,
     history_path: &std::path::Path,
     workspace: Option<&str>,
     name: &str,
@@ -1014,6 +1066,7 @@ fn run_saved_command_by_name(
         manager,
         backend,
         config,
+        paths,
         workspace,
         ActionCommand::Run { command: argv },
     )?;
@@ -1129,6 +1182,7 @@ fn run_action(
     manager: &WorkspaceManager<ZellijBackend>,
     backend: &ZellijBackend,
     config: &Config,
+    paths: &NomuxPaths,
     workspace: Option<&str>,
     command: ActionCommand,
 ) -> Result<()> {
@@ -1141,6 +1195,15 @@ fn run_action(
         println!("{}", render_help_panel(glyphs));
         return Ok(());
     }
+    if matches!(command, ActionCommand::Layouts) {
+        let glyphs = if config.ui.unicode == UnicodeMode::Ascii {
+            PanelGlyphMode::Ascii
+        } else {
+            PanelGlyphMode::Unicode
+        };
+        println!("{}", render_layout_panel(glyphs));
+        return Ok(());
+    }
     if let ActionCommand::Bar { width, ascii } = command {
         print_action_bar(width, ascii || config.ui.unicode == UnicodeMode::Ascii);
         return Ok(());
@@ -1148,6 +1211,13 @@ fn run_action(
 
     ensure_attached_zellij_client()?;
     let metadata = manager.running_workspace(workspace)?;
+    if let ActionCommand::Layout { shape } = command {
+        let layout_path = quick_layout_path(paths, &shape)?;
+        backend.override_active_tab_layout(&metadata.backend_session, &layout_path)?;
+        println!("Applied layout {shape} to {}", metadata.display_name);
+        return Ok(());
+    }
+
     let (action, confirmed) = match command {
         ActionCommand::NewShell => (Action::NewShell, false),
         ActionCommand::Run { command } => (Action::RunCommand(command), false),
@@ -1170,6 +1240,8 @@ fn run_action(
         ActionCommand::Rename { label } => (Action::RenamePane(label), false),
         ActionCommand::Detach => (Action::Detach, false),
         ActionCommand::Bar { .. } => unreachable!("handled before workspace lookup"),
+        ActionCommand::Layout { .. } => unreachable!("handled before action dispatch"),
+        ActionCommand::Layouts => unreachable!("handled before workspace lookup"),
         ActionCommand::Help => unreachable!("handled before workspace lookup"),
     };
 

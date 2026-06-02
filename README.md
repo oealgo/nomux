@@ -112,7 +112,7 @@ Inside a NoMux-created workspace, visible actions are available through
 function keys:
 
 ```text
-F2 New Pane   F3 Split Right   F4 Split Down   F6 Close Pane   F10 Leave
+F1 Help   F2 New Pane   F3 Split Right   F4 Split Down   F9 Layouts   F10 Leave
 ```
 
 Need help from anywhere:
@@ -203,6 +203,16 @@ Preview available layouts:
 ```bash
 nomux layout list
 nomux layout preview dev
+```
+
+Inside a workspace, `F9` opens the layout help panel. `Alt+1`, `Alt+2`, and
+`Alt+4` apply side-by-side, stacked, and grid layouts. If those keys do not
+arrive in your terminal, use the CLI fallback:
+
+```bash
+nomux action layout 2x1
+nomux action layout 1x2
+nomux action layout 2x2
 ```
 
 ## Config
@@ -357,8 +367,19 @@ Default in-session keys:
 - `F6`: close focused pane,
 - `F7`: focus next pane,
 - `F8`: zoom/unzoom focused pane,
+- `F9`: layout help panel,
+- `Alt+1` / `Alt+2` / `Alt+4`: apply side-by-side, stacked, or grid layouts,
 - `Alt+Arrow`: focus a pane by direction,
 - `F10`: leave the workspace running.
+
+The same layout actions are available from the shell:
+
+```bash
+nomux action layout 2x1
+nomux action layout 1x2
+nomux action layout 2x2
+nomux action layouts
+```
 
 Mouse support is optional. The current action bar is keyboard-first; it does
 not expose clickable actions until a reliable in-session event receiver exists.

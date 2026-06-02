@@ -2,7 +2,7 @@ use crate::{
     metadata::{PaneKind, PaneMetadata},
     paths::NomuxPaths,
 };
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuiltinLayout {
@@ -186,6 +186,54 @@ pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
 }
 "#;
 
+const QUICK_ACTION_BAR: &str = r#"if command -v nomux >/dev/null 2>&1; then nomux action bar --width 80; else printf '%s\n' 'NoMux: F2 New Pane | F3 Split Right | F4 Split Down | F7 Focus Next | F10 Leave' 'Run nomux action help for details.'; fi; tail -f /dev/null"#;
+
+const QUICK_2X1_LAYOUT: &str = r#"layout {
+    pane split_direction="vertical" {
+        pane name="left"
+        pane name="right"
+    }
+    pane size=8 borderless=true command="sh" {
+        args "-lc" "__NOMUX_ACTION_BAR__"
+    }
+}
+"#;
+
+const QUICK_1X2_LAYOUT: &str = r#"layout {
+    pane split_direction="horizontal" {
+        pane name="top"
+        pane name="bottom"
+    }
+    pane size=8 borderless=true command="sh" {
+        args "-lc" "__NOMUX_ACTION_BAR__"
+    }
+}
+"#;
+
+const QUICK_2X2_LAYOUT: &str = r#"layout {
+    pane split_direction="vertical" {
+        pane split_direction="horizontal" {
+            pane name="top-left"
+            pane name="bottom-left"
+        }
+        pane split_direction="horizontal" {
+            pane name="top-right"
+            pane name="bottom-right"
+        }
+    }
+    pane size=8 borderless=true command="sh" {
+        args "-lc" "__NOMUX_ACTION_BAR__"
+    }
+}
+"#;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuickLayoutPaths {
+    pub side_by_side: PathBuf,
+    pub stacked: PathBuf,
+    pub grid: PathBuf,
+}
+
 pub fn materialize_builtin_layout(paths: &NomuxPaths, name: &str) -> anyhow::Result<PathBuf> {
     let layout = builtin_layout(name)?;
 
@@ -194,6 +242,35 @@ pub fn materialize_builtin_layout(paths: &NomuxPaths, name: &str) -> anyhow::Res
     let layout_path = layout_dir.join(format!("{name}.kdl"));
     std::fs::write(&layout_path, layout.contents)?;
     Ok(layout_path)
+}
+
+pub fn materialize_quick_layouts(paths: &NomuxPaths) -> anyhow::Result<QuickLayoutPaths> {
+    let layout_dir = paths.home_dir.join("layouts");
+    std::fs::create_dir_all(&layout_dir)?;
+
+    let side_by_side = layout_dir.join("quick-2x1.kdl");
+    let stacked = layout_dir.join("quick-1x2.kdl");
+    let grid = layout_dir.join("quick-2x2.kdl");
+
+    std::fs::write(&side_by_side, quick_layout(QUICK_2X1_LAYOUT))?;
+    std::fs::write(&stacked, quick_layout(QUICK_1X2_LAYOUT))?;
+    std::fs::write(&grid, quick_layout(QUICK_2X2_LAYOUT))?;
+
+    Ok(QuickLayoutPaths {
+        side_by_side,
+        stacked,
+        grid,
+    })
+}
+
+pub fn quick_layout_path(paths: &NomuxPaths, shape: &str) -> anyhow::Result<PathBuf> {
+    let quick = materialize_quick_layouts(paths)?;
+    match shape {
+        "2x1" => Ok(quick.side_by_side),
+        "1x2" => Ok(quick.stacked),
+        "2x2" => Ok(quick.grid),
+        other => anyhow::bail!("unknown quick layout '{other}'; expected 2x1, 1x2, or 2x2"),
+    }
 }
 
 pub fn builtin_layout(name: &str) -> anyhow::Result<&'static BuiltinLayout> {
@@ -230,9 +307,84 @@ pub fn resolve_layout_reference(paths: &NomuxPaths, layout: &str) -> anyhow::Res
 }
 
 pub fn materialize_zellij_config(paths: &NomuxPaths) -> anyhow::Result<PathBuf> {
+    let quick = materialize_quick_layouts(paths)?;
     let config_dir = paths.home_dir.join("zellij");
     std::fs::create_dir_all(&config_dir)?;
     let config_path = config_dir.join("config.kdl");
-    std::fs::write(&config_path, NOMUX_ZELLIJ_CONFIG)?;
+    std::fs::write(&config_path, zellij_config(&quick))?;
     Ok(config_path)
+}
+
+fn zellij_config(quick: &QuickLayoutPaths) -> String {
+    let side_by_side = kdl_string(&quick.side_by_side);
+    let stacked = kdl_string(&quick.stacked);
+    let grid = kdl_string(&quick.grid);
+
+    format!(
+        r#"keybinds {{
+    shared_except "locked" {{
+        bind "F1" {{
+            Run "nomux" "action" "help" {{
+                floating true
+                width "80%"
+                height "70%"
+                name "NoMux Help"
+            }}
+        }}
+        bind "F2" {{ NewPane; }}
+        bind "F3" {{ NewPane "Right"; }}
+        bind "F4" {{ NewPane "Down"; }}
+        bind "F5" {{ SwitchToMode "RenamePane"; PaneNameInput 0; }}
+        bind "F6" {{ CloseFocus; }}
+        bind "F7" {{ FocusNextPane; }}
+        bind "F8" {{ ToggleFocusFullscreen; }}
+        bind "F9" {{
+            Run "nomux" "action" "layouts" {{
+                floating true
+                width "52%"
+                height "45%"
+                name "NoMux Layouts"
+            }}
+        }}
+        bind "Alt Left" {{ MoveFocus "Left"; }}
+        bind "Alt Right" {{ MoveFocus "Right"; }}
+        bind "Alt Up" {{ MoveFocus "Up"; }}
+        bind "Alt Down" {{ MoveFocus "Down"; }}
+        bind "Alt 1" {{
+            OverrideLayout {{
+                layout "{side_by_side}"
+                retain_existing_terminal_panes true
+                apply_only_to_active_tab true
+            }}
+        }}
+        bind "Alt 2" {{
+            OverrideLayout {{
+                layout "{stacked}"
+                retain_existing_terminal_panes true
+                apply_only_to_active_tab true
+            }}
+        }}
+        bind "Alt 4" {{
+            OverrideLayout {{
+                layout "{grid}"
+                retain_existing_terminal_panes true
+                apply_only_to_active_tab true
+            }}
+        }}
+        bind "F10" {{ Detach; }}
+    }}
+}}
+"#
+    )
+}
+
+fn quick_layout(template: &str) -> String {
+    template.replace("__NOMUX_ACTION_BAR__", QUICK_ACTION_BAR)
+}
+
+fn kdl_string(path: &Path) -> String {
+    path.display()
+        .to_string()
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
 }

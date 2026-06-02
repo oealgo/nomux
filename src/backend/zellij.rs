@@ -1,5 +1,6 @@
 use super::{Backend, BackendSession, PaneDirection, ResizeAmount, SplitDirection};
-use std::path::PathBuf;
+use anyhow::Context;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[derive(Debug, Clone)]
@@ -122,6 +123,23 @@ impl ZellijBackend {
             .status()?;
         if !status.success() {
             anyhow::bail!("zellij action move-focus exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn override_active_tab_layout(&self, _session: &str, layout: &Path) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args([
+                "action",
+                "override-layout",
+                layout.to_str().context("layout path must be utf-8")?,
+                "--retain-existing-terminal-panes",
+                "--apply-only-to-active-tab",
+            ])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action override-layout exited with {status}");
         }
         Ok(())
     }

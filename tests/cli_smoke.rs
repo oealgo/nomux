@@ -392,6 +392,10 @@ command = "tail -f app.log"
             "command\tunit tests\tnomux command run 'unit tests' --workspace <workspace>",
         ),
         ("dev", "layout\tdev\tnomux new --layout dev [name]"),
+        (
+            "layout grid",
+            "action\tlayout grid\tnomux action layout 2x2",
+        ),
         ("commands", "help\tcommands\tnomux help commands"),
         ("running", "session\trunning\tnomux attach running"),
     ] {
@@ -648,6 +652,18 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .success()
         .stdout(contains("nomux palette --query split"))
         .stdout(contains("nomux palette --run logs --workspace"));
+
+    let mut layouts = Command::cargo_bin("nomux").unwrap();
+    layouts
+        .args(["help", "layouts"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("F9 opens layout help"))
+        .stdout(contains("Alt+1 applies side-by-side"))
+        .stdout(contains("nomux action layout 2x1"))
+        .stdout(contains("nomux action layout 2x2"));
 }
 
 #[test]
@@ -717,6 +733,23 @@ fn action_help_prints_discoverable_operations() {
 }
 
 #[test]
+fn action_layouts_prints_discoverable_layout_panel() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "layouts"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("NoMux Layouts"))
+        .stdout(contains("Alt+1  Side by side"))
+        .stdout(contains("Alt+2  Stacked"))
+        .stdout(contains("Alt+4  Grid"))
+        .stdout(contains("nomux action layout 2x2"))
+        .stdout(contains("Esc Cancel"));
+}
+
+#[test]
 fn action_bar_renders_discoverable_actions() {
     let home = tempfile::tempdir().unwrap();
     let mut cmd = Command::cargo_bin("nomux").unwrap();
@@ -779,6 +812,37 @@ fn pane_phase_two_actions_dispatch_to_zellij() {
     assert!(log.contains("action toggle-fullscreen"));
     assert!(log.contains("action focus-next-pane"));
     assert!(log.contains("action move-focus left"));
+}
+
+#[test]
+fn layout_action_applies_quick_layout_to_active_tab() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "--workspace", "running", "layout", "2x2"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Applied layout 2x2 to running"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action override-layout"));
+    assert!(log.contains("quick-2x2.kdl"));
+    assert!(log.contains("--retain-existing-terminal-panes"));
+    assert!(log.contains("--apply-only-to-active-tab"));
 }
 
 #[test]
