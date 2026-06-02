@@ -331,18 +331,86 @@ The visual language must work without color, Unicode, or a wide terminal:
 - Create `src/control/panels.rs`: render boxed help and layout panels with Unicode and ASCII modes.
 - Modify `src/control/actions.rs`: add clearer action labels where needed.
 - Modify `src/control/executor.rs`: execute pane actions or return precise unsupported messages.
-- Modify `src/history.rs`: expose recent NoMux-launched commands as recovery affordances where applicable.
-- Modify `src/backend/mod.rs`: add backend operations for directional focus and layout application if needed.
 - Modify `src/backend/zellij.rs`: add `zellij action override-layout` calls for layout application.
 - Modify `src/layouts.rs`: generate richer NoMux Zellij config, mouse options, directional focus keys, F1 help, F9 layout menu support, and quick layout files.
 - Modify `src/cli.rs`: pass loaded config into Zellij config materialization, add `nomux action layout`, improve help topics.
-- Modify `src/config.rs`: keep current mouse enum, add validation/doc coverage for action bar mode if introduced.
+- Modify `src/config.rs`: no schema expansion is planned; use the existing `mouse` and `unicode` settings.
 - Modify `README.md`: update controls, layout, and mouse sections.
 - Modify `tests/control_executor.rs`: unit-test bar rendering and action behavior.
 - Create `tests/control_panels.rs`: unit-test boxed panel rendering, ASCII fallback, and width constraints.
 - Modify `tests/layout_resolution.rs`: test generated KDL for new keys, mouse settings, and layout files.
 - Modify `tests/cli_smoke.rs`: test help output, action bar output, and new action CLI.
-- Modify `tests/config_state.rs`: test accessibility/rendering config remains accepted and documented.
+- Modify `tests/config_state.rs`: only update if config parsing expectations change; otherwise leave it untouched.
+
+## Cross-Cutting Implementation Rules
+
+These rules apply to every task:
+
+- **One source of truth for labels.** Prefer deriving visible labels from
+  `essential_actions()` and the panel renderers instead of hand-copying strings
+  in unrelated places. If a label changes, update bar, help, palette, README,
+  and validation text in the same task.
+- **Every visible action must have parity.** A visible keybinding must have a
+  help row, a CLI fallback, and a palette/search row unless the plan explicitly
+  marks it as keybinding-only, such as `F10 Leave`.
+- **No fake live state.** Do not show pane count, mouse state, workspace name,
+  or recovery state unless it comes from metadata, config, explicit CLI input,
+  or a documented backend query.
+- **No fake clickability.** Static terminal text must never look or read as a
+  clickable UI control.
+- **Keep generated KDL version-conscious.** If Zellij rejects KDL syntax, keep
+  the product behavior and adjust the generated KDL to the installed Zellij
+  version rather than weakening the user-facing control model.
+- **Do not hide escape routes.** Every panel/help/onboarding surface must show
+  either `F10 Leave`, `Esc Cancel`, or an explicit command fallback.
+
+## Review Checklists
+
+Run this checklist after each phase:
+
+- [ ] `cargo fmt --check`
+- [ ] The phase's focused tests pass.
+- [ ] Existing tests that mention F-keys, action bar, layouts, mouse, palette,
+  help, or terminal fallbacks are updated and pass.
+- [ ] README examples match actual rendered labels.
+- [ ] `nomux help actions` names every visible key and its fallback.
+- [ ] `nomux palette --query <action>` can discover every non-destructive
+  visible action except `F10 Leave`.
+- [ ] Small-width output still includes help and leave.
+- [ ] ASCII/no-color output remains understandable.
+
+Run this checklist before a release-ready claim:
+
+- [ ] `cargo test`
+- [ ] `scripts/manual/preflight_validation.sh`
+- [ ] `scripts/manual/validation_report.sh --self-test`
+- [ ] `scripts/manual/release_gate.sh --self-test`
+- [ ] Human-attached validation rows are filled for local terminal, SSH, nested
+  mux, F-keys, Alt+Arrow, mouse, copy/scrollback, ASCII, no-color, small
+  terminal, CLI fallback parity, and recovery guidance.
+
+## Known Deferrals
+
+These are intentionally out of scope for this plan:
+
+- Clickable NoMux status-bar buttons.
+- Mouse-driven NoMux command palette.
+- True interactive `F9` menu that captures `1`, `2`, `4`, or clicks.
+- Undo for arbitrary terminal commands.
+- `nomux pane reopen-last`; this plan only improves recovery guidance through
+  existing saved-command history.
+
+## Risk Register
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| Zellij KDL syntax differs from the planned examples. | F1/F9/Alt layout bindings fail at runtime. | Validate generated config with real Zellij 0.43.1 during Phase 3/4; adjust KDL syntax while keeping the same user-facing controls. |
+| Function keys or Alt+Arrow do not reach Zellij in SSH or nested mux environments. | Users cannot use the visible shortcuts. | Keep CLI fallbacks in help/palette and validate SSH/nested mux rows before release-ready claims. |
+| Mouse mode interferes with terminal text selection. | Users lose copy/scrollback ergonomics. | Document Shift-selection, support `mouse = "disabled"`, and validate both enabled and disabled modes. |
+| Action labels drift between bar, help, palette, panels, and README. | Discoverability becomes inconsistent. | Use the review checklist after each phase; update tests that assert exact visible labels. |
+| Pane count shown in the bar becomes stale. | Users mistrust the UI. | Only show pane count from explicit input or metadata; omit it when unknown. |
+| Close-pane remains immediately destructive through direct Zellij keybinding. | Users may terminate work accidentally. | Mark it visually as dangerous now; track plugin/TUI confirmation as a future project. |
+| Quick layout override disrupts existing panes unexpectedly. | Applying layouts feels unsafe. | Use `retain_existing_terminal_panes true` and `apply_only_to_active_tab true`; validate with real panes before release-ready claims. |
 
 ## Definition Of Done By Phase
 
@@ -1264,7 +1332,7 @@ let zellij_config = materialize_zellij_config(
 )?;
 ```
 
-Adjust imports to include `MouseMode` if needed.
+Update the `src/cli.rs` imports to include `MouseMode` from `nomux::config`.
 
 - [ ] **Step 3: Render mouse KDL**
 
