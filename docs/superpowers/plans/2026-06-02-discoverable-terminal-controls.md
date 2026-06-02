@@ -1975,6 +1975,8 @@ Mouse wheel behavior documented
 F12 mouse toggle
 Shift-copy with mouse enabled
 Mouse disabled copy behavior
+Action bar preview renders explicit mouse on/off context
+Invalid action bar mouse context is rejected
 No-color rendering
 ASCII/unicode fallback
 Visible CLI fallback for each key
@@ -2000,11 +2002,13 @@ Add instructions:
 11. Press F12 again and confirm mouse behavior returns.
 12. Hold Shift and select text to confirm terminal copy still works.
 13. With `mouse = "disabled"`, confirm normal terminal text selection works.
-14. Run `NO_COLOR=1 nomux action bar --width 80` and confirm the output is understandable.
-15. Run `nomux action bar --width 40 --ascii` and confirm the small fallback still shows help/leave.
-16. Confirm `nomux help actions` gives a CLI fallback for each visible key.
-17. Run a saved command, close its pane, and confirm `nomux command history` gives the user a recovery clue.
-18. Detach/leave and confirm the user can understand how to reconnect with `nomux`.
+14. Run `nomux action bar --workspace-name dev --pane-count 3 --mouse on --width 120` and confirm mouse state is visible.
+15. Run `nomux action bar --mouse maybe` and confirm the error tells the user to use `on` or `off`.
+16. Run `NO_COLOR=1 nomux action bar --width 80` and confirm the output is understandable.
+17. Run `nomux action bar --width 40 --ascii` and confirm the small fallback still shows help/leave.
+18. Confirm `nomux help actions` gives a CLI fallback for each visible key.
+19. Run a saved command, close its pane, and confirm `nomux command history` gives the user a recovery clue.
+20. Detach/leave and confirm the user can understand how to reconnect with `nomux`.
 ```
 
 - [ ] **Step 3: Run release gate self-test**
@@ -2030,7 +2034,7 @@ git commit -m "test: add discoverable controls validation"
 1. **F1 Help should exist.** A discoverable interface needs the universal help affordance.
 2. **Use "Leave" in the bar, keep "detach" in detail.** Users want to leave without killing work; experts can still see the exact term.
 3. **Expose Alt+Arrow focus.** Cycling with `F7` is acceptable fallback, but directional movement is the mental model users expect from pane grids.
-4. **Do not overpromise mouse.** Mouse focus/resize can ride on Zellij; clickable NoMux buttons require a future event receiver.
+4. **Do not overpromise mouse.** Mouse focus/resize can ride on Zellij; clickable NoMux buttons and live mouse-state detection require a future event receiver.
 5. **Make close visibly dangerous.** Closing panes is not equivalent to focus or zoom.
 6. **Add real terminal validation.** Function keys, Alt+Arrow, and mouse behavior vary across terminals, SSH, and nested multiplexers.
 7. **Keep context visible.** Workspace name, pane count when known, mouse mode, help, and leave/reconnect should be visible without opening docs.
