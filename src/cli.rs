@@ -391,8 +391,11 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux action focus-next");
             println!("  nomux action focus left");
             println!("  nomux action close-pane --yes");
-            println!("  F2 new pane, F3 split right, F4 split down, F5 rename");
-            println!("  F6 close pane, F7 focus next, F8 zoom, F10 leave workspace running");
+            println!("  F1 help, F2 new pane, F3 split right, F4 split down");
+            println!("  Alt+Arrows focus panes, F7 focus next fallback");
+            println!("  F8 zoom, F10 leave workspace running");
+            println!("  F6 close pane is destructive; use with care");
+            println!("  F-keys not working? Run `nomux help terminal` for fallbacks.");
             Ok(())
         }
         "commands" => {
@@ -429,12 +432,23 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         }
         "terminal" => {
             println!("Terminal");
-            println!("  Use your terminal emulator copy and scrollback when NoMux does not provide a custom view.");
+            println!("F-keys or Alt+Arrows not working?");
+            println!("  nomux action split-right");
+            println!("  nomux action split-down");
+            println!("  nomux action focus-next");
+            println!("  nomux action focus left");
+            println!("Mouse enabled?");
+            println!("  Click panes to focus when supported.");
+            println!("  Drag pane borders to resize when supported.");
+            println!(
+                "  Mouse wheel behavior depends on terminal, Zellij mode, and focused program."
+            );
+            println!("  Hold Shift to select/copy terminal text.");
+            println!("Compatibility checks:");
             println!("  nomux doctor");
             println!("  NO_COLOR=1 nomux doctor");
             println!("  TERM=dumb nomux doctor");
             println!("  nomux action bar --width 40 --ascii");
-            println!("  If function keys do not arrive over SSH or a nested mux, run nomux help actions.");
             Ok(())
         }
         "layouts" => {

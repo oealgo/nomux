@@ -349,6 +349,7 @@ nomux help config
 
 Default in-session keys:
 
+- `F1`: help panel,
 - `F2`: new shell pane,
 - `F3`: split right,
 - `F4`: split down,
@@ -356,6 +357,7 @@ Default in-session keys:
 - `F6`: close focused pane,
 - `F7`: focus next pane,
 - `F8`: zoom/unzoom focused pane,
+- `Alt+Arrow`: focus a pane by direction,
 - `F10`: leave the workspace running.
 
 Mouse support is optional. The current action bar is keyboard-first; it does
