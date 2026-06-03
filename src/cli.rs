@@ -67,6 +67,8 @@ pub enum Command {
     Workspaces {
         #[arg(long, global = true)]
         current: Option<String>,
+        #[arg(long)]
+        interactive: bool,
         #[command(subcommand)]
         command: Option<WorkspaceCommand>,
     },
@@ -379,7 +381,11 @@ pub fn run(cli: Cli) -> Result<()> {
             }
             Ok(())
         }
-        Some(Command::Workspaces { current, command }) => run_workspaces(
+        Some(Command::Workspaces {
+            current,
+            interactive,
+            command,
+        }) => run_workspaces(
             &paths,
             config
                 .as_ref()
@@ -387,6 +393,7 @@ pub fn run(cli: Cli) -> Result<()> {
             &manager,
             &backend,
             current.as_deref(),
+            interactive,
             command,
         ),
         Some(Command::Start { template, detach }) => {
@@ -2306,6 +2313,7 @@ fn run_workspaces(
     manager: &WorkspaceManager<ZellijBackend>,
     backend: &ZellijBackend,
     current: Option<&str>,
+    interactive: bool,
     command: Option<WorkspaceCommand>,
 ) -> Result<()> {
     match command {
@@ -2344,7 +2352,7 @@ fn run_workspaces(
         }
         Some(WorkspaceCommand::KillOthers { yes }) => kill_other_workspaces(manager, current, yes),
         Some(WorkspaceCommand::CleanupStale { yes }) => cleanup_stale_workspaces(manager, yes),
-        None if std::io::stdin().is_terminal() => {
+        None if interactive || std::io::stdin().is_terminal() => {
             run_workspaces_interactive(paths, config, manager, backend, current)
         }
         None => print_workspaces_manager(manager, current),
@@ -2381,21 +2389,27 @@ fn run_workspaces_interactive(
                 manager,
                 backend,
                 current,
+                false,
                 Some(WorkspaceCommand::New),
             )?;
             continue;
         }
         if input.eq_ignore_ascii_case("a") {
-            println!(
-                "Confirm with: nomux workspaces kill-others --current {} --yes",
-                current
-                    .map(quote_command_arg)
-                    .unwrap_or_else(|| "<name>".to_string())
-            );
+            let Some(current) = current else {
+                println!("Kill all except current requires a known current workspace.");
+                continue;
+            };
+            if confirm_prompt(&format!(
+                "Kill all except current workspace {current}? [y/N] "
+            ))? {
+                kill_other_workspaces(manager, Some(current), true)?;
+            }
             continue;
         }
         if input.eq_ignore_ascii_case("c") {
-            println!("Confirm with: nomux workspaces cleanup-stale --yes");
+            if confirm_prompt("Clean up all stale workspace metadata? [y/N] ")? {
+                cleanup_stale_workspaces(manager, true)?;
+            }
             continue;
         }
         if input.eq_ignore_ascii_case("k") || input.to_ascii_lowercase().starts_with("k ") {
@@ -2410,20 +2424,21 @@ fn run_workspaces_interactive(
                 continue;
             };
             if current == Some(row.name.as_str()) {
-                println!(
-                    "Confirm killing current workspace with: nomux workspaces kill {} --yes",
-                    quote_command_arg(&row.name)
-                );
+                if confirm_prompt(&format!("Kill current workspace {}? [y/N] ", row.name))? {
+                    manager.kill_workspace(&row.name, true)?;
+                    println!("Killed workspace {}", row.name);
+                    return Ok(());
+                }
             } else if matches!(
                 row.state,
                 SessionPickerState::Running | SessionPickerState::Exited
             ) {
-                println!(
-                    "Confirm with: nomux workspaces kill {} --yes",
-                    quote_command_arg(&row.name)
-                );
+                if confirm_prompt(&format!("Kill workspace {}? [y/N] ", row.name))? {
+                    let metadata = manager.kill_workspace(&row.name, true)?;
+                    println!("Killed workspace {}", metadata.display_name);
+                }
             } else if row.state == SessionPickerState::Stale {
-                println!("Stale row; use: nomux workspaces cleanup-stale --yes");
+                println!("Stale row; press C to clean up stale metadata.");
             } else {
                 println!("Unmanaged row; inspect backend before killing.");
             }
@@ -2447,7 +2462,7 @@ fn run_workspaces_interactive(
                 return Ok(());
             }
             SessionPickerAction::Cleanup { .. } => {
-                println!("Confirm cleanup with: nomux workspaces cleanup-stale --yes");
+                println!("Press C to clean up stale metadata.");
             }
             SessionPickerAction::InspectBackend { command } => println!("Run: {command}"),
         }
@@ -2462,6 +2477,19 @@ fn print_workspaces_manager(
     Ok(())
 }
 
+fn confirm_prompt(prompt: &str) -> Result<bool> {
+    print!("{prompt}");
+    std::io::stdout().flush()?;
+    let mut input = String::new();
+    if std::io::stdin().read_line(&mut input)? == 0 {
+        return Ok(false);
+    }
+    Ok(matches!(
+        input.trim().to_ascii_lowercase().as_str(),
+        "y" | "yes"
+    ))
+}
+
 fn print_workspaces_manager_rows(
     manager: &WorkspaceManager<ZellijBackend>,
     current: Option<&str>,
@@ -2470,7 +2498,7 @@ fn print_workspaces_manager_rows(
     print_backend_warning(report.backend_warning.as_deref());
     let table = SessionPickerTable::from_summaries(report.sessions);
 
-    println!("NoMux Workspaces");
+    println!("NoMux Workspaces                                      [Q] Close");
     println!("current: {}", current.unwrap_or("unknown"));
     if table.rows.is_empty() {
         println!();

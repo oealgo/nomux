@@ -38,7 +38,7 @@ fn builtin_layout_uses_plugin_app_shell_when_artifact_exists() {
     .unwrap();
     let layout = std::fs::read_to_string(layout_path).unwrap();
 
-    assert!(layout.contains("pane name=\"nomux-app-shell\" size=3 borderless=true"));
+    assert!(layout.contains("pane name=\"nomux-app-shell\" size=2 borderless=true"));
     assert!(layout.contains(&format!(
         "plugin location=\"file:{}\"",
         plugin_path.display()
@@ -214,7 +214,7 @@ fn quick_layouts_use_plugin_app_shell_when_artifact_exists() {
     .unwrap();
     let grid = std::fs::read_to_string(quick.grid).unwrap();
 
-    assert!(grid.contains("pane name=\"nomux-app-shell\" size=3 borderless=true"));
+    assert!(grid.contains("pane name=\"nomux-app-shell\" size=2 borderless=true"));
     assert!(grid.contains(&format!(
         "plugin location=\"file:{}\"",
         plugin_path.display()

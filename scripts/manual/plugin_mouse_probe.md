@@ -47,6 +47,7 @@ Record each item as Pass, Fail, or Blocked with terminal name and dimensions:
   `nomux workspaces`,
 - the workspace manager shows running/recent/stale rows, marks the current
   workspace when known, and exposes switch, new, kill selected, kill all except current, cleanup stale, refresh, and close actions,
+- pressing `Q` in the workspace manager closes the floating pane,
 - stale session rows stay visible and show a cleanup recovery command instead
   of running destructive cleanup without confirmation,
 - click `Pane` shows New, Split, Focus, Zoom, and Close operations,

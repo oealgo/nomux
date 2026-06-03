@@ -906,11 +906,26 @@ impl NomuxAppShell {
     }
 
     fn open_workspace_manager(&mut self) {
+        let command = self.workspace_manager_command();
+
+        let mut context = BTreeMap::new();
+        context.insert("nomux".to_string(), "workspace-manager".to_string());
+        dispatch_run_command_owned(&command, context);
+        self.mode = Mode::HintOpen;
+        if let Some(workspace) = &self.workspace_name {
+            self.status = format!("Opening workspace manager for {workspace}.");
+        } else {
+            self.status = "Opening workspace manager.".to_string();
+        }
+    }
+
+    fn workspace_manager_command(&self) -> Vec<String> {
         let mut command = vec![
             "zellij".to_string(),
             "action".to_string(),
             "new-pane".to_string(),
             "--floating".to_string(),
+            "--close-on-exit".to_string(),
             "--width".to_string(),
             "90%".to_string(),
             "--height".to_string(),
@@ -925,16 +940,7 @@ impl NomuxAppShell {
             command.push("--current".to_string());
             command.push(workspace.clone());
         }
-
-        let mut context = BTreeMap::new();
-        context.insert("nomux".to_string(), "workspace-manager".to_string());
-        dispatch_run_command_owned(&command, context);
-        self.mode = Mode::HintOpen;
-        if let Some(workspace) = &self.workspace_name {
-            self.status = format!("Opening workspace manager for {workspace}.");
-        } else {
-            self.status = "Opening workspace manager.".to_string();
-        }
+        command
     }
 
     fn request_tab_refresh(&mut self) {
@@ -3004,6 +3010,25 @@ mod tests {
 
         assert_eq!(plugin.mode, Mode::HintOpen);
         assert!(plugin.status.contains("Opening workspace manager"));
+    }
+
+    #[test]
+    fn workspace_manager_command_closes_floating_pane_on_exit() {
+        let command = NomuxAppShell {
+            workspace_name: Some("os".to_string()),
+            ..Default::default()
+        }
+        .workspace_manager_command();
+
+        assert!(command.contains(&"--floating".to_string()));
+        assert!(command.contains(&"--close-on-exit".to_string()));
+        assert_eq!(
+            command
+                .windows(2)
+                .find(|window| window[0] == "--current")
+                .map(|window| window[1].as_str()),
+            Some("os")
+        );
     }
 
     #[test]

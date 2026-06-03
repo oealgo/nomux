@@ -1697,7 +1697,7 @@ fn layout_action_applies_quick_layout_to_active_tab() {
 
     let quick_layout = std::fs::read_to_string(home.path().join("layouts").join("quick-2x2.kdl"))
         .expect("quick layout should be materialized");
-    assert!(quick_layout.contains("pane name=\"nomux-app-shell\" size=3 borderless=true"));
+    assert!(quick_layout.contains("pane name=\"nomux-app-shell\" size=2 borderless=true"));
     assert!(quick_layout.contains(&format!(
         "plugin location=\"file:{}\"",
         plugin_path.display()
@@ -2213,7 +2213,7 @@ fn new_workspace_uses_plugin_app_shell_when_artifact_is_installed() {
 
     let metadata = only_workspace_metadata(home.path());
     let layout = std::fs::read_to_string(metadata.layout).unwrap();
-    assert!(layout.contains("pane name=\"nomux-app-shell\" size=3 borderless=true"));
+    assert!(layout.contains("pane name=\"nomux-app-shell\" size=2 borderless=true"));
     assert!(layout.contains(&format!(
         "plugin location=\"file:{}\"",
         plugin_path.display()
@@ -2942,6 +2942,7 @@ fn workspaces_command_shows_full_manager_with_current_workspace_and_actions() {
         .assert()
         .success()
         .stdout(contains("NoMux Workspaces"))
+        .stdout(contains("[Q] Close"))
         .stdout(contains("current: keep"))
         .stdout(contains("* [1] keep"))
         .stdout(contains("running"))
@@ -2956,6 +2957,42 @@ fn workspaces_command_shows_full_manager_with_current_workspace_and_actions() {
             "nomux workspaces kill-others --current keep --yes",
         ))
         .stdout(contains("nomux workspaces cleanup-stale --yes"));
+}
+
+#[test]
+fn workspaces_interactive_a_confirms_and_kills_other_workspaces() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-keep\nnomux-old\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut current = WorkspaceMetadata::new("keep".to_string(), None, "simple".to_string());
+    current.backend_session = "nomux-keep".to_string();
+    let current_path = metadata_dir.join(format!("{}.json", current.id));
+    write_metadata(&current_path, &current).unwrap();
+
+    let mut old = WorkspaceMetadata::new("old".to_string(), None, "simple".to_string());
+    old.backend_session = "nomux-old".to_string();
+    let old_path = metadata_dir.join(format!("{}.json", old.id));
+    write_metadata(&old_path, &old).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["workspaces", "--interactive", "--current", "keep"])
+        .write_stdin("a\ny\nq\n")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Kill all except current workspace keep? [y/N]"))
+        .stdout(contains("Killed 1 workspace"))
+        .stdout(contains("old"));
+
+    assert!(current_path.exists());
+    assert!(!old_path.exists());
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("kill-session nomux-old"));
+    assert!(!log.contains("kill-session nomux-keep"));
 }
 
 #[test]

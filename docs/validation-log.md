@@ -47,9 +47,20 @@ Evidence:
   running/exited NoMux workspaces other than the current one.
 - `nomux workspaces cleanup-stale --yes` removes stale metadata without
   touching running workspaces.
-- The app-shell Session menu opens `zellij action new-pane --floating -- nomux
-  workspaces --current <workspace>` instead of squeezing workspace management
-  into the top plugin rows.
+- The app-shell Session menu opens `zellij action new-pane --floating
+  --close-on-exit -- nomux workspaces --current <workspace>` instead of
+  squeezing workspace management into the top plugin rows.
+
+Follow-up fixes:
+
+- `nomux workspaces --interactive` now supports in-manager confirmation for
+  `A` kill-all-except-current, `C` cleanup-stale, and `K` kill-selected instead
+  of only printing shell commands.
+- The app-shell plugin opens the workspace manager with `--close-on-exit`, so
+  pressing `Q` in the manager closes the floating pane.
+- New generated plugin layouts reserve two top rows instead of three, avoiding
+  an empty tab row when only one tab exists. Existing already-running sessions
+  keep their generated layout until restarted.
 
 ## 2026-06-02 Phase 3.5A Static Bar Polish
 

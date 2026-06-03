@@ -506,7 +506,7 @@ fn builtin_layout_contents(
         ActionSurface::Disabled => strip_action_bar_pane(layout.contents),
         ActionSurface::Fallback => layout.contents.to_string(),
         ActionSurface::Plugin { wasm_path } => {
-            replace_action_bar_pane_with_top_plugin(layout.contents, wasm_path, 3, context)
+            replace_action_bar_pane_with_top_plugin(layout.contents, wasm_path, 2, context)
         }
     };
     let Some(context) = context else {
@@ -627,7 +627,7 @@ fn quick_layout(
         ActionSurface::Disabled => strip_action_bar_pane(template),
         ActionSurface::Fallback => template.to_string(),
         ActionSurface::Plugin { wasm_path } => {
-            replace_action_bar_pane_with_top_plugin(template, wasm_path, 3, context)
+            replace_action_bar_pane_with_top_plugin(template, wasm_path, 2, context)
         }
     };
     contents.replace("__NOMUX_ACTION_BAR__", QUICK_ACTION_BAR)

@@ -47,14 +47,16 @@ zellij action start-or-reload-plugin file:plugins/nomux-app-shell/target/wasm32-
 
 Current integrated behavior:
 
-- renders a compact top app shell with a menu row, a dedicated tab row, and a
-  detail/action row,
+- renders a compact top app shell with a menu row and one detail/action row by
+  default, avoiding an empty reserved tab row in ordinary one-tab sessions,
 - shows `Session`, `Pane`, `Tabs`, `Layout`, `Commands`, and `Help` menus,
 - supports `Alt+M`, arrows, `Enter`, `Esc`, and left-click menu selection,
 - reads generated layout configuration such as `workspace_name`,
 - subscribes to live Zellij tab, pane, and mode state,
-- shows tabs on their own row only when there is more than one tab,
-- keeps workspace/pane status and common actions on the detail row,
+- shows tabs only when there is more than one tab; two-row layouts use the
+  second row for the tab strip instead of reserving blank space,
+- keeps workspace/pane status and common actions on the detail row when the tab
+  strip is not using that row,
 - lets users click visible tabs, `+ Tab`, `Split >`, `Split v`, `Prev`,
   `Next`, and `Leave F10`,
 - exposes direct layout actions for `2 columns`, `2 rows`, `2x2 grid`, and
@@ -125,7 +127,7 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Tabs -> Close Tab... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close tab]` | Close tab dispatched |
 | Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action --workspace <current> layout <shape>` bridge using the configured app-shell surface; applies an exact active-tab shape instead of retaining extra terminals | RunCommands | none | Layout changed or actionable failure |
 | Session -> Leave running | direct Zellij plugin API | ChangeApplicationState | none | Left workspace running |
-| Session -> Workspaces... | opens a floating pane with `zellij action new-pane --floating -- nomux workspaces --current <workspace>` | RunCommands | if the current workspace is unknown, the manager opens without the `--current` marker | Opening workspace manager |
+| Session -> Workspaces... | opens a floating pane with `zellij action new-pane --floating --close-on-exit -- nomux workspaces --current <workspace>` | RunCommands | if the current workspace is unknown, the manager opens without the `--current` marker; press `Q` in the manager to close it | Opening workspace manager |
 | Session -> Kill workspace... | narrow `nomux kill <current-workspace> --yes` bridge | RunCommands | `[Cancel]` or `[Kill workspace]` | Kills and exits the current workspace, or reports an actionable failure |
 | Session -> New workspace | narrow `nomux new --detach` bridge; unnamed CLI creation picks a unique default such as `project-2` when `project` already exists | RunCommands | none | Could not create workspace |
 | Help -> Help | internal plugin panel | none | none | Help unavailable |
