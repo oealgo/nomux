@@ -116,6 +116,11 @@ fn session_menu_exposes_attach_switch_entry_for_reconnect() {
         "use picker language that also covers switching from inside a session"
     );
     assert!(session.item("Leave Running").is_some());
+    let kill = session
+        .item("Kill Workspace...")
+        .expect("session menu should expose whole-workspace kill");
+    assert_eq!(kill.danger, DangerLevel::Destructive);
+    assert_eq!(kill.palette_query.as_deref(), Some("kill workspace"));
 }
 
 #[test]

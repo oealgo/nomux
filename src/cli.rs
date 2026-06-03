@@ -1718,6 +1718,7 @@ enum MenuActionExport {
     Layout { name: &'static str },
     CommandPicker,
     SessionLobby,
+    KillWorkspace,
     UserCommand { command: String, confirm: bool },
     SavedPrompt { text: String },
 }
@@ -1817,6 +1818,7 @@ fn menu_action_export(action: &MenuAction) -> MenuActionExport {
         MenuAction::Layout(name) => MenuActionExport::Layout { name },
         MenuAction::CommandPicker => MenuActionExport::CommandPicker,
         MenuAction::SessionLobby => MenuActionExport::SessionLobby,
+        MenuAction::KillWorkspace => MenuActionExport::KillWorkspace,
         MenuAction::UserCommand { command, confirm } => MenuActionExport::UserCommand {
             command: command.clone(),
             confirm: *confirm,
@@ -1844,6 +1846,10 @@ fn plugin_release_export(item: &MenuItem) -> PluginReleaseExport {
         Some(MenuAction::SessionLobby) => PluginReleaseExport {
             availability: "enabled",
             hint: None,
+        },
+        Some(MenuAction::KillWorkspace) => PluginReleaseExport {
+            availability: "confirmation_required",
+            hint: Some("kills the current workspace from inside the app shell".to_string()),
         },
         Some(MenuAction::CommandPicker) => PluginReleaseExport {
             availability: "enabled",

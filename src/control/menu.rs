@@ -51,6 +51,7 @@ pub enum MenuAction {
     Layout(&'static str),
     CommandPicker,
     SessionLobby,
+    KillWorkspace,
     UserCommand {
         command: String,
         confirm: bool,
@@ -119,6 +120,13 @@ fn session_menu() -> MenuCategory {
                 Some("F10"),
                 Some("detach"),
                 Some(MenuAction::Control(Action::Detach)),
+            ),
+            item_with_danger(
+                "Kill Workspace...",
+                None,
+                Some("kill workspace"),
+                Some(MenuAction::KillWorkspace),
+                DangerLevel::Destructive,
             ),
         ],
     }
@@ -297,12 +305,22 @@ fn item(
     palette_query: Option<&'static str>,
     action: Option<MenuAction>,
 ) -> MenuItem {
+    item_with_danger(label, shortcut, palette_query, action, DangerLevel::Safe)
+}
+
+fn item_with_danger(
+    label: &'static str,
+    shortcut: Option<&'static str>,
+    palette_query: Option<&'static str>,
+    action: Option<MenuAction>,
+    danger: DangerLevel,
+) -> MenuItem {
     MenuItem {
         label: label.to_string(),
         shortcut: shortcut.map(ShortcutHint::new),
         palette_query: palette_query.map(str::to_string),
         action,
-        danger: DangerLevel::Safe,
+        danger,
         disabled_reason: None,
     }
 }

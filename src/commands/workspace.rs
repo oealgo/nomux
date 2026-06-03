@@ -137,8 +137,11 @@ impl<B: Backend> WorkspaceManager<B> {
         self.backend
             .attach_session(&metadata.backend_session)
             .with_context(|| format!("failed to attach workspace {}", metadata.display_name))?;
-        metadata.mark_used_now();
         let path = self.metadata_path(&metadata);
+        if !path.exists() {
+            return Ok(metadata);
+        }
+        metadata.mark_used_now();
         write_metadata(&path, &metadata)
             .with_context(|| format!("failed to update metadata at {}", path.display()))?;
         Ok(metadata)
@@ -164,14 +167,12 @@ impl<B: Backend> WorkspaceManager<B> {
             );
         }
 
-        self.backend
-            .kill_session(&metadata.backend_session)
-            .with_context(|| format!("failed to kill workspace {}", metadata.display_name))?;
-
         let path = self.metadata_path(&metadata);
-        if path.exists() {
-            fs::remove_file(&path)
-                .with_context(|| format!("failed to remove metadata at {}", path.display()))?;
+        remove_metadata_file(&path)?;
+        if let Err(err) = self.backend.kill_session(&metadata.backend_session) {
+            let _ = write_metadata(&path, &metadata);
+            return Err(err)
+                .with_context(|| format!("failed to kill workspace {}", metadata.display_name));
         }
 
         Ok(metadata)
@@ -417,6 +418,14 @@ impl<B: Backend> WorkspaceManager<B> {
     fn metadata_path(&self, metadata: &WorkspaceMetadata) -> PathBuf {
         self.metadata_dir.join(format!("{}.json", metadata.id))
     }
+}
+
+fn remove_metadata_file(path: &Path) -> anyhow::Result<()> {
+    if path.exists() {
+        fs::remove_file(path)
+            .with_context(|| format!("failed to remove metadata at {}", path.display()))?;
+    }
+    Ok(())
 }
 
 fn last_used_at(metadata: &WorkspaceMetadata) -> Option<String> {

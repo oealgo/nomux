@@ -25,6 +25,7 @@ enum MenuAction {
     AttachSwitchHint,
     NewWorkspace,
     Detach,
+    KillWorkspaceConfirm,
     NewPane,
     SplitRight,
     SplitDown,
@@ -58,6 +59,7 @@ enum Mode {
     HintOpen,
     ConfirmClosePane,
     ConfirmCloseTab,
+    ConfirmKillWorkspace,
     SessionPicker,
     CommandPicker,
     ConfirmCommand,
@@ -227,6 +229,11 @@ impl Category {
                     label: "Leave running",
                     key: "F10",
                     action: MenuAction::Detach,
+                },
+                MenuItem {
+                    label: "Kill workspace",
+                    key: "",
+                    action: MenuAction::KillWorkspaceConfirm,
                 },
             ],
             Self::Pane => &[
@@ -443,6 +450,13 @@ impl NomuxAppShell {
             }
             return false;
         }
+        if self.mode == Mode::ConfirmKillWorkspace {
+            if key.bare_key == BareKey::Enter {
+                self.execute(MenuAction::KillWorkspaceConfirm);
+                return true;
+            }
+            return false;
+        }
 
         if self.mode == Mode::ConfirmCommand {
             if key.bare_key == BareKey::Enter {
@@ -597,6 +611,18 @@ impl NomuxAppShell {
                 return true;
             }
         }
+        if detail_row_click && self.mode == Mode::ConfirmKillWorkspace {
+            let prompt = self.confirmation_line("Kill current workspace?", "Kill workspace");
+            if within_label(&prompt, "[Cancel]", *column) {
+                self.mode = Mode::Idle;
+                self.status = "Kill cancelled.".to_string();
+                return true;
+            }
+            if within_label(&prompt, "[Kill workspace]", *column) {
+                self.execute(MenuAction::KillWorkspaceConfirm);
+                return true;
+            }
+        }
         if detail_row_click && self.mode == Mode::MenuOpen && CATEGORIES[self.category] == Category::Tabs
         {
             if let Some(hotspot) = self
@@ -665,6 +691,15 @@ impl NomuxAppShell {
                 } else {
                     let message = String::from_utf8_lossy(&stderr);
                     self.hint(&format!("Could not create workspace: {}", message.trim()));
+                }
+                return true;
+            }
+            Some("kill-workspace") => {
+                if exit_code == Some(0) {
+                    self.hint("Workspace kill command completed.");
+                } else {
+                    let message = String::from_utf8_lossy(&stderr);
+                    self.hint(&format!("Could not kill workspace: {}", message.trim()));
                 }
                 return true;
             }
@@ -786,6 +821,11 @@ impl NomuxAppShell {
                 dispatch_detach();
                 self.hint("Left workspace running. Reopen with `nomux`.");
             }
+            MenuAction::KillWorkspaceConfirm if self.mode != Mode::ConfirmKillWorkspace => {
+                self.mode = Mode::ConfirmKillWorkspace;
+                self.status = self.confirmation_line("Kill current workspace?", "Kill workspace");
+            }
+            MenuAction::KillWorkspaceConfirm => self.kill_current_workspace(),
             MenuAction::NewPane => self.new_pane_near_terminal(),
             MenuAction::SplitRight => self.split_pane("right", "F3"),
             MenuAction::SplitDown => self.split_pane("down", "F4"),
@@ -968,6 +1008,25 @@ impl NomuxAppShell {
         };
         dispatch_split(pane_id, "right");
         self.hint(&format!("Opening a new pane next to terminal pane {pane_id}."));
+    }
+
+    fn kill_current_workspace(&mut self) {
+        let Some(workspace) = self.workspace_name.clone() else {
+            self.hint("No NoMux workspace name is configured.");
+            return;
+        };
+        let mut context = BTreeMap::new();
+        context.insert("nomux".to_string(), "kill-workspace".to_string());
+        dispatch_run_command_owned(
+            &[
+                "nomux".to_string(),
+                "kill".to_string(),
+                workspace.clone(),
+                "--yes".to_string(),
+            ],
+            context,
+        );
+        self.hint(&format!("Killing workspace {workspace}."));
     }
 
     fn move_session_selection(&mut self, delta: isize) {
@@ -1388,6 +1447,12 @@ impl NomuxAppShell {
                     segment.danger = true;
                 });
             }
+            Mode::ConfirmKillWorkspace => {
+                let text = self.confirmation_line("Kill current workspace?", "Kill workspace");
+                push_segment(&mut segments, 1, row, &text, |segment| {
+                    segment.danger = true;
+                });
+            }
             Mode::SessionPicker => {
                 push_segment(&mut segments, 1, row, &self.session_picker_line(), |segment| {
                     segment.accent = true;
@@ -1436,7 +1501,12 @@ impl NomuxAppShell {
             x = push_segment(segments, x, row, item.label, |segment| {
                 segment.selected = selected;
                 segment.accent = selected;
-                segment.danger = matches!(item.action, MenuAction::ClosePaneConfirm);
+                segment.danger = matches!(
+                    item.action,
+                    MenuAction::ClosePaneConfirm
+                        | MenuAction::CloseTabConfirm
+                        | MenuAction::KillWorkspaceConfirm
+                );
                 segment.dim = !selected;
             });
             if !item.key.is_empty() {
@@ -2587,7 +2657,43 @@ mod tests {
         assert!(line.contains("Switch workspace"));
         assert!(line.contains("New workspace"));
         assert!(line.contains("Leave running F10"));
+        assert!(line.contains("Kill workspace"));
         assert!(!line.contains("Detach current session"));
+    }
+
+    #[test]
+    fn kill_workspace_requires_confirmation_before_dispatch() {
+        let mut plugin = NomuxAppShell {
+            mode: Mode::MenuOpen,
+            category: 0,
+            item: 3,
+            workspace_name: Some("danger-zone".to_string()),
+            ..Default::default()
+        };
+
+        assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
+        assert!(plugin.status.contains("Kill current workspace?"));
+        assert!(plugin.status.contains("[Kill workspace]"));
+
+        assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert_eq!(plugin.status, "Killing workspace danger-zone.");
+    }
+
+    #[test]
+    fn kill_workspace_without_workspace_name_is_not_dispatched() {
+        let mut plugin = NomuxAppShell {
+            mode: Mode::MenuOpen,
+            category: 0,
+            item: 3,
+            ..Default::default()
+        };
+
+        assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
+        assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
+
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert_eq!(plugin.status, "No NoMux workspace name is configured.");
     }
 
     #[test]
@@ -2758,6 +2864,24 @@ mod tests {
 
         assert!(line.contains("[Cancel]"));
         assert!(line.contains("[Close tab]"));
+    }
+
+    #[test]
+    fn kill_workspace_confirmation_has_clickable_cancel_and_kill_buttons() {
+        let mut plugin = NomuxAppShell {
+            mode: Mode::ConfirmKillWorkspace,
+            workspace_name: Some("danger-zone".to_string()),
+            last_cols: 100,
+            ..Default::default()
+        };
+        let line = plugin.confirmation_line("Kill current workspace?", "Kill workspace");
+        let kill_column = line.find("[Kill workspace]").expect("kill button") + 1;
+
+        assert!(line.contains("[Cancel]"));
+        assert!(line.contains("[Kill workspace]"));
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(1, kill_column)));
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert_eq!(plugin.status, "Killing workspace danger-zone.");
     }
 
     #[test]

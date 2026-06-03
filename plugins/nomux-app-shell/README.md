@@ -63,6 +63,8 @@ Current integrated behavior:
 - uses "Switch workspace" and "Leave running" language for session actions,
 - shows a compact running/recent workspace picker with `Switch`, `New`,
   `Refresh`, `Prev`, and `Next` controls,
+- exposes a confirmed `Kill workspace` action for stopping and exiting the
+  current workspace,
 - renders clickable close-pane and close-tab confirmation buttons,
 - directly dispatches proven/simple Zellij actions such as detach, focus next,
   zoom, and tab navigation, and uses targeted command bridges where the action
@@ -123,6 +125,7 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action --workspace <current> layout <shape>` bridge using the configured app-shell surface; applies an exact active-tab shape instead of retaining extra terminals | RunCommands | none | Layout changed or actionable failure |
 | Session -> Leave running | direct Zellij plugin API | ChangeApplicationState | none | Left workspace running |
 | Session -> Switch workspace | plugin runs `nomux sessions --json`, renders rows, and uses direct Zellij session switching for running/exited rows | RunCommands + ChangeApplicationState | stale cleanup is shown as a command hint | Could not load sessions |
+| Session -> Kill workspace... | narrow `nomux kill <current-workspace> --yes` bridge | RunCommands | `[Cancel]` or `[Kill workspace]` | Kills and exits the current workspace, or reports an actionable failure |
 | Session -> New workspace | narrow `nomux new --detach` bridge; unnamed CLI creation picks a unique default such as `project-2` when `project` already exists | RunCommands | none | Could not create workspace |
 | Help -> Help | internal plugin panel | none | none | Help unavailable |
 | User-defined commands | plugin runs `nomux action menu --json --plugin-release`, renders Commands rows, and opens configured commands in a command pane | RunCommands + OpenTerminalsOrPlugins | config `confirm = true` requires Enter confirmation | Could not load commands |

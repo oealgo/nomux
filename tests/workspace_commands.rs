@@ -3,7 +3,11 @@ use nomux::{
     commands::workspace::{DefaultAction, WorkspaceManager},
     metadata::{read_metadata, write_metadata, PaneKind, PaneMetadata, ReconciledState},
 };
-use std::{cell::RefCell, path::Path, rc::Rc};
+use std::{
+    cell::RefCell,
+    path::{Path, PathBuf},
+    rc::Rc,
+};
 
 #[derive(Clone, Default)]
 struct MockBackend {
@@ -18,6 +22,109 @@ struct MockState {
     killed: Vec<String>,
     list_error: Option<String>,
     create_error: Option<String>,
+    kill_error: Option<String>,
+}
+
+#[derive(Clone)]
+struct MetadataCheckingBackend {
+    inner: MockBackend,
+    metadata_path: Rc<RefCell<PathBuf>>,
+    metadata_existed_at_kill: Rc<RefCell<Option<bool>>>,
+}
+
+#[derive(Clone)]
+struct MetadataRemovingAttachBackend {
+    inner: MockBackend,
+    metadata_path: Rc<RefCell<PathBuf>>,
+}
+
+impl MetadataRemovingAttachBackend {
+    fn new(metadata_path: Rc<RefCell<PathBuf>>) -> Self {
+        Self {
+            inner: MockBackend::default(),
+            metadata_path,
+        }
+    }
+}
+
+impl Backend for MetadataRemovingAttachBackend {
+    fn list_sessions(&self) -> anyhow::Result<Vec<BackendSession>> {
+        self.inner.list_sessions()
+    }
+
+    fn create_session(&self, name: &str, layout: &str, detached: bool) -> anyhow::Result<()> {
+        self.inner.create_session(name, layout, detached)
+    }
+
+    fn attach_session(&self, name: &str) -> anyhow::Result<()> {
+        self.inner.attach_session(name)?;
+        let path = self.metadata_path.borrow();
+        if path.exists() {
+            std::fs::remove_file(&*path)?;
+        }
+        Ok(())
+    }
+
+    fn kill_session(&self, name: &str) -> anyhow::Result<()> {
+        self.inner.kill_session(name)
+    }
+
+    fn split_pane(&self, session: &str, direction: SplitDirection) -> anyhow::Result<()> {
+        self.inner.split_pane(session, direction)
+    }
+
+    fn close_active_pane(&self, session: &str) -> anyhow::Result<()> {
+        self.inner.close_active_pane(session)
+    }
+
+    fn rename_active_pane(&self, session: &str, label: &str) -> anyhow::Result<()> {
+        self.inner.rename_active_pane(session, label)
+    }
+}
+
+impl MetadataCheckingBackend {
+    fn new(metadata_path: Rc<RefCell<PathBuf>>) -> Self {
+        Self {
+            inner: MockBackend::default(),
+            metadata_path,
+            metadata_existed_at_kill: Rc::new(RefCell::new(None)),
+        }
+    }
+
+    fn metadata_existed_at_kill(&self) -> Option<bool> {
+        *self.metadata_existed_at_kill.borrow()
+    }
+}
+
+impl Backend for MetadataCheckingBackend {
+    fn list_sessions(&self) -> anyhow::Result<Vec<BackendSession>> {
+        self.inner.list_sessions()
+    }
+
+    fn create_session(&self, name: &str, layout: &str, detached: bool) -> anyhow::Result<()> {
+        self.inner.create_session(name, layout, detached)
+    }
+
+    fn attach_session(&self, name: &str) -> anyhow::Result<()> {
+        self.inner.attach_session(name)
+    }
+
+    fn kill_session(&self, name: &str) -> anyhow::Result<()> {
+        *self.metadata_existed_at_kill.borrow_mut() = Some(self.metadata_path.borrow().exists());
+        self.inner.kill_session(name)
+    }
+
+    fn split_pane(&self, session: &str, direction: SplitDirection) -> anyhow::Result<()> {
+        self.inner.split_pane(session, direction)
+    }
+
+    fn close_active_pane(&self, session: &str) -> anyhow::Result<()> {
+        self.inner.close_active_pane(session)
+    }
+
+    fn rename_active_pane(&self, session: &str, label: &str) -> anyhow::Result<()> {
+        self.inner.rename_active_pane(session, label)
+    }
 }
 
 impl MockBackend {
@@ -70,6 +177,12 @@ impl MockBackend {
         backend.state.borrow_mut().create_error = Some(message.to_string());
         backend
     }
+
+    fn with_kill_error(message: &str) -> Self {
+        let backend = Self::default();
+        backend.state.borrow_mut().kill_error = Some(message.to_string());
+        backend
+    }
 }
 
 impl Backend for MockBackend {
@@ -102,6 +215,9 @@ impl Backend for MockBackend {
     }
 
     fn kill_session(&self, name: &str) -> anyhow::Result<()> {
+        if let Some(message) = &self.state.borrow().kill_error {
+            anyhow::bail!("{message}");
+        }
         self.state.borrow_mut().killed.push(name.to_string());
         self.state
             .borrow_mut()
@@ -470,6 +586,23 @@ fn attach_updates_workspace_last_used_timestamp() {
 }
 
 #[test]
+fn attach_does_not_recreate_metadata_removed_while_attached() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let checked_metadata_path = Rc::new(RefCell::new(PathBuf::new()));
+    let backend = MetadataRemovingAttachBackend::new(checked_metadata_path.clone());
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+    let metadata = manager
+        .create_workspace("app".to_string(), "simple".to_string(), true)
+        .unwrap();
+    let path = metadata_path(temp_dir.path(), &metadata.id.to_string());
+    *checked_metadata_path.borrow_mut() = path.clone();
+
+    manager.attach_workspace(Some("app")).unwrap();
+
+    assert!(!path.exists());
+}
+
+#[test]
 fn attach_rejects_stale_workspace_before_backend_attach() {
     let temp_dir = tempfile::tempdir().unwrap();
     let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
@@ -527,6 +660,40 @@ fn kill_requires_confirmation_and_removes_metadata() {
     manager.kill_workspace("app", true).unwrap();
     assert_eq!(backend.killed(), vec![metadata.backend_session]);
     assert!(!path.exists());
+}
+
+#[test]
+fn kill_removes_metadata_before_backend_kill() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let checked_metadata_path = Rc::new(RefCell::new(PathBuf::new()));
+    let backend = MetadataCheckingBackend::new(checked_metadata_path.clone());
+    let manager = WorkspaceManager::new(backend.clone(), temp_dir.path());
+    let metadata = manager
+        .create_workspace("app".to_string(), "simple".to_string(), true)
+        .unwrap();
+    *checked_metadata_path.borrow_mut() = metadata_path(temp_dir.path(), &metadata.id.to_string());
+
+    manager.kill_workspace("app", true).unwrap();
+
+    assert_eq!(backend.metadata_existed_at_kill(), Some(false));
+}
+
+#[test]
+fn failed_kill_restores_metadata() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let backend = MockBackend::with_kill_error("permission denied");
+    let manager = WorkspaceManager::new(backend, temp_dir.path());
+    let metadata = manager
+        .create_workspace("app".to_string(), "simple".to_string(), true)
+        .unwrap();
+    let path = metadata_path(temp_dir.path(), &metadata.id.to_string());
+
+    let error = manager
+        .kill_workspace("app", true)
+        .expect_err("failed backend kill should fail");
+
+    assert!(error.to_string().contains("failed to kill workspace app"));
+    assert!(path.exists());
 }
 
 #[test]
