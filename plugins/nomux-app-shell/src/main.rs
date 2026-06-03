@@ -786,10 +786,7 @@ impl NomuxAppShell {
                 dispatch_detach();
                 self.hint("Left workspace running. Reopen with `nomux`.");
             }
-            MenuAction::NewPane => {
-                dispatch_new_pane();
-                self.hint("Opened a new pane.");
-            }
+            MenuAction::NewPane => self.new_pane_near_terminal(),
             MenuAction::SplitRight => self.split_pane("right", "F3"),
             MenuAction::SplitDown => self.split_pane("down", "F4"),
             MenuAction::ClosePaneConfirm if self.mode != Mode::ConfirmClosePane => {
@@ -964,6 +961,15 @@ impl NomuxAppShell {
         ));
     }
 
+    fn new_pane_near_terminal(&mut self) {
+        let Some(pane_id) = self.last_focused_terminal_pane_id else {
+            self.hint("Click a terminal pane first, then choose New pane.");
+            return;
+        };
+        dispatch_split(pane_id, "right");
+        self.hint(&format!("Opening a new pane next to terminal pane {pane_id}."));
+    }
+
     fn move_session_selection(&mut self, delta: isize) {
         if self.session_rows.is_empty() {
             return;
@@ -1129,22 +1135,28 @@ impl NomuxAppShell {
     }
 
     fn detail_status_text(&self, cols: usize) -> String {
-        fit_line(
-            &format!(
-                "{}{}{} | + Tab Split > Split v Layout Menu Alt+M Leave F10",
-                self.workspace_prefix(),
-                self.pane_summary_text(),
-                self.mode_suffix()
-            ),
-            cols,
-        )
+        let actions = "Menu Alt+M Leave F10 + Tab Split > Split v Layout";
+        let context = self.status_context_text();
+        if context.trim().is_empty() {
+            fit_line(actions, cols)
+        } else {
+            fit_line(&format!("{actions} | {context}"), cols)
+        }
     }
 
-    fn workspace_prefix(&self) -> String {
-        self.workspace_name
+    fn status_context_text(&self) -> String {
+        let mut parts = vec![self.pane_summary_text()];
+        if let Some(workspace) = self.workspace_name.as_deref() {
+            parts.push(workspace.to_string());
+        }
+        if let Some(mode) = self
+            .zellij_mode
             .as_deref()
-            .map(|name| format!("{name}  |  "))
-            .unwrap_or_default()
+            .filter(|mode| *mode != "Normal" && *mode != "Locked")
+        {
+            parts.push(format!("mode: {mode}"));
+        }
+        parts.join(" | ")
     }
 
     fn pane_summary_text(&self) -> String {
@@ -1154,14 +1166,6 @@ impl NomuxAppShell {
             (Some(count), None) => format!("{count} panes"),
             (None, _) => "panes unknown".to_string(),
         }
-    }
-
-    fn mode_suffix(&self) -> String {
-        self.zellij_mode
-            .as_deref()
-            .filter(|mode| *mode != "Normal" && *mode != "Locked")
-            .map(|mode| format!("  |  mode: {mode}"))
-            .unwrap_or_default()
     }
 
     fn tab_strip_text(&self, cols: usize) -> String {
@@ -1721,14 +1725,6 @@ fn dispatch_detach() {
 fn dispatch_detach() {}
 
 #[cfg(not(test))]
-fn dispatch_new_pane() {
-    let _ = open_terminal_near_plugin(".");
-}
-
-#[cfg(test)]
-fn dispatch_new_pane() {}
-
-#[cfg(not(test))]
 fn dispatch_split(pane_id: u32, direction: &'static str) {
     let mut context = BTreeMap::new();
     context.insert("nomux".to_string(), format!("split-{direction}"));
@@ -1741,7 +1737,7 @@ fn dispatch_split(_pane_id: u32, _direction: &'static str) {}
 
 fn split_bridge_command(pane_id: u32, direction: &'static str) -> String {
     format!(
-        "zellij action focus-pane-id terminal_{pane_id}; zellij action new-pane --direction {direction}"
+        "zellij action focus-pane-id terminal_{pane_id} && zellij action new-pane --direction {direction}"
     )
 }
 
@@ -2056,6 +2052,27 @@ mod tests {
     }
 
     #[test]
+    fn detail_status_preserves_important_shortcuts_with_long_workspace_name() {
+        let plugin = NomuxAppShell {
+            workspace_name: Some("codex-review-smoke-1780481449".to_string()),
+            pane_count: Some(1),
+            active_pane_title: Some("shell".to_string()),
+            ..Default::default()
+        };
+
+        let line = plugin.detail_status_text(80);
+
+        assert!(line.contains("Menu Alt+M"));
+        assert!(line.contains("Leave F10"));
+        assert!(line.contains("+ Tab"));
+        assert!(line.contains("Split >"));
+        assert!(line.contains("Split v"));
+        assert!(line.contains("Layout"));
+        assert!(line.contains("1 pane"));
+        assert!(line.chars().count() <= 80);
+    }
+
+    #[test]
     fn single_tab_workspace_uses_status_row_without_tab_strip() {
         let plugin = NomuxAppShell {
             mode: Mode::Idle,
@@ -2358,6 +2375,43 @@ mod tests {
     }
 
     #[test]
+    fn pane_new_menu_item_requires_terminal_target() {
+        let mut plugin = NomuxAppShell {
+            mode: Mode::MenuOpen,
+            category: 1,
+            item: 0,
+            ..Default::default()
+        };
+
+        assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
+
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert_eq!(
+            plugin.status,
+            "Click a terminal pane first, then choose New pane."
+        );
+    }
+
+    #[test]
+    fn pane_new_menu_item_targets_last_focused_terminal_pane() {
+        let mut plugin = NomuxAppShell {
+            mode: Mode::MenuOpen,
+            category: 1,
+            item: 0,
+            last_focused_terminal_pane_id: Some(2),
+            ..Default::default()
+        };
+
+        assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
+
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert_eq!(
+            plugin.status,
+            "Opening a new pane next to terminal pane 2."
+        );
+    }
+
+    #[test]
     fn pane_split_menu_items_target_last_focused_terminal_pane() {
         let mut plugin = NomuxAppShell {
             mode: Mode::MenuOpen,
@@ -2387,7 +2441,7 @@ mod tests {
     fn split_bridge_command_splits_even_if_terminal_is_already_focused() {
         assert_eq!(
             split_bridge_command(2, "right"),
-            "zellij action focus-pane-id terminal_2; zellij action new-pane --direction right"
+            "zellij action focus-pane-id terminal_2 && zellij action new-pane --direction right"
         );
     }
 

@@ -53,7 +53,7 @@ Current integrated behavior:
 - supports `Alt+M`, arrows, `Enter`, `Esc`, and left-click menu selection,
 - reads generated layout configuration such as `workspace_name`,
 - subscribes to live Zellij tab, pane, and mode state,
-- shows tabs on their own row for both one-tab and multi-tab workspaces,
+- shows tabs on their own row only when there is more than one tab,
 - keeps workspace/pane status and common actions on the detail row,
 - lets users click visible tabs, `+ Tab`, `Split >`, `Split v`, `Prev`,
   `Next`, and `Leave F10`,
@@ -64,9 +64,9 @@ Current integrated behavior:
 - shows a compact running/recent workspace picker with `Switch`, `New`,
   `Refresh`, `Prev`, and `Next` controls,
 - renders clickable close-pane and close-tab confirmation buttons,
-- directly dispatches proven/simple Zellij actions such as detach, new pane,
-  focus next, zoom, and tab navigation, and uses NoMux command bridges where
-  the action must preserve the app shell,
+- directly dispatches proven/simple Zellij actions such as detach, focus next,
+  zoom, and tab navigation, and uses targeted command bridges where the action
+  must preserve the app shell or a specific terminal-pane target,
 - loads a Session picker from `nomux sessions --json` and switches to running
   or exited backend sessions,
 - loads a Commands picker from `nomux action menu --json --plugin-release`,
@@ -110,9 +110,9 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 
 | Action | Bridge | Required permission | Confirmation or prompt | Failure message |
 | --- | --- | --- | --- | --- |
-| Pane -> New Shell | direct Zellij plugin API | OpenTerminalsOrPlugins | none | Could not open pane |
-| Pane -> Split Right | targeted bridge: remember the last focused terminal pane, run `zellij action focus-pane-id terminal_<id>; zellij action new-pane --direction right` | RunCommands | needs a known terminal pane target; otherwise shows F3 fallback | Splitting terminal pane N right |
-| Pane -> Split Down | targeted bridge: remember the last focused terminal pane, run `zellij action focus-pane-id terminal_<id>; zellij action new-pane --direction down` | RunCommands | needs a known terminal pane target; otherwise shows F4 fallback | Splitting terminal pane N down |
+| Pane -> New pane | targeted bridge: remember the last focused terminal pane, run `zellij action focus-pane-id terminal_<id> && zellij action new-pane --direction right` | RunCommands | needs a known terminal pane target; otherwise asks the user to click a terminal pane first | Opening a new pane next to terminal pane N |
+| Pane -> Split Right | targeted bridge: remember the last focused terminal pane, run `zellij action focus-pane-id terminal_<id> && zellij action new-pane --direction right` | RunCommands | needs a known terminal pane target; otherwise shows F3 fallback | Splitting terminal pane N right |
+| Pane -> Split Down | targeted bridge: remember the last focused terminal pane, run `zellij action focus-pane-id terminal_<id> && zellij action new-pane --direction down` | RunCommands | needs a known terminal pane target; otherwise shows F4 fallback | Splitting terminal pane N down |
 | Pane -> Focus Next | direct Zellij plugin API | none expected | none | Could not focus next pane |
 | Pane -> Zoom | direct Zellij plugin API if available; otherwise keep CLI fallback text | none expected | none | Press F8 to zoom |
 | Pane -> Close Pane... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close pane]` | Close pane dispatched |
