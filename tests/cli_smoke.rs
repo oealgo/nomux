@@ -1660,6 +1660,11 @@ fn layout_action_applies_quick_layout_to_active_tab() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
     let log_path = fake_zellij.path().join("zellij.log");
+    let plugin_path = layouts::app_shell_plugin_path(&nomux::paths::NomuxPaths::from_home(
+        home.path().to_path_buf(),
+    ));
+    std::fs::create_dir_all(plugin_path.parent().unwrap()).unwrap();
+    std::fs::write(&plugin_path, b"wasm").unwrap();
     let metadata_dir = home.path().join("workspaces");
     let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
     metadata.backend_session = "nomux-running".to_string();
@@ -1686,8 +1691,17 @@ fn layout_action_applies_quick_layout_to_active_tab() {
     let log = std::fs::read_to_string(log_path).unwrap();
     assert!(log.contains("action override-layout"));
     assert!(log.contains("quick-2x2.kdl"));
-    assert!(log.contains("--retain-existing-terminal-panes"));
+    assert!(!log.contains("--retain-existing-terminal-panes"));
     assert!(log.contains("--apply-only-to-active-tab"));
+
+    let quick_layout = std::fs::read_to_string(home.path().join("layouts").join("quick-2x2.kdl"))
+        .expect("quick layout should be materialized");
+    assert!(quick_layout.contains("pane name=\"nomux-app-shell\" size=3 borderless=true"));
+    assert!(quick_layout.contains(&format!(
+        "plugin location=\"file:{}\"",
+        plugin_path.display()
+    )));
+    assert!(!quick_layout.contains("nomux action bar --watch"));
 }
 
 #[test]

@@ -24,8 +24,8 @@ use nomux::{
     layouts::{
         builtin_layout, materialize_builtin_layout_with_context,
         materialize_quick_layouts_with_surface, materialize_zellij_config_with_surface,
-        quick_layout_path_with_action_bar, resolve_layout_reference_with_context, ActionSurface,
-        BuiltinLayoutContext, BUILTIN_LAYOUTS,
+        resolve_layout_reference_with_context, ActionSurface, BuiltinLayoutContext,
+        BUILTIN_LAYOUTS,
     },
     metadata::{ReconciledState, WorkspaceMetadata},
     paths::NomuxPaths,
@@ -1533,13 +1533,22 @@ fn run_action(
                 action_surface_for_config(paths, config)?,
             )?,
             "2x1" | "1x2" | "2x2" => {
-                quick_layout_path_with_action_bar(paths, &shape, config.ui.show_action_bar)?
+                let quick = materialize_quick_layouts_with_surface(
+                    paths,
+                    action_surface_for_config(paths, config)?,
+                )?;
+                match shape.as_str() {
+                    "2x1" => quick.side_by_side,
+                    "1x2" => quick.stacked,
+                    "2x2" => quick.grid,
+                    _ => unreachable!("matched known quick layout shapes"),
+                }
             }
             other => {
                 bail!("unknown layout '{other}'; expected 2x1, 1x2, 2x2, or reset")
             }
         };
-        backend.override_active_tab_layout(&metadata.backend_session, &layout_path)?;
+        backend.override_active_tab_layout(&metadata.backend_session, &layout_path, false)?;
         let printed_shape = if shape_label == "simple" {
             "reset"
         } else {

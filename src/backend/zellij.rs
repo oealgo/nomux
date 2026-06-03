@@ -127,23 +127,28 @@ impl ZellijBackend {
         Ok(())
     }
 
-    pub fn override_active_tab_layout(&self, _session: &str, layout: &Path) -> anyhow::Result<()> {
+    pub fn override_active_tab_layout(
+        &self,
+        _session: &str,
+        layout: &Path,
+        retain_existing_terminal_panes: bool,
+    ) -> anyhow::Result<()> {
         if !self.supports_override_layout()? {
             anyhow::bail!(
                 "this Zellij version does not support runtime layout override; use `nomux action layouts` for layout help, `zellij action next-swap-layout` where swap layouts are configured, or upgrade Zellij"
             );
         }
 
-        let status = self
-            .command()
-            .args([
-                "action",
-                "override-layout",
-                layout.to_str().context("layout path must be utf-8")?,
-                "--retain-existing-terminal-panes",
-                "--apply-only-to-active-tab",
-            ])
-            .status()?;
+        let mut command = self.command();
+        command.args([
+            "action",
+            "override-layout",
+            layout.to_str().context("layout path must be utf-8")?,
+        ]);
+        if retain_existing_terminal_panes {
+            command.arg("--retain-existing-terminal-panes");
+        }
+        let status = command.arg("--apply-only-to-active-tab").status()?;
         if !status.success() {
             anyhow::bail!("zellij action override-layout exited with {status}");
         }

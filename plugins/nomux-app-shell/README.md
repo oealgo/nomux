@@ -58,7 +58,8 @@ Current integrated behavior:
 - lets users click visible tabs, `+ Tab`, `Split >`, `Split v`, `Prev`,
   `Next`, and `Leave F10`,
 - exposes direct layout actions for `2 columns`, `2 rows`, `2x2 grid`, and
-  `Reset`,
+  `Reset`; these apply exact tab shapes, while `Split >` and `Split v` add
+  panes without replacing the current shape,
 - uses "Switch workspace" and "Leave running" language for session actions,
 - shows a compact running/recent workspace picker with `Switch`, `New`,
   `Refresh`, `Prev`, and `Next` controls,
@@ -119,7 +120,7 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Tabs -> Next/Previous | direct Zellij plugin API | ChangeApplicationState | none | Moved to tab |
 | Dedicated tab-strip labels | direct Zellij plugin API | ChangeApplicationState | none | Switching to tab N |
 | Tabs -> Close Tab... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close tab]` | Close tab dispatched |
-| Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action --workspace <current> layout <shape>` bridge | RunCommands | none | Layout changed or actionable failure |
+| Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action --workspace <current> layout <shape>` bridge using the configured app-shell surface; applies an exact active-tab shape instead of retaining extra terminals | RunCommands | none | Layout changed or actionable failure |
 | Session -> Leave running | direct Zellij plugin API | ChangeApplicationState | none | Left workspace running |
 | Session -> Switch workspace | plugin runs `nomux sessions --json`, renders rows, and uses direct Zellij session switching for running/exited rows | RunCommands + ChangeApplicationState | stale cleanup is shown as a command hint | Could not load sessions |
 | Session -> New workspace | narrow `nomux new --detach` bridge; unnamed CLI creation picks a unique default such as `project-2` when `project` already exists | RunCommands | none | Could not create workspace |
