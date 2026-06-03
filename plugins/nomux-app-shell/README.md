@@ -107,8 +107,8 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Action | Bridge | Required permission | Confirmation or prompt | Failure message |
 | --- | --- | --- | --- | --- |
 | Pane -> New Shell | direct Zellij plugin API | OpenTerminalsOrPlugins | none | Could not open pane |
-| Pane -> Split Right | narrow `zellij action new-pane --direction right` bridge | RunCommands | none | Split right dispatched |
-| Pane -> Split Down | narrow `zellij action new-pane --direction down` bridge | RunCommands | none | Split down dispatched |
+| Pane -> Split Right | targeted bridge: remember the last focused terminal pane, run `zellij action focus-pane-id terminal_<id>; zellij action new-pane --direction right` | RunCommands | needs a known terminal pane target; otherwise shows F3 fallback | Splitting terminal pane N right |
+| Pane -> Split Down | targeted bridge: remember the last focused terminal pane, run `zellij action focus-pane-id terminal_<id>; zellij action new-pane --direction down` | RunCommands | needs a known terminal pane target; otherwise shows F4 fallback | Splitting terminal pane N down |
 | Pane -> Focus Next | direct Zellij plugin API | none expected | none | Could not focus next pane |
 | Pane -> Zoom | direct Zellij plugin API if available; otherwise keep CLI fallback text | none expected | none | Press F8 to zoom |
 | Pane -> Close Pane... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close pane]` | Close pane dispatched |

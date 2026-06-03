@@ -32,8 +32,7 @@
         {
           "label": "Split Right",
           "plugin_release": {
-            "availability": "hint_only",
-            "hint": "Run: nomux action split-right"
+            "availability": "enabled"
           }
         },
         {

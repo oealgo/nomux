@@ -80,6 +80,7 @@ struct NomuxAppShell {
     active_tab_position: Option<usize>,
     pane_count: Option<usize>,
     active_pane_title: Option<String>,
+    last_focused_terminal_pane_id: Option<u32>,
     zellij_mode: Option<String>,
     last_cols: usize,
 }
@@ -701,14 +702,8 @@ impl NomuxAppShell {
                 dispatch_new_pane();
                 self.hint("Opened a new pane.");
             }
-            MenuAction::SplitRight => {
-                dispatch_split_right();
-                self.hint("Split right dispatched.");
-            }
-            MenuAction::SplitDown => {
-                dispatch_split_down();
-                self.hint("Split down dispatched.");
-            }
+            MenuAction::SplitRight => self.split_pane("right", "F3"),
+            MenuAction::SplitDown => self.split_pane("down", "F4"),
             MenuAction::ClosePaneConfirm if self.mode != Mode::ConfirmClosePane => {
                 self.mode = Mode::ConfirmClosePane;
                 self.status = self.confirmation_line("Close focused pane?", "Close pane");
@@ -835,6 +830,22 @@ impl NomuxAppShell {
             .find(|pane| pane.is_focused)
             .map(|pane| pane.title.clone())
             .filter(|title| !title.trim().is_empty());
+        if let Some(pane) = terminal_panes.iter().find(|pane| pane.is_focused) {
+            self.last_focused_terminal_pane_id = Some(pane.id);
+        }
+    }
+
+    fn split_pane(&mut self, direction: &'static str, shortcut: &'static str) {
+        let Some(pane_id) = self.last_focused_terminal_pane_id else {
+            self.hint(&format!(
+                "Focus a terminal pane and press {shortcut} to split {direction}."
+            ));
+            return;
+        };
+        dispatch_split(pane_id, direction);
+        self.hint(&format!(
+            "Splitting terminal pane {pane_id} {direction}. If needed, press {shortcut} from the pane."
+        ));
     }
 
     fn move_session_selection(&mut self, delta: isize) {
@@ -1522,30 +1533,21 @@ fn dispatch_new_pane() {
 fn dispatch_new_pane() {}
 
 #[cfg(not(test))]
-fn dispatch_split_right() {
+fn dispatch_split(pane_id: u32, direction: &'static str) {
     let mut context = BTreeMap::new();
-    context.insert("nomux".to_string(), "split-right".to_string());
-    run_command(
-        &["zellij", "action", "new-pane", "--direction", "right"],
-        context,
-    );
+    context.insert("nomux".to_string(), format!("split-{direction}"));
+    let command = split_bridge_command(pane_id, direction);
+    run_command(&["sh", "-lc", &command], context);
 }
 
 #[cfg(test)]
-fn dispatch_split_right() {}
+fn dispatch_split(_pane_id: u32, _direction: &'static str) {}
 
-#[cfg(not(test))]
-fn dispatch_split_down() {
-    let mut context = BTreeMap::new();
-    context.insert("nomux".to_string(), "split-down".to_string());
-    run_command(
-        &["zellij", "action", "new-pane", "--direction", "down"],
-        context,
-    );
+fn split_bridge_command(pane_id: u32, direction: &'static str) -> String {
+    format!(
+        "zellij action focus-pane-id terminal_{pane_id}; zellij action new-pane --direction {direction}"
+    )
 }
-
-#[cfg(test)]
-fn dispatch_split_down() {}
 
 #[cfg(not(test))]
 fn dispatch_close_focus() {
@@ -1778,6 +1780,7 @@ mod tests {
 
         assert_eq!(plugin.pane_count, Some(2));
         assert_eq!(plugin.active_pane_title.as_deref(), Some("server"));
+        assert_eq!(plugin.last_focused_terminal_pane_id, Some(2));
     }
 
     #[test]
@@ -1986,7 +1989,7 @@ mod tests {
     }
 
     #[test]
-    fn pane_split_menu_items_dispatch_instead_of_hinting() {
+    fn pane_split_menu_items_hint_without_terminal_target() {
         let mut plugin = NomuxAppShell {
             mode: Mode::MenuOpen,
             category: 1,
@@ -1996,12 +1999,52 @@ mod tests {
 
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert_eq!(plugin.status, "Split right dispatched.");
+        assert_eq!(
+            plugin.status,
+            "Focus a terminal pane and press F3 to split right."
+        );
 
         plugin.mode = Mode::MenuOpen;
         plugin.item = 2;
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
-        assert_eq!(plugin.status, "Split down dispatched.");
+        assert_eq!(
+            plugin.status,
+            "Focus a terminal pane and press F4 to split down."
+        );
+    }
+
+    #[test]
+    fn pane_split_menu_items_target_last_focused_terminal_pane() {
+        let mut plugin = NomuxAppShell {
+            mode: Mode::MenuOpen,
+            category: 1,
+            item: 1,
+            last_focused_terminal_pane_id: Some(2),
+            ..Default::default()
+        };
+
+        assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert_eq!(
+            plugin.status,
+            "Splitting terminal pane 2 right. If needed, press F3 from the pane."
+        );
+
+        plugin.mode = Mode::MenuOpen;
+        plugin.item = 2;
+        assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
+        assert_eq!(
+            plugin.status,
+            "Splitting terminal pane 2 down. If needed, press F4 from the pane."
+        );
+    }
+
+    #[test]
+    fn split_bridge_command_splits_even_if_terminal_is_already_focused() {
+        assert_eq!(
+            split_bridge_command(2, "right"),
+            "zellij action focus-pane-id terminal_2; zellij action new-pane --direction right"
+        );
     }
 
     #[test]
