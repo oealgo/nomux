@@ -279,7 +279,10 @@ pub fn run(cli: Cli) -> Result<()> {
             detach,
             name,
         }) => {
-            let name = name.unwrap_or_else(default_workspace_name);
+            let name = match name {
+                Some(name) => name,
+                None => manager.available_workspace_name(&default_workspace_name())?,
+            };
             let layout = layout.unwrap_or_else(|| {
                 config
                     .as_ref()

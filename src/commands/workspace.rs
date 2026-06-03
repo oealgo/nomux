@@ -114,6 +114,24 @@ impl<B: Backend> WorkspaceManager<B> {
         Ok(metadata)
     }
 
+    pub fn available_workspace_name(&self, base: &str) -> anyhow::Result<String> {
+        let used: HashSet<_> = self
+            .metadata_entries()?
+            .into_iter()
+            .map(|entry| entry.metadata.display_name)
+            .collect();
+        if !used.contains(base) {
+            return Ok(base.to_string());
+        }
+        for suffix in 2.. {
+            let candidate = format!("{base}-{suffix}");
+            if !used.contains(&candidate) {
+                return Ok(candidate);
+            }
+        }
+        unreachable!("unbounded suffix search must return a candidate")
+    }
+
     pub fn attach_workspace(&self, selector: Option<&str>) -> anyhow::Result<WorkspaceMetadata> {
         let mut metadata = self.select_attachable_workspace(selector)?;
         self.backend

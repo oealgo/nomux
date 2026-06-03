@@ -53,7 +53,8 @@ Current integrated behavior:
 - reads generated layout configuration such as `workspace_name`,
 - subscribes to live Zellij tab, pane, and mode state,
 - shows a workspace/pane/focus status row for one-tab workspaces,
-- shows a persistent tab strip when more than one tab exists,
+- shows a dedicated persistent tab strip row when more than one tab exists,
+- keeps multi-tab workspace/pane status and common actions on the detail row,
 - lets users click visible tabs, `+ Tab`, `Split >`, `Split v`, `Prev`,
   `Next`, and `Leave F10`,
 - exposes direct layout actions for `2 columns`, `2 rows`, `2x2 grid`, and
@@ -114,14 +115,14 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Pane -> Focus Next | direct Zellij plugin API | none expected | none | Could not focus next pane |
 | Pane -> Zoom | direct Zellij plugin API if available; otherwise keep CLI fallback text | none expected | none | Press F8 to zoom |
 | Pane -> Close Pane... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close pane]` | Close pane dispatched |
-| Tabs -> New | narrow `nomux action new-tab` bridge so the new tab includes the app shell | RunCommands | none | Opened a new NoMux tab or actionable failure |
+| Tabs -> New | narrow `nomux action --workspace <current> new-tab` bridge so the new tab includes the app shell and avoids ambiguous workspaces | RunCommands | none | Opened a new NoMux tab or actionable failure |
 | Tabs -> Next/Previous | direct Zellij plugin API | ChangeApplicationState | none | Moved to tab |
-| Row 2 tab labels | direct Zellij plugin API | ChangeApplicationState | none | Switching to tab N |
+| Dedicated tab-strip labels | direct Zellij plugin API | ChangeApplicationState | none | Switching to tab N |
 | Tabs -> Close Tab... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close tab]` | Close tab dispatched |
-| Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action layout <shape>` bridge | RunCommands | none | Layout changed or actionable failure |
+| Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action --workspace <current> layout <shape>` bridge | RunCommands | none | Layout changed or actionable failure |
 | Session -> Leave running | direct Zellij plugin API | ChangeApplicationState | none | Left workspace running |
 | Session -> Switch workspace | plugin runs `nomux sessions --json`, renders rows, and uses direct Zellij session switching for running/exited rows | RunCommands + ChangeApplicationState | stale cleanup is shown as a command hint | Could not load sessions |
-| Session -> New workspace | narrow `nomux new --detach` bridge followed by picker refresh | RunCommands | none | Could not create workspace |
+| Session -> New workspace | narrow `nomux new --detach` bridge; unnamed CLI creation picks a unique default such as `project-2` when `project` already exists | RunCommands | none | Could not create workspace |
 | Help -> Help | internal plugin panel | none | none | Help unavailable |
 | User-defined commands | plugin runs `nomux action menu --json --plugin-release`, renders Commands rows, and opens configured commands in a command pane | RunCommands + OpenTerminalsOrPlugins | config `confirm = true` requires Enter confirmation | Could not load commands |
 | Saved prompts | plugin renders saved prompt rows and writes selected prompt text to stdin | WriteToStdin | none | Could not load commands |

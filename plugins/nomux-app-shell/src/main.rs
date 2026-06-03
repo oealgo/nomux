@@ -538,6 +538,25 @@ impl NomuxAppShell {
                 return true;
             }
         }
+        if detail_row_click && matches!(self.mode, Mode::Idle | Mode::HintOpen) {
+            let cols = if self.last_cols == 0 {
+                80
+            } else {
+                self.last_cols
+            };
+            let hotspots = if self.has_persistent_tab_strip() {
+                self.detail_status_hotspots(cols)
+            } else {
+                self.status_hotspots(cols)
+            };
+            if let Some(hotspot) = hotspots
+                .into_iter()
+                .find(|hotspot| (hotspot.start..hotspot.end).contains(column))
+            {
+                self.execute_hotspot(hotspot.action);
+                return true;
+            }
+        }
         if detail_row_click && self.mode == Mode::ConfirmClosePane {
             let prompt = self.confirmation_line("Close focused pane?", "Close pane");
             if within_label(&prompt, "[Cancel]", *column) {
@@ -559,24 +578,6 @@ impl NomuxAppShell {
             }
             if within_label(&prompt, "[Close tab]", *column) {
                 self.execute(MenuAction::CloseTabConfirm);
-                return true;
-            }
-        }
-        if detail_row_click
-            && !self.has_persistent_tab_strip()
-            && matches!(self.mode, Mode::Idle | Mode::HintOpen)
-        {
-            let cols = if self.last_cols == 0 {
-                80
-            } else {
-                self.last_cols
-            };
-            if let Some(hotspot) = self
-                .status_hotspots(cols)
-                .into_iter()
-                .find(|hotspot| (hotspot.start..hotspot.end).contains(column))
-            {
-                self.execute_hotspot(hotspot.action);
                 return true;
             }
         }
@@ -764,7 +765,10 @@ impl NomuxAppShell {
                 self.hint("Toggled zoom for the focused pane.");
             }
             MenuAction::NewTab => {
-                dispatch_new_tab();
+                let command = self.nomux_action_command(&["new-tab"]);
+                let mut context = BTreeMap::new();
+                context.insert("nomux".to_string(), "new-tab".to_string());
+                dispatch_run_command_owned(&command, context);
                 self.hint("Opening a new NoMux tab.");
             }
             MenuAction::NextTab => {
@@ -830,7 +834,8 @@ impl NomuxAppShell {
     fn apply_layout(&mut self, shape: &str, label: &str) {
         let mut context = BTreeMap::new();
         context.insert("nomux".to_string(), format!("layout:{shape}"));
-        dispatch_run_command(&["nomux", "action", "layout", shape], context);
+        let command = self.nomux_action_command(&["layout", shape]);
+        dispatch_run_command_owned(&command, context);
         self.hint(&format!("Applying layout {label}."));
     }
 
@@ -1038,53 +1043,81 @@ impl NomuxAppShell {
         CATEGORIES[self.category].items()
     }
 
+    fn nomux_action_command(&self, action_args: &[&str]) -> Vec<String> {
+        let mut command = vec!["nomux".to_string(), "action".to_string()];
+        if let Some(workspace) = self.workspace_name.as_deref() {
+            command.push("--workspace".to_string());
+            command.push(workspace.to_string());
+        }
+        command.extend(action_args.iter().map(|arg| (*arg).to_string()));
+        command
+    }
+
     fn has_persistent_tab_strip(&self) -> bool {
         self.tabs.len() > 1
     }
 
     fn idle_status_text(&self, cols: usize) -> String {
-        let pane_summary = match (self.pane_count, self.active_pane_title.as_deref()) {
-            (Some(count), Some(title)) => format!("{count} panes: {title}"),
-            (Some(1), None) => "1 pane".to_string(),
-            (Some(count), None) => format!("{count} panes"),
-            (None, _) => "panes unknown".to_string(),
-        };
-        let workspace = self
-            .workspace_name
-            .as_deref()
-            .map(|name| format!("{name}  |  "))
-            .unwrap_or_default();
-        let mode = self
-            .zellij_mode
-            .as_deref()
-            .filter(|mode| *mode != "Normal" && *mode != "Locked")
-            .map(|mode| format!("  |  mode: {mode}"))
-            .unwrap_or_default();
-
         if self.tabs.is_empty() {
             fit_line(
                 &format!(
-                    "{workspace}Tab: current | {pane_summary}{mode} | + Tab Split > Split v Layout Menu Alt+M Leave F10"
+                    "{}Tab: current | {}{} | + Tab Split > Split v Layout Menu Alt+M Leave F10",
+                    self.workspace_prefix(),
+                    self.pane_summary_text(),
+                    self.mode_suffix()
                 ),
                 cols,
             )
         } else if self.tabs.len() > 1 {
-            fit_line(
-                &format!(
-                    "{workspace}Tabs: {} | + Tab Split > Split v Prev Next Layout Menu Alt+M Leave F10 | {}{mode}",
-                    self.tab_strip_text(cols), pane_summary
-                ),
-                cols,
-            )
+            fit_line(&format!("Tabs: {}", self.tab_strip_text(cols)), cols)
         } else {
             fit_line(
                 &format!(
-                    "{workspace}Tab: {} | {pane_summary}{mode} | + Tab Split > Split v Layout Menu Alt+M Leave F10",
-                    self.tab_strip_text(cols)
+                    "{}Tab: {} | {}{} | + Tab Split > Split v Layout Menu Alt+M Leave F10",
+                    self.workspace_prefix(),
+                    self.tab_strip_text(cols),
+                    self.pane_summary_text(),
+                    self.mode_suffix()
                 ),
                 cols,
             )
         }
+    }
+
+    fn detail_status_text(&self, cols: usize) -> String {
+        fit_line(
+            &format!(
+                "{}{}{} | + Tab Split > Split v Layout Menu Alt+M Leave F10",
+                self.workspace_prefix(),
+                self.pane_summary_text(),
+                self.mode_suffix()
+            ),
+            cols,
+        )
+    }
+
+    fn workspace_prefix(&self) -> String {
+        self.workspace_name
+            .as_deref()
+            .map(|name| format!("{name}  |  "))
+            .unwrap_or_default()
+    }
+
+    fn pane_summary_text(&self) -> String {
+        match (self.pane_count, self.active_pane_title.as_deref()) {
+            (Some(count), Some(title)) => format!("{count} panes: {title}"),
+            (Some(1), None) => "1 pane".to_string(),
+            (Some(count), None) => format!("{count} panes"),
+            (None, _) => "panes unknown".to_string(),
+        }
+    }
+
+    fn mode_suffix(&self) -> String {
+        self.zellij_mode
+            .as_deref()
+            .filter(|mode| *mode != "Normal" && *mode != "Locked")
+            .map(|mode| format!("  |  mode: {mode}"))
+            .unwrap_or_default()
     }
 
     fn tab_strip_text(&self, cols: usize) -> String {
@@ -1130,6 +1163,31 @@ impl NomuxAppShell {
                 });
             }
         }
+        for (label, action) in [
+            ("+ Tab", HotspotAction::NewTab),
+            ("Split >", HotspotAction::SplitRight),
+            ("Split v", HotspotAction::SplitDown),
+            ("Prev", HotspotAction::PrevTab),
+            ("Next", HotspotAction::NextTab),
+            ("Leave F10", HotspotAction::LeaveRunning),
+            ("Help F1", HotspotAction::Help),
+            ("Menu Alt+M", HotspotAction::OpenMenu),
+        ] {
+            if let Some(start) = line.find(label) {
+                let start = STATUS_ROW_X + start;
+                hotspots.push(Hotspot {
+                    start,
+                    end: start + label.chars().count(),
+                    action,
+                });
+            }
+        }
+        hotspots
+    }
+
+    fn detail_status_hotspots(&self, cols: usize) -> Vec<Hotspot> {
+        let line = self.detail_status_text(cols);
+        let mut hotspots = Vec::new();
         for (label, action) in [
             ("+ Tab", HotspotAction::NewTab),
             ("Split >", HotspotAction::SplitRight),
@@ -1302,7 +1360,7 @@ impl NomuxAppShell {
                 let text = if self.mode == Mode::Idle && !self.has_persistent_tab_strip() {
                     self.idle_status_text(cols)
                 } else if self.mode == Mode::Idle {
-                    String::new()
+                    self.detail_status_text(cols)
                 } else {
                     self.status.clone()
                 };
@@ -1651,16 +1709,6 @@ fn dispatch_zoom() {
 fn dispatch_zoom() {}
 
 #[cfg(not(test))]
-fn dispatch_new_tab() {
-    let mut context = BTreeMap::new();
-    context.insert("nomux".to_string(), "new-tab".to_string());
-    run_command(&["nomux", "action", "new-tab"], context);
-}
-
-#[cfg(test)]
-fn dispatch_new_tab() {}
-
-#[cfg(not(test))]
 fn dispatch_next_tab() {
     go_to_next_tab();
 }
@@ -1699,6 +1747,15 @@ fn dispatch_run_command(cmd: &[&str], context: BTreeMap<String, String>) {
 
 #[cfg(test)]
 fn dispatch_run_command(_cmd: &[&str], _context: BTreeMap<String, String>) {}
+
+#[cfg(not(test))]
+fn dispatch_run_command_owned(cmd: &[String], context: BTreeMap<String, String>) {
+    let args: Vec<_> = cmd.iter().map(String::as_str).collect();
+    run_command(&args, context);
+}
+
+#[cfg(test)]
+fn dispatch_run_command_owned(_cmd: &[String], _context: BTreeMap<String, String>) {}
 
 #[cfg(not(test))]
 fn dispatch_switch_session(backend_session: &str) {
@@ -1943,12 +2000,8 @@ mod tests {
         assert!(line.contains("Tabs: [1 shell]  2 server  3 logs"));
         assert_eq!(line.matches("2 server").count(), 1);
         assert_eq!(line.matches("3 logs").count(), 1);
-        assert!(line.contains("+ Tab"));
-        assert!(line.contains("Split >"));
-        assert!(line.contains("Split v"));
-        assert!(line.contains("Prev"));
-        assert!(line.contains("Next"));
-        assert!(line.contains("Leave F10"));
+        assert!(!line.contains("Split >"));
+        assert!(!line.contains("Leave F10"));
     }
 
     #[test]
@@ -1976,8 +2029,45 @@ mod tests {
         let third = segments_to_string(&plugin.styled_third_row_segments(120));
 
         assert!(second.contains("Tabs: [1 shell]  2 server"));
+        assert!(!second.contains("Split >"));
+        assert!(!second.contains("Leave F10"));
         assert!(third.contains("Split right"));
         assert!(third.contains("Split down"));
+    }
+
+    #[test]
+    fn multi_tab_workspace_uses_dedicated_tab_row_and_action_status_row() {
+        let plugin = NomuxAppShell {
+            mode: Mode::Idle,
+            workspace_name: Some("client-api".to_string()),
+            tabs: vec![
+                AppTab {
+                    position: 0,
+                    name: "shell".to_string(),
+                    active: true,
+                },
+                AppTab {
+                    position: 1,
+                    name: "server".to_string(),
+                    active: false,
+                },
+            ],
+            pane_count: Some(2),
+            active_pane_title: Some("server".to_string()),
+            ..Default::default()
+        };
+
+        let second = segments_to_string(&plugin.styled_second_row_segments(120));
+        let third = segments_to_string(&plugin.styled_third_row_segments(120));
+
+        assert!(second.contains("Tabs: [1 shell]  2 server"));
+        assert!(!second.contains("Split >"));
+        assert!(!second.contains("Leave F10"));
+        assert!(third.contains("client-api"));
+        assert!(third.contains("2 panes: server"));
+        assert!(third.contains("+ Tab"));
+        assert!(third.contains("Split >"));
+        assert!(third.contains("Leave F10"));
     }
 
     #[test]
@@ -2214,7 +2304,7 @@ mod tests {
     }
 
     #[test]
-    fn status_hotspots_include_visible_tabs_and_new_tab_action() {
+    fn tab_and_detail_hotspots_are_split_by_row_when_multiple_tabs_exist() {
         let plugin = NomuxAppShell {
             tabs: vec![
                 AppTab {
@@ -2231,18 +2321,25 @@ mod tests {
             ..Default::default()
         };
 
-        let hotspots = plugin.status_hotspots(100);
+        let tab_hotspots = plugin.status_hotspots(100);
+        let detail_hotspots = plugin.detail_status_hotspots(100);
 
-        assert!(hotspots
+        assert!(tab_hotspots
             .iter()
             .any(|hotspot| matches!(hotspot.action, HotspotAction::GoToTab(1))));
-        assert!(hotspots
+        assert!(tab_hotspots
+            .iter()
+            .all(|hotspot| !matches!(hotspot.action, HotspotAction::NewTab)));
+        assert!(detail_hotspots
             .iter()
             .any(|hotspot| matches!(hotspot.action, HotspotAction::NewTab)));
-        assert!(hotspots
+        assert!(detail_hotspots
             .iter()
             .any(|hotspot| matches!(hotspot.action, HotspotAction::LeaveRunning)));
-        assert!(hotspots.iter().all(|hotspot| hotspot.start >= STATUS_ROW_X));
+        assert!(tab_hotspots
+            .iter()
+            .chain(detail_hotspots.iter())
+            .all(|hotspot| hotspot.start >= STATUS_ROW_X));
     }
 
     #[test]
@@ -2315,6 +2412,29 @@ mod tests {
         assert_eq!(plugin.mode, Mode::HintOpen);
         assert!(plugin.status.contains("Starting a new workspace"));
         assert!(plugin.status.contains("Switch workspace"));
+    }
+
+    #[test]
+    fn workspace_scoped_action_command_includes_current_workspace() {
+        let plugin = NomuxAppShell {
+            workspace_name: Some("os".to_string()),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            plugin.nomux_action_command(&["new-tab"]),
+            vec!["nomux", "action", "--workspace", "os", "new-tab"]
+        );
+    }
+
+    #[test]
+    fn workspace_scoped_action_command_falls_back_without_workspace_name() {
+        let plugin = NomuxAppShell::default();
+
+        assert_eq!(
+            plugin.nomux_action_command(&["new-tab"]),
+            vec!["nomux", "action", "new-tab"]
+        );
     }
 
     #[test]

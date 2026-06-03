@@ -2177,6 +2177,38 @@ fn new_workspace_uses_plugin_app_shell_when_artifact_is_installed() {
 }
 
 #[test]
+fn unnamed_new_workspace_uses_unique_default_when_project_name_exists() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let project_name = project
+        .path()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .to_string();
+    let fake_zellij = fake_zellij_dir(None);
+    let metadata_dir = home.path().join("workspaces");
+    let existing = WorkspaceMetadata::new(project_name.clone(), None, "simple".to_string());
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", existing.id)),
+        &existing,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["new", "--detach"])
+        .current_dir(project.path())
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains(format!("Created workspace {project_name}-2")))
+        .stdout(contains(format!(
+            "Reconnect with: nomux attach {project_name}-2"
+        )));
+}
+
+#[test]
 fn detached_create_quotes_reconnect_command() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir(None);
