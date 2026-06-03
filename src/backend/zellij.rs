@@ -158,6 +158,18 @@ impl ZellijBackend {
         Ok(())
     }
 
+    pub fn new_active_tab_with_layout(&self, _session: &str, layout: &Path) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "new-tab", "--layout"])
+            .arg(layout)
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action new-tab --layout exited with {status}");
+        }
+        Ok(())
+    }
+
     pub fn go_to_next_tab(&self, _session: &str) -> anyhow::Result<()> {
         let status = self.command().args(["action", "go-to-next-tab"]).status()?;
         if !status.success() {

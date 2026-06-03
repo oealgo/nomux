@@ -98,6 +98,8 @@ const STATUS_ROW_X: usize = 1;
 enum HotspotAction {
     GoToTab(usize),
     NewTab,
+    SplitRight,
+    SplitDown,
     PrevTab,
     NextTab,
     LeaveRunning,
@@ -383,8 +385,17 @@ impl ZellijPlugin for NomuxAppShell {
         if rows > 1 {
             render_styled_segments(self.styled_second_row_segments(cols));
         }
-        if self.debug && rows > 2 {
-            println!("{}", fit_line(&format!("event: {}", self.last_event), cols));
+        if rows > 2 {
+            render_styled_segments(self.styled_third_row_segments(cols));
+        }
+        if self.debug && rows > 3 {
+            print_text_with_coordinates(
+                Text::new(&fit_line(&format!("event: {}", self.last_event), cols)),
+                0,
+                3,
+                Some(cols),
+                Some(1),
+            );
         }
     }
 }
@@ -506,32 +517,13 @@ impl NomuxAppShell {
             return false;
         };
 
-        let second_row_click = line == 1 || line == 2;
-        if second_row_click && self.mode == Mode::ConfirmClosePane {
-            let prompt = self.confirmation_line("Close focused pane?", "Close pane");
-            if within_label(&prompt, "[Cancel]", *column) {
-                self.mode = Mode::Idle;
-                self.status = "Close cancelled.".to_string();
-                return true;
-            }
-            if within_label(&prompt, "[Close pane]", *column) {
-                self.execute(MenuAction::ClosePaneConfirm);
-                return true;
-            }
-        }
-        if second_row_click && self.mode == Mode::ConfirmCloseTab {
-            let prompt = self.confirmation_line("Close current tab?", "Close tab");
-            if within_label(&prompt, "[Cancel]", *column) {
-                self.mode = Mode::Idle;
-                self.status = "Close cancelled.".to_string();
-                return true;
-            }
-            if within_label(&prompt, "[Close tab]", *column) {
-                self.execute(MenuAction::CloseTabConfirm);
-                return true;
-            }
-        }
-        if second_row_click && matches!(self.mode, Mode::Idle | Mode::HintOpen) {
+        let tab_strip_click = self.has_persistent_tab_strip() && line == 1;
+        let detail_row_click = if self.has_persistent_tab_strip() {
+            line == 2
+        } else {
+            line == 1 || line == 2
+        };
+        if tab_strip_click {
             let cols = if self.last_cols == 0 {
                 80
             } else {
@@ -546,7 +538,49 @@ impl NomuxAppShell {
                 return true;
             }
         }
-        if second_row_click && self.mode == Mode::MenuOpen && CATEGORIES[self.category] == Category::Tabs
+        if detail_row_click && self.mode == Mode::ConfirmClosePane {
+            let prompt = self.confirmation_line("Close focused pane?", "Close pane");
+            if within_label(&prompt, "[Cancel]", *column) {
+                self.mode = Mode::Idle;
+                self.status = "Close cancelled.".to_string();
+                return true;
+            }
+            if within_label(&prompt, "[Close pane]", *column) {
+                self.execute(MenuAction::ClosePaneConfirm);
+                return true;
+            }
+        }
+        if detail_row_click && self.mode == Mode::ConfirmCloseTab {
+            let prompt = self.confirmation_line("Close current tab?", "Close tab");
+            if within_label(&prompt, "[Cancel]", *column) {
+                self.mode = Mode::Idle;
+                self.status = "Close cancelled.".to_string();
+                return true;
+            }
+            if within_label(&prompt, "[Close tab]", *column) {
+                self.execute(MenuAction::CloseTabConfirm);
+                return true;
+            }
+        }
+        if detail_row_click
+            && !self.has_persistent_tab_strip()
+            && matches!(self.mode, Mode::Idle | Mode::HintOpen)
+        {
+            let cols = if self.last_cols == 0 {
+                80
+            } else {
+                self.last_cols
+            };
+            if let Some(hotspot) = self
+                .status_hotspots(cols)
+                .into_iter()
+                .find(|hotspot| (hotspot.start..hotspot.end).contains(column))
+            {
+                self.execute_hotspot(hotspot.action);
+                return true;
+            }
+        }
+        if detail_row_click && self.mode == Mode::MenuOpen && CATEGORIES[self.category] == Category::Tabs
         {
             if let Some(hotspot) = self
                 .tabs_menu_hotspots()
@@ -557,14 +591,14 @@ impl NomuxAppShell {
                 return true;
             }
         }
-        if second_row_click && self.mode == Mode::MenuOpen {
+        if detail_row_click && self.mode == Mode::MenuOpen {
             if let Some(index) = item_at_column(self.current_items(), *column) {
                 self.item = index;
                 self.execute(self.current_items()[index].action);
                 return true;
             }
         }
-        if second_row_click && self.mode == Mode::SessionPicker {
+        if detail_row_click && self.mode == Mode::SessionPicker {
             if let Some(hotspot) = self
                 .session_picker_hotspots()
                 .into_iter()
@@ -574,7 +608,7 @@ impl NomuxAppShell {
                 return true;
             }
         }
-        if second_row_click && self.mode == Mode::CommandPicker {
+        if detail_row_click && self.mode == Mode::CommandPicker {
             self.activate_selected_command();
             return true;
         }
@@ -614,6 +648,15 @@ impl NomuxAppShell {
                 } else {
                     let message = String::from_utf8_lossy(&stderr);
                     self.hint(&format!("Could not create workspace: {}", message.trim()));
+                }
+                return true;
+            }
+            Some("new-tab") => {
+                if exit_code == Some(0) {
+                    self.hint("Opened a new NoMux tab.");
+                } else {
+                    let message = String::from_utf8_lossy(&stderr);
+                    self.hint(&format!("Could not open tab: {}", message.trim()));
                 }
                 return true;
             }
@@ -722,7 +765,7 @@ impl NomuxAppShell {
             }
             MenuAction::NewTab => {
                 dispatch_new_tab();
-                self.hint("Opened a new tab.");
+                self.hint("Opening a new NoMux tab.");
             }
             MenuAction::NextTab => {
                 dispatch_next_tab();
@@ -798,6 +841,8 @@ impl NomuxAppShell {
                 self.hint(&format!("Switching to tab {}.", position + 1));
             }
             HotspotAction::NewTab => self.execute(MenuAction::NewTab),
+            HotspotAction::SplitRight => self.split_pane("right", "F3"),
+            HotspotAction::SplitDown => self.split_pane("down", "F4"),
             HotspotAction::PrevTab => self.execute(MenuAction::PrevTab),
             HotspotAction::NextTab => self.execute(MenuAction::NextTab),
             HotspotAction::LeaveRunning => self.execute(MenuAction::Detach),
@@ -837,9 +882,12 @@ impl NomuxAppShell {
 
     fn split_pane(&mut self, direction: &'static str, shortcut: &'static str) {
         let Some(pane_id) = self.last_focused_terminal_pane_id else {
-            self.hint(&format!(
-                "Focus a terminal pane and press {shortcut} to split {direction}."
-            ));
+            let label = if direction == "right" {
+                "Split right"
+            } else {
+                "Split down"
+            };
+            self.hint(&format!("Click a terminal pane first, then choose {label}."));
             return;
         };
         dispatch_split(pane_id, direction);
@@ -990,9 +1038,13 @@ impl NomuxAppShell {
         CATEGORIES[self.category].items()
     }
 
+    fn has_persistent_tab_strip(&self) -> bool {
+        self.tabs.len() > 1
+    }
+
     fn idle_status_text(&self, cols: usize) -> String {
         let pane_summary = match (self.pane_count, self.active_pane_title.as_deref()) {
-            (Some(count), Some(title)) => format!("{count} panes  focus: {title}"),
+            (Some(count), Some(title)) => format!("{count} panes: {title}"),
             (Some(1), None) => "1 pane".to_string(),
             (Some(count), None) => format!("{count} panes"),
             (None, _) => "panes unknown".to_string(),
@@ -1012,14 +1064,14 @@ impl NomuxAppShell {
         if self.tabs.is_empty() {
             fit_line(
                 &format!(
-                    "{workspace}Tab: current  |  + Tab  |  Layout  |  Menu Alt+M  |  Leave F10  |  {pane_summary}{mode}"
+                    "{workspace}Tab: current | {pane_summary}{mode} | + Tab Split > Split v Layout Menu Alt+M Leave F10"
                 ),
                 cols,
             )
         } else if self.tabs.len() > 1 {
             fit_line(
                 &format!(
-                    "{workspace}Tabs: {}  |  + Tab  Prev  Next  |  Layout  |  Menu Alt+M  |  Leave F10  |  {}{mode}",
+                    "{workspace}Tabs: {} | + Tab Split > Split v Prev Next Layout Menu Alt+M Leave F10 | {}{mode}",
                     self.tab_strip_text(cols), pane_summary
                 ),
                 cols,
@@ -1027,7 +1079,7 @@ impl NomuxAppShell {
         } else {
             fit_line(
                 &format!(
-                    "{workspace}Tab: {}  |  + Tab  |  Layout  |  Menu Alt+M  |  Leave F10  |  {pane_summary}{mode}",
+                    "{workspace}Tab: {} | {pane_summary}{mode} | + Tab Split > Split v Layout Menu Alt+M Leave F10",
                     self.tab_strip_text(cols)
                 ),
                 cols,
@@ -1080,6 +1132,8 @@ impl NomuxAppShell {
         }
         for (label, action) in [
             ("+ Tab", HotspotAction::NewTab),
+            ("Split >", HotspotAction::SplitRight),
+            ("Split v", HotspotAction::SplitDown),
             ("Prev", HotspotAction::PrevTab),
             ("Next", HotspotAction::NextTab),
             ("Leave F10", HotspotAction::LeaveRunning),
@@ -1192,57 +1246,80 @@ impl NomuxAppShell {
     }
 
     fn styled_second_row_segments(&self, cols: usize) -> Vec<StyledSegment> {
-        let mut segments = vec![StyledSegment::fill(1, cols)];
+        if self.has_persistent_tab_strip() {
+            let mut segments = vec![StyledSegment::fill(1, cols)];
+            let text = self.idle_status_text(cols);
+            push_segment(&mut segments, 1, 1, &text, |segment| {
+                segment.accent = matches!(self.mode, Mode::HintOpen);
+            });
+            return truncate_segments(segments, cols);
+        }
+        self.styled_detail_row_segments(cols, 1)
+    }
+
+    fn styled_third_row_segments(&self, cols: usize) -> Vec<StyledSegment> {
+        if self.has_persistent_tab_strip() {
+            return self.styled_detail_row_segments(cols, 2);
+        }
+        vec![StyledSegment::fill(2, cols)]
+    }
+
+    fn styled_detail_row_segments(&self, cols: usize, row: usize) -> Vec<StyledSegment> {
+        let mut segments = vec![StyledSegment::fill(row, cols)];
         match self.mode {
-            Mode::MenuOpen => self.push_styled_items_line(&mut segments),
+            Mode::MenuOpen => self.push_styled_items_line(&mut segments, row),
             Mode::ConfirmClosePane => {
                 let text = self.confirmation_line("Close focused pane?", "Close pane");
-                push_segment(&mut segments, 1, 1, &text, |segment| {
+                push_segment(&mut segments, 1, row, &text, |segment| {
                     segment.danger = true;
                 });
             }
             Mode::ConfirmCloseTab => {
                 let text = self.confirmation_line("Close current tab?", "Close tab");
-                push_segment(&mut segments, 1, 1, &text, |segment| {
+                push_segment(&mut segments, 1, row, &text, |segment| {
                     segment.danger = true;
                 });
             }
             Mode::SessionPicker => {
-                push_segment(&mut segments, 1, 1, &self.session_picker_line(), |segment| {
+                push_segment(&mut segments, 1, row, &self.session_picker_line(), |segment| {
                     segment.accent = true;
                 });
             }
             Mode::CommandPicker => {
-                push_segment(&mut segments, 1, 1, &self.command_picker_line(), |segment| {
+                push_segment(&mut segments, 1, row, &self.command_picker_line(), |segment| {
                     segment.accent = true;
                 });
             }
             Mode::ConfirmCommand => {
-                push_segment(&mut segments, 1, 1, "Run command?", |segment| {
+                push_segment(&mut segments, 1, row, "Run command?", |segment| {
                     segment.danger = true;
                 });
-                push_segment(&mut segments, 15, 1, "Enter confirms, Esc cancels", |segment| {
+                push_segment(&mut segments, 15, row, "Enter confirms, Esc cancels", |segment| {
                     segment.dim = true;
                 });
             }
             Mode::Idle | Mode::HintOpen => {
-                let text = if self.mode == Mode::Idle {
+                let text = if self.mode == Mode::Idle && !self.has_persistent_tab_strip() {
                     self.idle_status_text(cols)
+                } else if self.mode == Mode::Idle {
+                    String::new()
                 } else {
                     self.status.clone()
                 };
-                push_segment(&mut segments, 1, 1, &text, |segment| {
-                    segment.accent = matches!(self.mode, Mode::HintOpen);
-                });
+                if !text.is_empty() {
+                    push_segment(&mut segments, 1, row, &text, |segment| {
+                        segment.accent = matches!(self.mode, Mode::HintOpen);
+                    });
+                }
             }
         }
         truncate_segments(segments, cols)
     }
 
-    fn push_styled_items_line(&self, segments: &mut Vec<StyledSegment>) {
+    fn push_styled_items_line(&self, segments: &mut Vec<StyledSegment>, row: usize) {
         if CATEGORIES[self.category] == Category::Tabs && !self.tabs.is_empty() {
             let text = self.tabs_items_line();
-            push_segment(segments, 1, 1, &text, |segment| {
+            push_segment(segments, 1, row, &text, |segment| {
                 segment.accent = true;
             });
             return;
@@ -1250,20 +1327,20 @@ impl NomuxAppShell {
         let mut x = 1;
         for (index, item) in self.current_items().iter().enumerate() {
             let selected = index == self.item;
-            x = push_segment(segments, x, 1, item.label, |segment| {
+            x = push_segment(segments, x, row, item.label, |segment| {
                 segment.selected = selected;
                 segment.accent = selected;
                 segment.danger = matches!(item.action, MenuAction::ClosePaneConfirm);
                 segment.dim = !selected;
             });
             if !item.key.is_empty() {
-                x = push_segment(segments, x + 1, 1, item.key, |segment| {
+                x = push_segment(segments, x + 1, row, item.key, |segment| {
                     segment.dim = true;
                 });
             }
             x += 3;
             if index + 1 < self.current_items().len() {
-                x = push_segment(segments, x, 1, "|", |segment| {
+                x = push_segment(segments, x, row, "|", |segment| {
                     segment.dim = true;
                 }) + 3;
             }
@@ -1575,7 +1652,9 @@ fn dispatch_zoom() {}
 
 #[cfg(not(test))]
 fn dispatch_new_tab() {
-    let _ = new_tab::<&str>(None, None);
+    let mut context = BTreeMap::new();
+    context.insert("nomux".to_string(), "new-tab".to_string());
+    run_command(&["nomux", "action", "new-tab"], context);
 }
 
 #[cfg(test)]
@@ -1692,6 +1771,15 @@ register_plugin!(NomuxAppShell);
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    fn segments_to_string(segments: &[StyledSegment]) -> String {
+        segments
+            .iter()
+            .filter(|segment| !segment.fills_row)
+            .map(|segment| segment.text.as_str())
+            .collect::<Vec<_>>()
+            .join("")
+    }
 
     #[test]
     fn plugin_load_reads_workspace_name_from_configuration() {
@@ -1853,10 +1941,43 @@ mod tests {
         let line = plugin.idle_status_text(120);
 
         assert!(line.contains("Tabs: [1 shell]  2 server  3 logs"));
+        assert_eq!(line.matches("2 server").count(), 1);
+        assert_eq!(line.matches("3 logs").count(), 1);
         assert!(line.contains("+ Tab"));
+        assert!(line.contains("Split >"));
+        assert!(line.contains("Split v"));
         assert!(line.contains("Prev"));
         assert!(line.contains("Next"));
         assert!(line.contains("Leave F10"));
+    }
+
+    #[test]
+    fn tab_strip_stays_visible_while_menu_is_open() {
+        let plugin = NomuxAppShell {
+            mode: Mode::MenuOpen,
+            category: 1,
+            tabs: vec![
+                AppTab {
+                    position: 0,
+                    name: "shell".to_string(),
+                    active: true,
+                },
+                AppTab {
+                    position: 1,
+                    name: "server".to_string(),
+                    active: false,
+                },
+            ],
+            pane_count: Some(2),
+            ..Default::default()
+        };
+
+        let second = segments_to_string(&plugin.styled_second_row_segments(120));
+        let third = segments_to_string(&plugin.styled_third_row_segments(120));
+
+        assert!(second.contains("Tabs: [1 shell]  2 server"));
+        assert!(third.contains("Split right"));
+        assert!(third.contains("Split down"));
     }
 
     #[test]
@@ -2001,7 +2122,7 @@ mod tests {
         assert_eq!(plugin.mode, Mode::HintOpen);
         assert_eq!(
             plugin.status,
-            "Focus a terminal pane and press F3 to split right."
+            "Click a terminal pane first, then choose Split right."
         );
 
         plugin.mode = Mode::MenuOpen;
@@ -2009,7 +2130,7 @@ mod tests {
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
         assert_eq!(
             plugin.status,
-            "Focus a terminal pane and press F4 to split down."
+            "Click a terminal pane first, then choose Split down."
         );
     }
 
@@ -2044,6 +2165,51 @@ mod tests {
         assert_eq!(
             split_bridge_command(2, "right"),
             "zellij action focus-pane-id terminal_2; zellij action new-pane --direction right"
+        );
+    }
+
+    #[test]
+    fn status_row_exposes_direct_split_actions() {
+        let plugin = NomuxAppShell {
+            pane_count: Some(1),
+            last_focused_terminal_pane_id: Some(2),
+            ..Default::default()
+        };
+
+        let line = plugin.idle_status_text(100);
+
+        assert!(line.contains("Split >"));
+        assert!(line.contains("Split v"));
+
+        let hotspots = plugin.status_hotspots(100);
+        assert!(hotspots
+            .iter()
+            .any(|hotspot| matches!(hotspot.action, HotspotAction::SplitRight)));
+        assert!(hotspots
+            .iter()
+            .any(|hotspot| matches!(hotspot.action, HotspotAction::SplitDown)));
+    }
+
+    #[test]
+    fn clicking_status_split_right_targets_last_terminal_pane() {
+        let mut plugin = NomuxAppShell {
+            pane_count: Some(1),
+            last_cols: 100,
+            last_focused_terminal_pane_id: Some(2),
+            ..Default::default()
+        };
+        let hotspot = plugin
+            .status_hotspots(100)
+            .into_iter()
+            .find(|hotspot| matches!(hotspot.action, HotspotAction::SplitRight))
+            .expect("split right hotspot");
+
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(2, hotspot.start)));
+
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert_eq!(
+            plugin.status,
+            "Splitting terminal pane 2 right. If needed, press F3 from the pane."
         );
     }
 
@@ -2255,7 +2421,7 @@ mod tests {
             .find(|hotspot| matches!(hotspot.action, HotspotAction::GoToTab(1)))
             .expect("server tab hotspot");
 
-        assert!(plugin.handle_mouse(&Mouse::LeftClick(1, hotspot.start)));
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(2, hotspot.start)));
         assert_eq!(plugin.mode, Mode::HintOpen);
         assert!(plugin.status.contains("Switching to tab 2"));
     }

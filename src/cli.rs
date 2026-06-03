@@ -1548,6 +1548,20 @@ fn run_action(
         );
         return Ok(());
     }
+    if matches!(command, ActionCommand::NewTab) {
+        let layout_path = materialize_builtin_layout_with_context(
+            paths,
+            "simple",
+            Some(BuiltinLayoutContext {
+                workspace_name: metadata.display_name.clone(),
+                mouse: config.ui.mouse.clone(),
+            }),
+            action_surface_for_config(paths, config)?,
+        )?;
+        backend.new_active_tab_with_layout(&metadata.backend_session, &layout_path)?;
+        println!("Action applied to {}", metadata.display_name);
+        return Ok(());
+    }
 
     let (action, confirmed) = match command {
         ActionCommand::NewShell => (Action::NewShell, false),
@@ -1567,7 +1581,7 @@ fn run_action(
         ActionCommand::Focus { direction } => {
             (Action::MoveFocus(parse_pane_direction(&direction)?), false)
         }
-        ActionCommand::NewTab => (Action::NewTab, false),
+        ActionCommand::NewTab => unreachable!("handled before action dispatch"),
         ActionCommand::NextTab => (Action::NextTab, false),
         ActionCommand::PreviousTab => (Action::PreviousTab, false),
         ActionCommand::CloseTab { yes } => (Action::CloseTab, yes),

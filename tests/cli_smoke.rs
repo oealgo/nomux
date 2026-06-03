@@ -2073,7 +2073,8 @@ fn tab_actions_dispatch_to_zellij_and_close_requires_confirmation() {
     }
 
     let log = std::fs::read_to_string(log_path).unwrap();
-    assert!(log.contains("action new-tab"));
+    assert!(log.contains("action new-tab --layout"));
+    assert!(log.contains("simple.kdl"));
     assert!(log.contains("action go-to-next-tab"));
     assert!(log.contains("action go-to-previous-tab"));
     assert!(log.contains("action rename-tab work"));

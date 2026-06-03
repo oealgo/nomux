@@ -47,14 +47,15 @@ zellij action start-or-reload-plugin file:plugins/nomux-app-shell/target/wasm32-
 
 Current integrated behavior:
 
-- renders a compact two-row top app shell,
+- renders a compact top app shell with menu, status/tabs, and detail rows,
 - shows `Session`, `Pane`, `Tabs`, `Layout`, `Commands`, and `Help` menus,
 - supports `Alt+M`, arrows, `Enter`, `Esc`, and left-click menu selection,
 - reads generated layout configuration such as `workspace_name`,
 - subscribes to live Zellij tab, pane, and mode state,
 - shows a workspace/pane/focus status row for one-tab workspaces,
 - shows a persistent tab strip when more than one tab exists,
-- lets users click visible tabs, `+ Tab`, `Prev`, `Next`, and `Leave F10`,
+- lets users click visible tabs, `+ Tab`, `Split >`, `Split v`, `Prev`,
+  `Next`, and `Leave F10`,
 - exposes direct layout actions for `2 columns`, `2 rows`, `2x2 grid`, and
   `Reset`,
 - uses "Switch workspace" and "Leave running" language for session actions,
@@ -62,7 +63,8 @@ Current integrated behavior:
   `Refresh`, `Prev`, and `Next` controls,
 - renders clickable close-pane and close-tab confirmation buttons,
 - directly dispatches proven/simple Zellij actions such as detach, new pane,
-  focus next, zoom, and tab navigation,
+  focus next, zoom, and tab navigation, and uses NoMux command bridges where
+  the action must preserve the app shell,
 - loads a Session picker from `nomux sessions --json` and switches to running
   or exited backend sessions,
 - loads a Commands picker from `nomux action menu --json --plugin-release`,
@@ -112,7 +114,8 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Pane -> Focus Next | direct Zellij plugin API | none expected | none | Could not focus next pane |
 | Pane -> Zoom | direct Zellij plugin API if available; otherwise keep CLI fallback text | none expected | none | Press F8 to zoom |
 | Pane -> Close Pane... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close pane]` | Close pane dispatched |
-| Tabs -> New/Next/Previous | direct Zellij plugin API | ChangeApplicationState | none | Moved to tab/opened tab |
+| Tabs -> New | narrow `nomux action new-tab` bridge so the new tab includes the app shell | RunCommands | none | Opened a new NoMux tab or actionable failure |
+| Tabs -> Next/Previous | direct Zellij plugin API | ChangeApplicationState | none | Moved to tab |
 | Row 2 tab labels | direct Zellij plugin API | ChangeApplicationState | none | Switching to tab N |
 | Tabs -> Close Tab... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close tab]` | Close tab dispatched |
 | Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action layout <shape>` bridge | RunCommands | none | Layout changed or actionable failure |
