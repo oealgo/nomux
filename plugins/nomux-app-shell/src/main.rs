@@ -1783,7 +1783,7 @@ fn dispatch_split(_pane_id: u32, _direction: &'static str) {}
 
 fn split_bridge_command(pane_id: u32, direction: &'static str) -> String {
     format!(
-        "zellij action focus-pane-id terminal_{pane_id} && zellij action new-pane --direction {direction}"
+        "zellij action focus-pane-id terminal_{pane_id} && zellij action new-pane --near-current-pane --direction {direction}"
     )
 }
 
@@ -2482,7 +2482,7 @@ mod tests {
     fn split_bridge_command_splits_even_if_terminal_is_already_focused() {
         assert_eq!(
             split_bridge_command(2, "right"),
-            "zellij action focus-pane-id terminal_2 && zellij action new-pane --direction right"
+            "zellij action focus-pane-id terminal_2 && zellij action new-pane --near-current-pane --direction right"
         );
     }
 

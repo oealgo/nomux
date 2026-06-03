@@ -92,6 +92,46 @@ Evidence:
 - Backend-only rows are reported as skipped instead of aborting the whole bulk
   action.
 
+## 2026-06-04 App Shell Split Placement Regression
+
+Result:
+
+- Overall: Pass for automated command-shape coverage and attached Zellij
+  geometry smoke.
+- Release impact: fixes `Split right` / `Split down` from the app-shell menu
+  creating tiny panes in the top shell/action area instead of splitting the
+  remembered terminal pane.
+- Root cause: the plugin bridge focused the remembered terminal pane, then ran
+  `zellij action new-pane --direction <direction>` without
+  `--near-current-pane`. In a plugin/menu-originated action, Zellij could place
+  the new pane according to client/layout context rather than next to the
+  terminal pane the user intended.
+
+Commands:
+
+```bash
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml split_bridge_command_splits_even_if_terminal_is_already_focused -- --nocapture
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
+cargo test
+cargo build --release
+cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release
+cargo install --path . --force
+install -m 644 plugins/nomux-app-shell/target/wasm32-wasip1/release/nomux_app_shell.wasm /home/os/.local/share/nomux/plugins/nomux_app_shell.wasm
+```
+
+Attached smoke evidence:
+
+- Started a temporary attached workspace
+  `split-attached-probe-1780528142` in a PTY.
+- Queried live geometry with
+  `zellij --session <backend> action list-panes --json --geometry --state --tab --all`.
+- Ran the fixed split command:
+  `zellij action focus-pane-id terminal_0 && zellij action new-pane --near-current-pane --direction right`.
+- Before: shell pane geometry was `(x=0, y=0, columns=80, rows=22)`.
+- After: two main terminal panes were `(x=0, y=0, columns=40, rows=22)`
+  and `(x=40, y=0, columns=40, rows=22)`.
+- Temporary workspace was killed after the smoke.
+
 ## 2026-06-03 Workspace Manager Pane
 
 Result:
