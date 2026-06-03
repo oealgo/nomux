@@ -501,15 +501,12 @@ impl NomuxAppShell {
         let Mouse::LeftClick(line, column) = mouse else {
             return false;
         };
-        if *line == 0 {
-            if let Some(index) = category_at_column(*column) {
-                self.category = index;
-                self.item = 0;
-                self.mode = Mode::MenuOpen;
-                return true;
-            }
-        }
-        if *line == 1 && self.mode == Mode::ConfirmClosePane {
+        let Some(line) = usize::try_from(*line).ok() else {
+            return false;
+        };
+
+        let second_row_click = line == 1 || line == 2;
+        if second_row_click && self.mode == Mode::ConfirmClosePane {
             let prompt = self.confirmation_line("Close focused pane?", "Close pane");
             if within_label(&prompt, "[Cancel]", *column) {
                 self.mode = Mode::Idle;
@@ -521,7 +518,7 @@ impl NomuxAppShell {
                 return true;
             }
         }
-        if *line == 1 && self.mode == Mode::ConfirmCloseTab {
+        if second_row_click && self.mode == Mode::ConfirmCloseTab {
             let prompt = self.confirmation_line("Close current tab?", "Close tab");
             if within_label(&prompt, "[Cancel]", *column) {
                 self.mode = Mode::Idle;
@@ -533,7 +530,7 @@ impl NomuxAppShell {
                 return true;
             }
         }
-        if *line == 1 && matches!(self.mode, Mode::Idle | Mode::HintOpen) {
+        if second_row_click && matches!(self.mode, Mode::Idle | Mode::HintOpen) {
             let cols = if self.last_cols == 0 {
                 80
             } else {
@@ -548,7 +545,7 @@ impl NomuxAppShell {
                 return true;
             }
         }
-        if *line == 1 && self.mode == Mode::MenuOpen && CATEGORIES[self.category] == Category::Tabs
+        if second_row_click && self.mode == Mode::MenuOpen && CATEGORIES[self.category] == Category::Tabs
         {
             if let Some(hotspot) = self
                 .tabs_menu_hotspots()
@@ -559,14 +556,14 @@ impl NomuxAppShell {
                 return true;
             }
         }
-        if *line == 1 && self.mode == Mode::MenuOpen {
+        if second_row_click && self.mode == Mode::MenuOpen {
             if let Some(index) = item_at_column(self.current_items(), *column) {
                 self.item = index;
                 self.execute(self.current_items()[index].action);
                 return true;
             }
         }
-        if *line == 1 && self.mode == Mode::SessionPicker {
+        if second_row_click && self.mode == Mode::SessionPicker {
             if let Some(hotspot) = self
                 .session_picker_hotspots()
                 .into_iter()
@@ -576,9 +573,17 @@ impl NomuxAppShell {
                 return true;
             }
         }
-        if *line == 1 && self.mode == Mode::CommandPicker {
+        if second_row_click && self.mode == Mode::CommandPicker {
             self.activate_selected_command();
             return true;
+        }
+        if line <= 1 {
+            if let Some(index) = category_at_column(*column) {
+                self.category = index;
+                self.item = 0;
+                self.mode = Mode::MenuOpen;
+                return true;
+            }
         }
         false
     }
@@ -1468,13 +1473,13 @@ impl From<SessionJsonRow> for SessionRow {
 }
 
 fn category_at_column(column: usize) -> Option<usize> {
-    let mut pos = "NoMux  ".chars().count();
+    let mut pos = 1 + "NoMux".chars().count() + 2;
     for (index, category) in CATEGORIES.iter().enumerate() {
-        let width = category.label().chars().count();
+        let width = category.label().chars().count() + 2;
         if (pos..pos + width).contains(&column) {
             return Some(index);
         }
-        pos += width + 2;
+        pos += width + 1;
     }
     None
 }
@@ -2244,10 +2249,43 @@ mod tests {
     fn top_bar_click_opens_matching_category() {
         let mut plugin = NomuxAppShell::default();
 
-        assert!(plugin.handle_mouse(&Mouse::LeftClick(0, 16)));
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(0, 19)));
 
         assert_eq!(plugin.mode, Mode::MenuOpen);
         assert_eq!(CATEGORIES[plugin.category], Category::Pane);
+    }
+
+    #[test]
+    fn rendered_top_bar_labels_are_clickable() {
+        for (index, category) in CATEGORIES.iter().enumerate() {
+            let mut plugin = NomuxAppShell::default();
+            let segment = plugin
+                .styled_menu_bar_segments(80)
+                .into_iter()
+                .find(|segment| segment.text.contains(category.label()))
+                .expect("category segment");
+            let label_offset = segment
+                .text
+                .find(category.label())
+                .expect("label inside segment");
+
+            assert!(
+                plugin.handle_mouse(&Mouse::LeftClick(0, segment.x + label_offset)),
+                "clicking rendered {category:?} label"
+            );
+            assert_eq!(plugin.mode, Mode::MenuOpen);
+            assert_eq!(plugin.category, index);
+        }
+    }
+
+    #[test]
+    fn one_based_top_bar_click_opens_matching_category() {
+        let mut plugin = NomuxAppShell::default();
+
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 54)));
+
+        assert_eq!(plugin.mode, Mode::MenuOpen);
+        assert_eq!(CATEGORIES[plugin.category], Category::Help);
     }
 
     #[test]
@@ -2259,6 +2297,20 @@ mod tests {
         };
 
         assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 5)));
+
+        assert_eq!(plugin.mode, Mode::SessionPicker);
+        assert!(plugin.status.contains("Loading sessions"));
+    }
+
+    #[test]
+    fn one_based_menu_item_click_starts_session_picker_loading() {
+        let mut plugin = NomuxAppShell {
+            mode: Mode::MenuOpen,
+            category: 0,
+            ..Default::default()
+        };
+
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(2, 5)));
 
         assert_eq!(plugin.mode, Mode::SessionPicker);
         assert!(plugin.status.contains("Loading sessions"));
