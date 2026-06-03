@@ -19,6 +19,47 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 - Release impact: none / blocks MVP / narrows supported scope
 - Follow-up: issue, commit, or explicit no-action decision
 
+## 2026-06-03 App Shell Tab/Status Row Regression
+
+Result:
+
+- Overall: Pass for automated plugin coverage and bounded installed-workspace
+  smoke.
+- Release impact: fixes the multi-tab app shell regression where the tab strip
+  replaced the second visible menu/status row in the default two-row plugin
+  pane.
+- Contract: row 1 is the menu bar. Row 2 is always the visible
+  detail/status/action row. When more than one tab exists, compact tabs render
+  inline on row 2 with the common actions; no separate third row is required.
+
+Commands:
+
+```bash
+cargo fmt --check
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
+cargo test
+cargo build --release
+cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release
+cargo install --path . --force
+install -m 644 plugins/nomux-app-shell/target/wasm32-wasip1/release/nomux_app_shell.wasm /home/os/.local/share/nomux/plugins/nomux_app_shell.wasm
+nomux doctor
+nomux new --layout dev --detach codex-tab-row-probe-1780523128
+nomux sessions | rg "codex-tab-row-probe-1780523128|running"
+nomux kill codex-tab-row-probe-1780523128 --yes
+```
+
+Evidence:
+
+- Plugin tests cover single-tab no-tab-strip rendering, multi-tab inline tabs
+  with `Menu Alt+M`, `Leave F10`, `+ Tab`, `Split >`, and `Split v`, and mouse
+  hotspots for both tab switching and action clicks on the same visible row.
+- Installed plugin artifact hash after the fix:
+  `7a0cbbcb7dffa76b19aaf4e837212021d7d44035a7fb36a3a8b5be1a2f34d6cf`.
+- The installed CLI created and killed
+  `codex-tab-row-probe-1780523128`; generated layouts point at
+  `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm` with
+  `size=2`.
+
 ## 2026-06-03 Workspace Manager Pane
 
 Result:

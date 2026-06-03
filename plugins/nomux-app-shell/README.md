@@ -53,10 +53,11 @@ Current integrated behavior:
 - supports `Alt+M`, arrows, `Enter`, `Esc`, and left-click menu selection,
 - reads generated layout configuration such as `workspace_name`,
 - subscribes to live Zellij tab, pane, and mode state,
-- shows tabs only when there is more than one tab; two-row layouts use the
-  second row for the tab strip instead of reserving blank space,
-- keeps workspace/pane status and common actions on the detail row when the tab
-  strip is not using that row,
+- shows tabs only when there is more than one tab; in the default two-row
+  shell, tabs render inline on the second row so menu actions and status remain
+  visible,
+- keeps workspace/pane status and common actions on the visible detail row
+  alongside the compact tab strip,
 - lets users click visible tabs, `+ Tab`, `Split >`, `Split v`, `Prev`,
   `Next`, and `Leave F10`,
 - exposes direct layout actions for `2 columns`, `2 rows`, `2x2 grid`, and

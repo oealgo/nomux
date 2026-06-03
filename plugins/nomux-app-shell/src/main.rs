@@ -551,27 +551,7 @@ impl NomuxAppShell {
             return false;
         };
 
-        let tab_strip_click = self.show_tab_row() && line == 1;
-        let detail_row_click = if self.show_tab_row() {
-            line == 2
-        } else {
-            line == 1 || line == 2
-        };
-        if tab_strip_click {
-            let cols = if self.last_cols == 0 {
-                80
-            } else {
-                self.last_cols
-            };
-            if let Some(hotspot) = self
-                .status_hotspots(cols)
-                .into_iter()
-                .find(|hotspot| (hotspot.start..hotspot.end).contains(column))
-            {
-                self.execute_hotspot(hotspot.action);
-                return true;
-            }
-        }
+        let detail_row_click = line == 1 || line == 2;
         if detail_row_click && matches!(self.mode, Mode::Idle | Mode::HintOpen) {
             let cols = if self.last_cols == 0 {
                 80
@@ -1219,14 +1199,6 @@ impl NomuxAppShell {
         command
     }
 
-    fn idle_status_text(&self, cols: usize) -> String {
-        if self.show_tab_row() {
-            fit_line(&format!("Tabs: {}", self.tab_strip_text(cols)), cols)
-        } else {
-            String::new()
-        }
-    }
-
     fn show_tab_row(&self) -> bool {
         self.tabs.len() > 1
     }
@@ -1234,11 +1206,15 @@ impl NomuxAppShell {
     fn detail_status_text(&self, cols: usize) -> String {
         let actions = "Menu Alt+M Leave F10 + Tab Split > Split v Layout";
         let context = self.status_context_text();
-        if context.trim().is_empty() {
-            fit_line(actions, cols)
-        } else {
-            fit_line(&format!("{actions} | {context}"), cols)
+        let mut parts = Vec::new();
+        if self.show_tab_row() {
+            parts.push(format!("Tabs: {}", self.tab_strip_text(cols)));
         }
+        parts.push(actions.to_string());
+        if !context.trim().is_empty() {
+            parts.push(context);
+        }
+        fit_line(&parts.join(" | "), cols)
     }
 
     fn status_context_text(&self) -> String {
@@ -1290,8 +1266,8 @@ impl NomuxAppShell {
         }
     }
 
-    fn status_hotspots(&self, cols: usize) -> Vec<Hotspot> {
-        let line = self.idle_status_text(cols);
+    fn detail_status_hotspots(&self, cols: usize) -> Vec<Hotspot> {
+        let line = self.detail_status_text(cols);
         let mut hotspots = Vec::new();
         for tab in &self.tabs {
             let label = if tab.active {
@@ -1308,31 +1284,6 @@ impl NomuxAppShell {
                 });
             }
         }
-        for (label, action) in [
-            ("+ Tab", HotspotAction::NewTab),
-            ("Split >", HotspotAction::SplitRight),
-            ("Split v", HotspotAction::SplitDown),
-            ("Prev", HotspotAction::PrevTab),
-            ("Next", HotspotAction::NextTab),
-            ("Leave F10", HotspotAction::LeaveRunning),
-            ("Help F1", HotspotAction::Help),
-            ("Menu Alt+M", HotspotAction::OpenMenu),
-        ] {
-            if let Some(start) = line.find(label) {
-                let start = STATUS_ROW_X + start;
-                hotspots.push(Hotspot {
-                    start,
-                    end: start + label.chars().count(),
-                    action,
-                });
-            }
-        }
-        hotspots
-    }
-
-    fn detail_status_hotspots(&self, cols: usize) -> Vec<Hotspot> {
-        let line = self.detail_status_text(cols);
-        let mut hotspots = Vec::new();
         for (label, action) in [
             ("+ Tab", HotspotAction::NewTab),
             ("Split >", HotspotAction::SplitRight),
@@ -1449,24 +1400,11 @@ impl NomuxAppShell {
     }
 
     fn styled_second_row_segments(&self, cols: usize) -> Vec<StyledSegment> {
-        if self.show_tab_row() {
-            let mut segments = vec![StyledSegment::fill(1, cols)];
-            let text = self.idle_status_text(cols);
-            push_segment(&mut segments, 1, 1, &text, |segment| {
-                segment.accent = true;
-            });
-            truncate_segments(segments, cols)
-        } else {
-            self.styled_detail_row_segments(cols, 1)
-        }
+        self.styled_detail_row_segments(cols, 1)
     }
 
     fn styled_third_row_segments(&self, cols: usize) -> Vec<StyledSegment> {
-        if self.show_tab_row() {
-            self.styled_detail_row_segments(cols, 2)
-        } else {
-            vec![StyledSegment::fill(2, cols)]
-        }
+        vec![StyledSegment::fill(2, cols)]
     }
 
     fn styled_detail_row_segments(&self, cols: usize, row: usize) -> Vec<StyledSegment> {
@@ -2086,7 +2024,9 @@ mod tests {
             ]
         );
         assert_eq!(plugin.active_tab_position, Some(1));
-        assert!(plugin.idle_status_text(120).contains("Tabs: 1 Tab #1  [2 server]  3 logs"));
+        assert!(plugin
+            .detail_status_text(120)
+            .contains("Tabs: 1 Tab #1  [2 server]  3 logs"));
     }
 
     #[test]
@@ -2145,12 +2085,9 @@ mod tests {
             ..Default::default()
         };
 
-        let tab_line = plugin.idle_status_text(100);
         let detail_line = plugin.detail_status_text(100);
 
-        assert!(tab_line.is_empty());
-        assert!(!tab_line.contains("client-api"));
-        assert!(!tab_line.contains("Split >"));
+        assert!(!detail_line.contains("Tabs:"));
         assert!(detail_line.contains("client-api"));
         assert!(detail_line.contains("+ Tab"));
         assert!(detail_line.contains("Layout"));
@@ -2215,11 +2152,9 @@ mod tests {
             ..Default::default()
         };
 
-        let line = plugin.idle_status_text(100);
         let second = segments_to_string(&plugin.styled_second_row_segments(100));
         let third = segments_to_string(&plugin.styled_third_row_segments(100));
 
-        assert!(line.is_empty());
         assert!(!second.contains("Tabs:"));
         assert!(!second.contains("[current]"));
         assert!(second.contains("+ Tab"));
@@ -2229,7 +2164,7 @@ mod tests {
     }
 
     #[test]
-    fn idle_status_shows_persistent_tab_strip_when_multiple_tabs_exist() {
+    fn detail_status_shows_persistent_inline_tabs_when_multiple_tabs_exist() {
         let plugin = NomuxAppShell {
             tabs: vec![
                 AppTab {
@@ -2253,17 +2188,18 @@ mod tests {
             ..Default::default()
         };
 
-        let line = plugin.idle_status_text(120);
+        let line = plugin.detail_status_text(120);
 
         assert!(line.contains("Tabs: [1 shell]  2 server  3 logs"));
         assert_eq!(line.matches("2 server").count(), 1);
         assert_eq!(line.matches("3 logs").count(), 1);
-        assert!(!line.contains("Split >"));
-        assert!(!line.contains("Leave F10"));
+        assert!(line.contains("Split >"));
+        assert!(line.contains("Leave F10"));
+        assert!(line.contains("+ Tab"));
     }
 
     #[test]
-    fn tab_strip_stays_visible_while_menu_is_open() {
+    fn menu_items_stay_visible_when_multiple_tabs_exist() {
         let plugin = NomuxAppShell {
             mode: Mode::MenuOpen,
             category: 1,
@@ -2286,15 +2222,13 @@ mod tests {
         let second = segments_to_string(&plugin.styled_second_row_segments(120));
         let third = segments_to_string(&plugin.styled_third_row_segments(120));
 
-        assert!(second.contains("Tabs: [1 shell]  2 server"));
-        assert!(!second.contains("Split >"));
-        assert!(!second.contains("Leave F10"));
-        assert!(third.contains("Split right"));
-        assert!(third.contains("Split down"));
+        assert!(second.contains("Split right"));
+        assert!(second.contains("Split down"));
+        assert!(third.trim().is_empty());
     }
 
     #[test]
-    fn multi_tab_workspace_uses_dedicated_tab_row_and_action_status_row() {
+    fn multi_tab_workspace_keeps_tabs_and_actions_on_visible_status_row() {
         let plugin = NomuxAppShell {
             mode: Mode::Idle,
             workspace_name: Some("client-api".to_string()),
@@ -2319,13 +2253,12 @@ mod tests {
         let third = segments_to_string(&plugin.styled_third_row_segments(120));
 
         assert!(second.contains("Tabs: [1 shell]  2 server"));
-        assert!(!second.contains("Split >"));
-        assert!(!second.contains("Leave F10"));
-        assert!(third.contains("client-api"));
-        assert!(third.contains("2 panes: server"));
-        assert!(third.contains("+ Tab"));
-        assert!(third.contains("Split >"));
-        assert!(third.contains("Leave F10"));
+        assert!(second.contains("client-api"));
+        assert!(second.contains("2 panes: server"));
+        assert!(second.contains("+ Tab"));
+        assert!(second.contains("Split >"));
+        assert!(second.contains("Leave F10"));
+        assert!(third.trim().is_empty());
     }
 
     #[test]
@@ -2355,7 +2288,7 @@ mod tests {
             ..Default::default()
         };
 
-        let line = plugin.idle_status_text(50);
+        let line = plugin.detail_status_text(50);
 
         assert!(line.contains("[5 long-tab-nam]"));
         assert!(line.contains("9 total"));
@@ -2599,7 +2532,7 @@ mod tests {
     }
 
     #[test]
-    fn tab_and_detail_hotspots_are_split_by_row_when_multiple_tabs_exist() {
+    fn multi_tab_status_row_exposes_tab_and_action_hotspots_together() {
         let plugin = NomuxAppShell {
             tabs: vec![
                 AppTab {
@@ -2616,24 +2549,19 @@ mod tests {
             ..Default::default()
         };
 
-        let tab_hotspots = plugin.status_hotspots(100);
         let detail_hotspots = plugin.detail_status_hotspots(100);
 
-        assert!(tab_hotspots
+        assert!(detail_hotspots
             .iter()
             .any(|hotspot| matches!(hotspot.action, HotspotAction::GoToTab(1))));
-        assert!(tab_hotspots
-            .iter()
-            .all(|hotspot| !matches!(hotspot.action, HotspotAction::NewTab)));
         assert!(detail_hotspots
             .iter()
             .any(|hotspot| matches!(hotspot.action, HotspotAction::NewTab)));
         assert!(detail_hotspots
             .iter()
             .any(|hotspot| matches!(hotspot.action, HotspotAction::LeaveRunning)));
-        assert!(tab_hotspots
+        assert!(detail_hotspots
             .iter()
-            .chain(detail_hotspots.iter())
             .all(|hotspot| hotspot.start >= STATUS_ROW_X));
     }
 
@@ -2655,7 +2583,7 @@ mod tests {
             ..Default::default()
         };
         let hotspot = plugin
-            .status_hotspots(100)
+            .detail_status_hotspots(100)
             .into_iter()
             .find(|hotspot| matches!(hotspot.action, HotspotAction::GoToTab(1)))
             .expect("tab hotspot");
