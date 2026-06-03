@@ -189,7 +189,7 @@ pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
 }
 "#;
 
-const QUICK_ACTION_BAR: &str = r#"if command -v nomux >/dev/null 2>&1; then nomux action bar --watch; else printf '%s\n' 'NoMux  Session | Pane | Tabs | Layout | Commands | Help' '[F10] Detach  [F1] Help  [F2] New  [F3] Split>  [F4] Splitv  nomux = attach/switch'; tail -f /dev/null; fi"#;
+const QUICK_ACTION_BAR: &str = r#"if command -v nomux >/dev/null 2>&1; then nomux action bar --watch; else printf '%s\n' 'NoMux  Session | Pane | Tabs | Layout | Commands | Help' '[F10] Leave  [F1] Help  [F2] New  [F3] Split>  [F4] Splitv  nomux = switch workspace'; tail -f /dev/null; fi"#;
 
 const QUICK_2X1_LAYOUT: &str = r#"layout {
     pane split_direction="vertical" {
@@ -493,7 +493,7 @@ fn builtin_layout_contents(
         ActionSurface::Disabled => strip_action_bar_pane(layout.contents),
         ActionSurface::Fallback => layout.contents.to_string(),
         ActionSurface::Plugin { wasm_path } => {
-            replace_action_bar_pane_with_top_plugin(layout.contents, wasm_path, 3)
+            replace_action_bar_pane_with_top_plugin(layout.contents, wasm_path, 3, context)
         }
     };
     let Some(context) = context else {
@@ -610,7 +610,7 @@ fn quick_layout(template: &str, surface: &ActionSurface) -> String {
         ActionSurface::Disabled => strip_action_bar_pane(template),
         ActionSurface::Fallback => template.to_string(),
         ActionSurface::Plugin { wasm_path } => {
-            replace_action_bar_pane_with_top_plugin(template, wasm_path, 3)
+            replace_action_bar_pane_with_top_plugin(template, wasm_path, 3, None)
         }
     };
     contents.replace("__NOMUX_ACTION_BAR__", QUICK_ACTION_BAR)
@@ -624,9 +624,10 @@ fn replace_action_bar_pane_with_top_plugin(
     contents: &str,
     wasm_path: &PathBuf,
     size: u16,
+    context: Option<&BuiltinLayoutContext>,
 ) -> String {
     let stripped = strip_action_bar_pane(contents);
-    let plugin = plugin_app_shell_pane(wasm_path, size);
+    let plugin = plugin_app_shell_pane(wasm_path, size, context);
     let mut output = Vec::new();
     let mut inserted = false;
     for line in stripped.lines() {
@@ -689,16 +690,28 @@ fn kdl_string_escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-fn plugin_app_shell_pane(wasm_path: &PathBuf, size: u16) -> String {
+fn plugin_app_shell_pane(
+    wasm_path: &PathBuf,
+    size: u16,
+    context: Option<&BuiltinLayoutContext>,
+) -> String {
     let location = format!("file:{}", wasm_path.display());
     let location = kdl_string_escape(&location);
     let menu_command = kdl_string_escape("nomux action menu --json --plugin-release");
+    let workspace_line = context
+        .map(|context| {
+            format!(
+                "            workspace_name \"{}\"\n",
+                kdl_string_escape(&context.workspace_name)
+            )
+        })
+        .unwrap_or_default();
 
     format!(
         r#"    pane name="nomux-app-shell" size={size} borderless=true {{
         plugin location="{location}" {{
             menu_command "{menu_command}"
-        }}
+{workspace_line}        }}
     }}"#
     )
 }

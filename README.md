@@ -114,7 +114,7 @@ Later:
   nomux attach dev
 
 Inside a workspace:
-  [F1/?] Help    [F9] Layouts    [F10] Detach
+  [F1/?] Help    [F9] Layouts    [F10] Leave
   nomux          Attach or switch later
   nomux new      Start another workspace
 ```
@@ -129,8 +129,8 @@ Inside a NoMux-created workspace, visible actions are available through
 function keys:
 
 ```text
-NoMux  Session | Pane | Tabs | Layout | Commands | Help  nomux = attach/switch  nomux new = new workspace
-[F10] Detach  [F1/?] Help  [F2] New  [F3] Split→  [F4] Split↓  [F6] Close…  [F5] Rename  [F7] Focus  [F8] Zoom  [F9] Layouts
+NoMux  Session | Pane | Tabs | Layout | Commands | Help  nomux = switch workspace  nomux new = new workspace
+[F10] Leave  [F1/?] Help  [F2] New  [F3] Split→  [F4] Split↓  [F6] Close…  [F5] Rename  [F7] Focus  [F8] Zoom  [F9] Layouts
 ```
 
 Need help from anywhere:
@@ -160,7 +160,7 @@ workspaces, and it writes metadata under `NOMUX_HOME` or the platform data
 directory. It uses `zellij` from `PATH`.
 
 NoMux-created sessions use a generated Zellij config with visible F-key
-bindings for common actions, including `[F10] Detach` to leave the workspace
+bindings for common actions, including `[F10] Leave` to leave the workspace
 running. The CLI command `nomux action detach` intentionally reports unsupported
 because current Zellij releases do not expose detach through `zellij action`; press
 `F10` in a NoMux-created session instead.

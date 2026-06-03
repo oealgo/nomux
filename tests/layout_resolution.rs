@@ -53,6 +53,30 @@ fn builtin_layout_uses_plugin_app_shell_when_artifact_exists() {
 }
 
 #[test]
+fn builtin_layout_plugin_configuration_includes_workspace_name() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+    let plugin_path = layouts::app_shell_plugin_path(&paths);
+    std::fs::create_dir_all(plugin_path.parent().unwrap()).unwrap();
+    std::fs::write(&plugin_path, b"wasm").unwrap();
+
+    let layout = layouts::resolve_layout_reference_with_context(
+        &paths,
+        "simple",
+        Some(layouts::BuiltinLayoutContext {
+            workspace_name: "client-api".to_string(),
+            mouse: MouseMode::Auto,
+        }),
+        ActionSurface::from_mode(&paths, true, AppShellMode::Plugin).unwrap(),
+    )
+    .unwrap();
+
+    let contents = std::fs::read_to_string(layout).unwrap();
+
+    assert!(contents.contains("workspace_name \"client-api\""));
+}
+
+#[test]
 fn app_shell_permission_cache_is_seeded_for_plugin_path() {
     let temp_dir = tempfile::tempdir().unwrap();
     let cache_path = temp_dir.path().join("zellij").join("permissions.kdl");
@@ -170,7 +194,7 @@ fn quick_layouts_are_materialized_into_nomux_home() {
     assert!(grid.contains("pane split_direction=\"vertical\""));
     assert!(grid.contains("pane split_direction=\"horizontal\""));
     assert!(grid.contains("Session | Pane | Tabs | Layout | Commands | Help"));
-    assert!(grid.contains("nomux = attach/switch"));
+    assert!(grid.contains("nomux = switch workspace"));
     assert!(!grid.contains("F6 Close |"));
 }
 

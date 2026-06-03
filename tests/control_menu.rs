@@ -107,7 +107,7 @@ fn session_menu_exposes_attach_switch_entry_for_reconnect() {
 
     assert_eq!(
         session
-            .item("Attach / Switch...")
+            .item("Switch Workspace...")
             .and_then(|item| item.action.as_ref()),
         Some(&MenuAction::SessionLobby)
     );
@@ -115,6 +115,7 @@ fn session_menu_exposes_attach_switch_entry_for_reconnect() {
         session.item("Attach / Reconnect").is_none(),
         "use picker language that also covers switching from inside a session"
     );
+    assert!(session.item("Leave Running").is_some());
 }
 
 #[test]
@@ -162,16 +163,26 @@ fn layout_commands_and_help_have_runnable_mappings() {
     let help = menu.category("Help").expect("Help category");
 
     assert_eq!(
-        layout.item("2x1").and_then(|item| item.action.as_ref()),
+        layout
+            .item("2 Columns")
+            .and_then(|item| item.action.as_ref()),
         Some(&MenuAction::Layout("2x1"))
     );
     assert_eq!(
-        layout.item("1x2").and_then(|item| item.action.as_ref()),
+        layout.item("2 Rows").and_then(|item| item.action.as_ref()),
         Some(&MenuAction::Layout("1x2"))
     );
     assert_eq!(
-        layout.item("2x2").and_then(|item| item.action.as_ref()),
+        layout
+            .item("2x2 Grid")
+            .and_then(|item| item.action.as_ref()),
         Some(&MenuAction::Layout("2x2"))
+    );
+    assert_eq!(
+        layout
+            .item("Reset Layout")
+            .and_then(|item| item.action.as_ref()),
+        Some(&MenuAction::Layout("reset"))
     );
     assert_eq!(
         commands

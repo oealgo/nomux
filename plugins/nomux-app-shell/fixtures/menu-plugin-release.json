@@ -4,17 +4,24 @@
       "label": "Session",
       "items": [
         {
-          "label": "Attach / Switch...",
+          "label": "Switch Workspace...",
           "plugin_release": {
             "availability": "hint_only",
             "hint": "Run: nomux"
           }
         },
         {
-          "label": "Detach",
+          "label": "New Workspace...",
+          "plugin_release": {
+            "availability": "unsupported_for_plugin",
+            "hint": "Use Session -> New workspace in the app shell or run: nomux new [name]"
+          }
+        },
+        {
+          "label": "Leave Running",
           "plugin_release": {
             "availability": "hint_only",
-            "hint": "Press F10 to detach"
+            "hint": "Press F10 to leave the workspace running"
           }
         }
       ]

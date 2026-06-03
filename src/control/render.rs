@@ -86,7 +86,7 @@ fn menu_categories_line(prefix: &str) -> String {
 
 fn menu_categories_line_with_session_commands(prefix: &str) -> String {
     format!(
-        "{}  nomux = attach/switch  nomux new = new workspace",
+        "{}  nomux = switch workspace  nomux new = new workspace",
         menu_categories_line(prefix)
     )
 }
@@ -94,7 +94,7 @@ fn menu_categories_line_with_session_commands(prefix: &str) -> String {
 fn menu_action_line(actions: &[ActionLabel], glyphs: GlyphMode, include_secondary: bool) -> String {
     let mut controls = Vec::new();
     if actions.iter().any(|action| action.label == "Detach") {
-        controls.push("[F10] Detach".to_string());
+        controls.push("[F10] Leave".to_string());
     }
     if actions.iter().any(|action| action.label == "Help") {
         controls.push("[F1/?] Help".to_string());
@@ -209,7 +209,7 @@ fn primary_controls(actions: &[ActionLabel], glyphs: GlyphMode) -> Vec<String> {
         ));
     }
     if actions.iter().any(|action| action.label == "Detach") {
-        controls.push("[F10] Detach".to_string());
+        controls.push("[F10] Leave".to_string());
     }
     controls
 }
@@ -244,9 +244,9 @@ fn minimal_controls(with_menu_hint: bool) -> Vec<String> {
         vec![
             "[Alt] Menu".to_string(),
             "[F1/?] Help".to_string(),
-            "[F10] Detach".to_string(),
+            "[F10] Leave".to_string(),
         ]
     } else {
-        vec!["[F1] Help".to_string(), "[F10] Detach".to_string()]
+        vec!["[F1] Help".to_string(), "[F10] Leave".to_string()]
     }
 }

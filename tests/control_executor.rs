@@ -312,8 +312,8 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
 
     let wide = render_action_bar(&actions, 180, GlyphMode::Unicode);
     assert!(wide.contains("Session | Pane | Tabs | Layout | Commands | Help"));
-    assert!(wide.contains("[F10] Detach"));
-    assert!(wide.contains("nomux = attach/switch"));
+    assert!(wide.contains("[F10] Leave"));
+    assert!(wide.contains("nomux = switch workspace"));
     assert!(wide.contains("nomux new = new workspace"));
     assert!(wide.contains("[F1/?] Help"));
     assert!(wide.contains("[F2] New"));
@@ -335,14 +335,14 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
         "[F2] New",
         "[F3] Split→",
         "[F4] Split↓",
-        "[F10] Detach",
+        "[F10] Leave",
     ] {
         assert!(default_width.contains(label), "missing {label}");
     }
     assert!(!default_width.contains("F3 R"));
     assert!(!default_width.contains("F4 D"));
     assert!(!default_width.contains("F5 Ren"));
-    assert!(!default_width.contains("F10 Leave"));
+    assert!(!default_width.contains("F10 Detach"));
 
     let narrow = render_action_bar(&actions, 20, GlyphMode::Ascii);
     assert!(narrow.chars().count() <= 20);
@@ -371,7 +371,7 @@ fn action_bar_shows_truthful_workspace_context() {
     assert!(bar.contains("3 panes"));
     assert!(bar.contains("mouse:on"));
     assert!(bar.contains("[F1/?] Help"));
-    assert!(bar.contains("[F10] Detach"));
+    assert!(bar.contains("[F10] Leave"));
 }
 
 #[test]
@@ -390,5 +390,5 @@ fn action_bar_does_not_show_unknown_pane_count() {
     assert!(bar.contains("NoMux dev"));
     assert!(!bar.contains("panes"));
     assert!(bar.contains("[F1/?] Help"));
-    assert!(bar.contains("[F10] Detach"));
+    assert!(bar.contains("[F10] Leave"));
 }

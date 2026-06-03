@@ -570,11 +570,12 @@ fn app_shell_plugin_readme_documents_dispatch_matrix() {
     assert!(readme.contains("direct Zellij plugin API"));
     assert!(readme.contains("OpenTerminalsOrPlugins"));
     assert!(readme.contains("Pane -> Close Pane..."));
-    assert!(readme.contains("confirmation-only"));
-    assert!(readme.contains("Close needs confirmation"));
-    assert!(readme.contains("Session -> Detach"));
-    assert!(readme.contains("Press F10 to detach"));
-    assert!(readme.contains("Session -> Attach / Switch..."));
+    assert!(readme.contains("clickable confirmation"));
+    assert!(readme.contains("[Close pane]"));
+    assert!(readme.contains("Session -> Leave running"));
+    assert!(readme.contains("Left workspace running"));
+    assert!(readme.contains("Session -> Switch workspace"));
+    assert!(readme.contains("Session -> New workspace"));
     assert!(readme.contains("nomux sessions --json"));
     assert!(readme.contains("direct Zellij session switching"));
     assert!(readme.contains("User-defined commands"));

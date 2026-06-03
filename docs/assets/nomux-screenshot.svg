@@ -37,6 +37,6 @@
     <text x="170" y="548" fill="#d7e1ea">nomux new app</text>
     <text x="64" y="592" fill="#8fa3b5">Inside a workspace:</text>
     <text x="330" y="592" fill="#d7e1ea">Session | Pane | Tabs | Layout | Commands | Help</text>
-    <text x="330" y="628" fill="#d7e1ea">F10 Detach  F2 New Pane  nomux new = new workspace</text>
+    <text x="330" y="628" fill="#d7e1ea">F10 Leave  F2 New Pane  nomux new = new workspace</text>
   </g>
 </svg>

@@ -50,6 +50,17 @@ Current integrated behavior:
 - renders a compact two-row top app shell,
 - shows `Session`, `Pane`, `Tabs`, `Layout`, `Commands`, and `Help` menus,
 - supports `Alt+M`, arrows, `Enter`, `Esc`, and left-click menu selection,
+- reads generated layout configuration such as `workspace_name`,
+- subscribes to live Zellij tab, pane, and mode state,
+- shows a workspace/pane/focus status row for one-tab workspaces,
+- shows a persistent tab strip when more than one tab exists,
+- lets users click visible tabs, `+ Tab`, `Prev`, `Next`, and `Leave F10`,
+- exposes direct layout actions for `2 columns`, `2 rows`, `2x2 grid`, and
+  `Reset`,
+- uses "Switch workspace" and "Leave running" language for session actions,
+- shows a compact running/recent workspace picker with `Switch`, `New`,
+  `Refresh`, `Prev`, and `Next` controls,
+- renders clickable close-pane and close-tab confirmation buttons,
 - directly dispatches proven/simple Zellij actions such as detach, new pane,
   focus next, zoom, and tab navigation,
 - loads a Session picker from `nomux sessions --json` and switches to running
@@ -57,8 +68,8 @@ Current integrated behavior:
 - loads a Commands picker from `nomux action menu --json --plugin-release`,
   opens configured commands in a new command pane, and inserts saved prompt
   text through stdin,
-- keeps unvalidated layout, rename, and destructive cleanup flows as visible
-  hints until their attached-client runtime behavior is validated.
+- keeps rename and destructive stale-cleanup flows as visible hints until their
+  attached-client runtime behavior is validated.
 
 Default NoMux behavior is `ui.app_shell = "auto"`:
 
@@ -100,13 +111,14 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Pane -> Split Down | narrow `zellij action new-pane --direction down` bridge | RunCommands | none | Split down dispatched |
 | Pane -> Focus Next | direct Zellij plugin API | none expected | none | Could not focus next pane |
 | Pane -> Zoom | direct Zellij plugin API if available; otherwise keep CLI fallback text | none expected | none | Press F8 to zoom |
-| Pane -> Close Pane... | confirmation-only until plugin confirmation UI is validated | none before confirmation | Close needs confirmation | Close needs confirmation |
-| Tabs -> New/Next/Previous | direct Zellij plugin API if available; otherwise keep CLI fallback text | none expected | none | Use nomux action tab command |
-| Tabs -> Rename Tab | prompt-only until plugin prompt UI is validated | none before prompt | Tab name prompt | Rename needs a tab name |
-| Tabs -> Close Tab... | confirmation-only until plugin confirmation UI is validated | none before confirmation | Close needs confirmation | Close needs confirmation |
-| Layout -> 2x1/1x2/2x2 | hint-only until the in-plugin layout picker is validated | none | none | Run: nomux action layout <shape> |
-| Session -> Detach | direct Zellij plugin API | ChangeApplicationState | none | Press F10 to detach |
-| Session -> Attach / Switch... | plugin runs `nomux sessions --json`, renders rows, and uses direct Zellij session switching for running/exited rows | RunCommands + ChangeApplicationState | stale cleanup is shown as a command hint | Could not load sessions |
+| Pane -> Close Pane... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close pane]` | Close pane dispatched |
+| Tabs -> New/Next/Previous | direct Zellij plugin API | ChangeApplicationState | none | Moved to tab/opened tab |
+| Row 2 tab labels | direct Zellij plugin API | ChangeApplicationState | none | Switching to tab N |
+| Tabs -> Close Tab... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close tab]` | Close tab dispatched |
+| Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action layout <shape>` bridge | RunCommands | none | Layout changed or actionable failure |
+| Session -> Leave running | direct Zellij plugin API | ChangeApplicationState | none | Left workspace running |
+| Session -> Switch workspace | plugin runs `nomux sessions --json`, renders rows, and uses direct Zellij session switching for running/exited rows | RunCommands + ChangeApplicationState | stale cleanup is shown as a command hint | Could not load sessions |
+| Session -> New workspace | narrow `nomux new --detach` bridge followed by picker refresh | RunCommands | none | Could not create workspace |
 | Help -> Help | internal plugin panel | none | none | Help unavailable |
 | User-defined commands | plugin runs `nomux action menu --json --plugin-release`, renders Commands rows, and opens configured commands in a command pane | RunCommands + OpenTerminalsOrPlugins | config `confirm = true` requires Enter confirmation | Could not load commands |
 | Saved prompts | plugin renders saved prompt rows and writes selected prompt text to stdin | WriteToStdin | none | Could not load commands |
@@ -115,10 +127,10 @@ Rules:
 
 - Direct plugin dispatch may only cover non-destructive Zellij actions where the
   API is known and the runtime spike confirms focus return.
-- Close Pane and Close Tab stay confirmation-only until the plugin confirmation
-  surface is implemented and manually validated.
-- Rename Pane and Rename Tab stay prompt-only until the plugin prompt surface is
-  implemented and manually validated.
+- Close Pane and Close Tab require explicit confirmation and are clickable.
+- Rename Pane stays prompt-only until the plugin prompt surface is implemented
+  and manually validated; Rename Tab is intentionally not shown in the plugin
+  menu yet.
 - User-defined commands are wired through the Commands picker. They run in a
   new command pane; destructive/config-confirmed entries require an explicit
   Enter confirmation first.
@@ -132,8 +144,13 @@ Rules:
 Manual attached validation confirmed on 2026-06-02 that the top app shell
 renders in a real Zellij client, `Alt+M` opens the menu from shell focus, menu
 mouse clicks reach the plugin after the app-shell pane is focused, the Session
-picker loads NoMux sessions, and `F10` detaches. Resize and terminal-specific
-copy behavior remain manual follow-up checks. Run:
+picker loads NoMux sessions, and `F10` detaches. The 2026-06-03 UX update must
+be revalidated in a live attached client for workspace name visibility,
+one-tab status, tab strip visibility after opening multiple tabs, tab overflow
+behavior, clicking tabs, clicking `+ Tab`, direct layout actions, reset layout,
+non-normal mode display, workspace picker switch/new/refresh controls,
+leave/reconnect wording, and confirmation buttons. Resize and
+terminal-specific copy behavior remain manual follow-up checks. Run:
 
 ```bash
 scripts/manual/plugin_runtime_probe.sh --skip-build
@@ -156,10 +173,10 @@ It marks items as `enabled`, `hint_only`, `confirmation_required`,
 rendered as fallback hints instead of clickable promises.
 
 The plugin crate keeps a small checked-in fixture at
-`fixtures/menu-plugin-release.json` and unit tests a non-shipped preview
-renderer against it. JSON parsing is test-only through a dev dependency; the
-runtime plugin still does not depend on the CLI crate or parse the menu export
-in shipped code.
+`fixtures/menu-plugin-release.json` for release-projection documentation. The
+runtime plugin does not depend on the CLI crate, but it does run
+`nomux action menu --json --plugin-release` and parse the Commands rows at
+runtime so configured commands and saved prompts can appear in the app shell.
 
 ## Build Evidence
 

@@ -108,12 +108,18 @@ fn session_menu() -> MenuCategory {
         shortcut: Some(ShortcutHint::new("Alt+S")),
         items: vec![
             item(
-                "Attach / Switch...",
+                "Switch Workspace...",
                 None,
                 Some("sessions"),
                 Some(MenuAction::SessionLobby),
             ),
-            item("Detach", Some("F10"), Some("detach"), None),
+            item("New Workspace...", None, Some("new workspace"), None),
+            item(
+                "Leave Running",
+                Some("F10"),
+                Some("detach"),
+                Some(MenuAction::Control(Action::Detach)),
+            ),
         ],
     }
 }
@@ -222,22 +228,28 @@ fn layout_menu() -> MenuCategory {
         shortcut: Some(ShortcutHint::new("Alt+L")),
         items: vec![
             item(
-                "2x1",
+                "2 Columns",
                 Some("Alt+1"),
                 Some("layout 2x1"),
                 Some(MenuAction::Layout("2x1")),
             ),
             item(
-                "1x2",
+                "2 Rows",
                 Some("Alt+2"),
                 Some("layout 1x2"),
                 Some(MenuAction::Layout("1x2")),
             ),
             item(
-                "2x2",
+                "2x2 Grid",
                 Some("Alt+4"),
                 Some("layout 2x2"),
                 Some(MenuAction::Layout("2x2")),
+            ),
+            item(
+                "Reset Layout",
+                None,
+                Some("layout reset"),
+                Some(MenuAction::Layout("reset")),
             ),
             item(
                 "Layout Help",

@@ -2212,3 +2212,119 @@ Remaining limitation:
   prove live mouse delivery, focus return, resize behavior, F10 detach from the
   plugin host, SSH/nested terminal behavior, or copy/selection behavior in each
   target terminal.
+
+## 2026-06-03 App Shell UX Implementation
+
+Automated verification planned for this implementation:
+
+```bash
+cargo fmt --check
+cargo test
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
+cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release
+nomux doctor
+```
+
+Result:
+
+- `cargo fmt --check`: Pass.
+- `cargo test`: Pass, including 92 CLI smoke tests and all manual validation
+  contract tests.
+- `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml`: Pass, 33
+  plugin unit tests.
+- `cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release`:
+  Pass.
+- `cargo install --path . --force`: Pass; replaced `/home/os/.cargo/bin/nomux`.
+- Installed plugin artifact:
+  `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`.
+- `nomux doctor`: Pass; reports Zellij 0.44.3 and clickable app shell artifact
+  found.
+- `scripts/manual/plugin_runtime_probe.sh --self-test`: Pass.
+- `scripts/manual/plugin_layout_probe.sh --self-test`: Pass.
+- `NOMUX_PLUGIN_LAYOUT_PROBE_TIMEOUT=3 scripts/manual/plugin_layout_probe.sh --session codex-app-shell-ux-probe-1780445339`:
+  Pass; bounded Zellij layout placement probe completed and cleaned up.
+
+Implemented behavior:
+
+- Generated plugin layouts pass `workspace_name` to the app-shell plugin.
+- The plugin subscribes to `TabUpdate`, `PaneUpdate`, and `ModeUpdate`.
+- Row 2 shows workspace, pane count, focused pane, and non-normal Zellij mode
+  when known.
+- Multiple tabs render as a persistent clickable tab strip.
+- Status and Tabs menu click targets support tab switching, `+ Tab`, `Prev`,
+  `Next`, and `Leave F10`.
+- Layout menu exposes direct `2 columns`, `2 rows`, `2x2 grid`, and `Reset`
+  actions through a narrow `nomux action layout` bridge.
+- Session menu uses `Switch workspace`, `New workspace`, and `Leave running`
+  wording.
+- Switch workspace opens a compact running/recent workspace picker with
+  `Switch`, `Clean up`, `Prev`, `Next`, `New`, and `Refresh` controls.
+- New workspace runs detached and reloads the picker rather than nesting an
+  attach.
+- Close pane and Close tab use clickable confirmation rows.
+- Help text is contextual to the current tab/menu state.
+
+Live attached validation still required:
+
+- Workspace name visibility in a freshly generated NoMux workspace.
+- Mouse clicking tabs, menu items, workspace picker controls, and confirmation
+  buttons in a real Zellij client.
+- Focus return after actions, especially after menu/plugin clicks.
+- Resize behavior and row truncation at narrow widths.
+- F10 Leave running from plugin host.
+- Copy/selection behavior in terminal panes.
+
+## 2026-06-03 Final App Shell UX Install Verification
+
+Commands run after the final wording/layout cleanup:
+
+```bash
+cargo fmt --check
+cargo test
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
+cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release
+cargo install --path . --force
+install -d /home/os/.local/share/nomux/plugins
+install -m 644 plugins/nomux-app-shell/target/wasm32-wasip1/release/nomux_app_shell.wasm /home/os/.local/share/nomux/plugins/nomux_app_shell.wasm
+nomux doctor
+nomux --version
+scripts/manual/plugin_runtime_probe.sh --self-test
+scripts/manual/plugin_layout_probe.sh --self-test
+NOMUX_PLUGIN_LAYOUT_PROBE_TIMEOUT=3 scripts/manual/plugin_layout_probe.sh --session codex-app-shell-ux-final-1780445787
+nomux action bar --width 120
+nomux sessions
+```
+
+Result:
+
+- Formatting, full Rust tests, plugin unit tests, and release WASM build:
+  Pass.
+- Installed CLI: `/home/os/.cargo/bin/nomux`, version `0.1.16`.
+- Installed app-shell plugin:
+  `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`.
+- `nomux doctor`: Pass; reports app shell mode `auto` and plugin artifact found.
+- Bounded Zellij layout probe: Pass; session
+  `codex-app-shell-ux-final-1780445787` completed and cleaned up.
+- Installed fallback bar sanity output:
+  `NoMux  Session | Pane | Tabs | Layout | Commands | Help` and
+  `[F10] Leave  [F1/?] Help  [F2] New  [F3] Split→  [F4] Split↓`.
+
+Remaining manual validation scope:
+
+- Real mouse clicks, focus return, copy/selection, and resize behavior still need
+  to be checked in the user's attached terminal, because the available runtime
+  probe intentionally cannot prove human terminal mouse delivery.
+
+Verifier follow-up:
+
+- Removed a visible but unwired `Rename` control from the plugin Tabs row.
+- Updated the plugin README and release-projection fixture so they no longer
+  describe stale `Attach / Switch` / `Detach` labels or claim runtime JSON
+  parsing is test-only.
+- Re-ran `cargo fmt --check`, `cargo test`,
+  `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml`, the release
+  plugin build, `cargo install --path . --force`, plugin artifact install, and
+  `nomux doctor`: Pass.
+- Re-ran the bounded placement probe after the final reinstall:
+  `NOMUX_PLUGIN_LAYOUT_PROBE_TIMEOUT=3 scripts/manual/plugin_layout_probe.sh --session codex-app-shell-ux-final2-1780446073`:
+  Pass; completed and cleaned up.

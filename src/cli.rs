@@ -22,10 +22,10 @@ use nomux::{
     },
     history::{append_history, read_history, CommandHistoryEntry},
     layouts::{
-        builtin_layout, materialize_quick_layouts_with_surface,
-        materialize_zellij_config_with_surface, quick_layout_path_with_action_bar,
-        resolve_layout_reference_with_context, ActionSurface, BuiltinLayoutContext,
-        BUILTIN_LAYOUTS,
+        builtin_layout, materialize_builtin_layout_with_context,
+        materialize_quick_layouts_with_surface, materialize_zellij_config_with_surface,
+        quick_layout_path_with_action_bar, resolve_layout_reference_with_context, ActionSurface,
+        BuiltinLayoutContext, BUILTIN_LAYOUTS,
     },
     metadata::{ReconciledState, WorkspaceMetadata},
     paths::NomuxPaths,
@@ -526,8 +526,8 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  Resize Pane       nomux action resize increase right");
             println!("  F9 Layouts        nomux action layouts");
             println!("  Apply Layout      nomux action layout 2x1|1x2|2x2");
-            println!("  F10 Detach        Return later with: nomux");
-            println!("  Attach / Switch   nomux");
+            println!("  F10 Leave Running Return later with: nomux");
+            println!("  Switch Workspace  nomux");
             println!("  Attach by name    nomux attach <name>");
             println!("  New Tab           nomux action new-tab");
             println!("  Next Tab          nomux action next-tab");
@@ -1518,10 +1518,34 @@ fn run_action(
     let metadata = manager.running_workspace(workspace)?;
     ensure_current_zellij_session_matches(&metadata)?;
     if let ActionCommand::Layout { shape } = command {
-        let layout_path =
-            quick_layout_path_with_action_bar(paths, &shape, config.ui.show_action_bar)?;
+        let shape_label = shape.clone();
+        let layout_path = match shape.as_str() {
+            "reset" | "simple" => materialize_builtin_layout_with_context(
+                paths,
+                "simple",
+                Some(BuiltinLayoutContext {
+                    workspace_name: metadata.display_name.clone(),
+                    mouse: config.ui.mouse.clone(),
+                }),
+                action_surface_for_config(paths, config)?,
+            )?,
+            "2x1" | "1x2" | "2x2" => {
+                quick_layout_path_with_action_bar(paths, &shape, config.ui.show_action_bar)?
+            }
+            other => {
+                bail!("unknown layout '{other}'; expected 2x1, 1x2, 2x2, or reset")
+            }
+        };
         backend.override_active_tab_layout(&metadata.backend_session, &layout_path)?;
-        println!("Applied layout {shape} to {}", metadata.display_name);
+        let printed_shape = if shape_label == "simple" {
+            "reset"
+        } else {
+            shape_label.as_str()
+        };
+        println!(
+            "Applied layout {printed_shape} to {}",
+            metadata.display_name
+        );
         return Ok(());
     }
 
@@ -1831,6 +1855,7 @@ fn plugin_enabled_control_action(action: &Action) -> bool {
             | Action::NewTab
             | Action::NextTab
             | Action::PreviousTab
+            | Action::Detach
     )
 }
 
@@ -2175,7 +2200,7 @@ fn print_backend_warning(warning: Option<&str>) {
 }
 
 fn print_first_run_tip() {
-    println!("Tip: NoMux sessions show F-key actions. Press F10 to detach and leave the workspace running.");
+    println!("Tip: NoMux sessions show F-key actions. Press F10 to leave the workspace running.");
 }
 
 fn print_start_screen() {
@@ -2189,7 +2214,7 @@ fn print_start_screen() {
     println!("  nomux attach dev");
     println!();
     println!("Inside a workspace:");
-    println!("  F1 Help    F9 Layouts    F10 Detach");
+    println!("  F1 Help    F9 Layouts    F10 Leave");
     println!();
     println!("More starts:");
     println!("  nomux new [name]");

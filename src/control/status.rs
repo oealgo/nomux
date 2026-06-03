@@ -19,7 +19,7 @@ pub fn render_status_line(context: &StatusContext, width: usize) -> String {
     let candidates = [
         join_parts(&context_parts, &hints),
         hints.join("  "),
-        "[F1] Help  [F10] Detach".to_string(),
+        "[F1] Help  [F10] Leave".to_string(),
         "F1 F10".to_string(),
     ];
 
@@ -68,7 +68,7 @@ fn fallback_hints() -> Vec<String> {
     vec![
         "[Alt] Menu".to_string(),
         "[F1/?] Help".to_string(),
-        "[F10] Detach".to_string(),
+        "[F10] Leave".to_string(),
     ]
 }
 

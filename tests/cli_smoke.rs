@@ -608,7 +608,7 @@ fn first_run_hint_names_owned_detach_binding() {
         .stdout(contains("nomux start monitor --detach"))
         .stdout(contains("nomux doctor"))
         .stdout(contains("F-key actions"))
-        .stdout(contains("F10 to detach and leave the workspace running"))
+        .stdout(contains("F10 to leave the workspace running"))
         .stdout(is_match("Ctrl-o").unwrap().not());
 }
 
@@ -630,8 +630,8 @@ fn default_empty_state_shows_onboarding_workflow() {
         .stdout(contains("Inside a workspace:"))
         .stdout(contains("F1 Help"))
         .stdout(contains("F9 Layouts"))
-        .stdout(contains("F10 Detach"))
-        .stdout(contains("F10 Leave").not());
+        .stdout(contains("F10 Leave"))
+        .stdout(contains("F10 Detach").not());
 }
 
 #[test]
@@ -1043,7 +1043,7 @@ fn contextual_help_actions_and_commands_are_discoverable() {
         .stdout(contains("F1 Help"))
         .stdout(contains("Alt+Arrow Focus"))
         .stdout(contains("F7 Focus Next"))
-        .stdout(contains("F10 Detach"))
+        .stdout(contains("F10 Leave"))
         .stdout(contains(
             "F6 close pane may terminate the command running there",
         ))
@@ -1133,9 +1133,9 @@ fn visible_controls_have_cli_and_help_fallbacks() {
         .stdout(contains("F9 Layouts"))
         .stdout(contains("nomux action layouts"))
         .stdout(contains("nomux action layout 2x1|1x2|2x2"))
-        .stdout(contains("F10 Detach"))
+        .stdout(contains("F10 Leave Running"))
         .stdout(contains("Return later with: nomux"))
-        .stdout(contains("Attach / Switch"))
+        .stdout(contains("Switch Workspace"))
         .stdout(contains("nomux attach <name>"))
         .stdout(contains("New Tab"))
         .stdout(contains("nomux action new-tab"))
@@ -1338,7 +1338,7 @@ fn action_help_prints_discoverable_operations() {
         .stdout(contains("F1 Help"))
         .stdout(contains("F2 New Pane"))
         .stdout(contains("Alt+Arrow Focus"))
-        .stdout(contains("F10 Detach"))
+        .stdout(contains("F10 Leave"))
         .stdout(contains("Dangerous"))
         .stdout(contains("F6 Close Pane may terminate"));
 }
@@ -1478,11 +1478,11 @@ text = "Review this diff."
     let session_items = session["items"].as_array().unwrap();
     let attach = session_items
         .iter()
-        .find(|item| item["label"] == "Attach / Switch...")
+        .find(|item| item["label"] == "Switch Workspace...")
         .unwrap();
     let detach = session_items
         .iter()
-        .find(|item| item["label"] == "Detach")
+        .find(|item| item["label"] == "Leave Running")
         .unwrap();
     assert_eq!(attach["plugin_release"]["availability"], "enabled");
     assert!(attach["plugin_release"]["hint"].is_null());
@@ -1559,7 +1559,7 @@ fn action_bar_renders_discoverable_actions() {
         .success()
         .stdout(contains("NoMux"))
         .stdout(contains("Session | Pane | Tabs | Layout | Commands | Help"))
-        .stdout(contains("nomux = attach/switch"))
+        .stdout(contains("nomux = switch workspace"))
         .stdout(contains("nomux new = new workspace"))
         .stdout(contains("[F1/?] Help"))
         .stdout(contains("[F3] Split"))
@@ -1568,7 +1568,7 @@ fn action_bar_renders_discoverable_actions() {
         .stdout(contains("[F7] Focus"))
         .stdout(contains("[F8] Zoom"))
         .stdout(contains("[F6] Close"))
-        .stdout(contains("[F10] Detach"))
+        .stdout(contains("[F10] Leave"))
         .stdout(contains("• Resize •").not())
         .stdout(contains("nomux action help").not());
 }
@@ -1588,7 +1588,7 @@ fn default_action_bar_surfaces_secondary_controls_without_overflow() {
         .clone();
     let stdout = String::from_utf8(output).unwrap();
 
-    for label in ["Session", "Pane", "[F1/?] Help", "[F2] New", "[F10] Detach"] {
+    for label in ["Session", "Pane", "[F1/?] Help", "[F2] New", "[F10] Leave"] {
         assert!(stdout.contains(label), "missing {label}");
     }
     assert!(stdout
@@ -1603,11 +1603,11 @@ fn screenshot_asset_uses_current_visible_control_labels() {
 
     assert!(screenshot.contains("Session | Pane | Tabs | Layout | Commands | Help"));
     assert!(screenshot.contains("F2 New Pane"));
-    assert!(screenshot.contains("F10 Detach"));
+    assert!(screenshot.contains("F10 Leave"));
     assert!(screenshot.contains("nomux new = new workspace"));
     assert!(!screenshot.contains("F2 New  "));
     assert!(!screenshot.contains("F6 Close  "));
-    assert!(!screenshot.contains("F10 Leave"));
+    assert!(!screenshot.contains("F10 Detach"));
 }
 
 #[test]
@@ -1688,6 +1688,39 @@ fn layout_action_applies_quick_layout_to_active_tab() {
     assert!(log.contains("quick-2x2.kdl"));
     assert!(log.contains("--retain-existing-terminal-panes"));
     assert!(log.contains("--apply-only-to-active-tab"));
+}
+
+#[test]
+fn layout_action_applies_reset_simple_layout_to_active_tab() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "--workspace", "running", "layout", "reset"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .env(
+            "NOMUX_FAKE_ZELLIJ_ACTION_HELP",
+            "SUBCOMMANDS:\n    override-layout\n",
+        )
+        .assert()
+        .success()
+        .stdout(contains("Applied layout reset"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action override-layout"));
+    assert!(log.contains("simple.kdl"));
 }
 
 #[test]
@@ -1775,7 +1808,7 @@ fn action_bar_remains_keyboard_first_when_mouse_is_disabled() {
         .stdout(contains("[F2] New"))
         .stdout(contains("[F3] Split"))
         .stdout(contains("[F4] Split"))
-        .stdout(contains("[F10] Detach"))
+        .stdout(contains("[F10] Leave"))
         .stdout(contains("F3 R").not())
         .stdout(contains("F4 D").not())
         .stdout(contains("F5 Ren").not())
@@ -1804,7 +1837,7 @@ fn action_bar_accepts_explicit_workspace_context() {
     .stdout(contains("3 panes"))
     .stdout(contains("mouse:on"))
     .stdout(contains("[F1/?] Help"))
-    .stdout(contains("[F10] Detach"));
+    .stdout(contains("[F10] Leave"));
 }
 
 #[test]
@@ -1829,7 +1862,7 @@ fn action_bar_uses_columns_when_width_is_omitted() {
             || line.starts_with("More")
             || line.starts_with("["))
         .all(|line| line.chars().count() <= 42));
-    assert!(stdout.contains("[F10] Detach") || stdout.contains("F10"));
+    assert!(stdout.contains("[F10] Leave") || stdout.contains("F10"));
 }
 
 #[test]
@@ -1869,7 +1902,7 @@ fn action_bar_invalid_columns_falls_back_without_error() {
         .clone();
     let stdout = String::from_utf8(output).unwrap();
 
-    assert!(stdout.contains("[F10] Detach") || stdout.contains("F10"));
+    assert!(stdout.contains("[F10] Leave") || stdout.contains("F10"));
     assert!(stdout.lines().all(|line| line.chars().count() <= 80));
 }
 

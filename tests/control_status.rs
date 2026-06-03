@@ -20,7 +20,7 @@ fn status_line_renders_reliable_context_and_recovery_hints() {
     assert!(line.contains("mouse:on"));
     assert!(line.contains("[Alt] Menu"));
     assert!(line.contains("[F1/?] Help"));
-    assert!(line.contains("[F10] Detach"));
+    assert!(line.contains("[F10] Leave"));
     assert!(line.chars().count() <= 120);
 }
 
@@ -58,14 +58,14 @@ fn status_line_keeps_recovery_hints_at_narrow_widths() {
         38,
     );
 
-    assert_eq!(line, "[Alt] Menu  [F1/?] Help  [F10] Detach");
+    assert_eq!(line, "[Alt] Menu  [F1/?] Help  [F10] Leave");
     assert!(line.chars().count() <= 38);
 }
 
 #[test]
-fn status_line_degrades_to_help_and_detach_for_tiny_widths() {
+fn status_line_degrades_to_help_and_leave_for_tiny_widths() {
     let line = render_status_line(&StatusContext::default(), 24);
 
-    assert_eq!(line, "[F1] Help  [F10] Detach");
+    assert_eq!(line, "[F1] Help  [F10] Leave");
     assert!(line.chars().count() <= 24);
 }
