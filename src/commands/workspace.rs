@@ -74,6 +74,14 @@ impl<B: Backend> WorkspaceManager<B> {
         Ok(self.session_report()?.sessions)
     }
 
+    pub fn metadata_backend_sessions(&self) -> anyhow::Result<HashSet<String>> {
+        Ok(self
+            .metadata_entries()?
+            .into_iter()
+            .map(|entry| entry.metadata.backend_session)
+            .collect())
+    }
+
     pub fn create_workspace(
         &self,
         name: String,

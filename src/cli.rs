@@ -2579,18 +2579,31 @@ fn kill_other_workspaces(
         );
     }
 
+    let metadata_backend_sessions = manager.metadata_backend_sessions()?;
     let sessions = manager.sessions()?;
     let targets: Vec<_> = sessions
-        .into_iter()
+        .iter()
         .filter(|session| session.display_name != current)
+        .filter(|session| metadata_backend_sessions.contains(&session.backend_session))
         .filter(|session| {
             matches!(
                 session.state,
                 ReconciledState::Normal | ReconciledState::ExitedBackendSession
             )
         })
-        .map(|session| session.display_name)
+        .map(|session| session.display_name.clone())
         .collect();
+    let skipped_backend_only = sessions
+        .iter()
+        .filter(|session| session.display_name != current)
+        .filter(|session| !metadata_backend_sessions.contains(&session.backend_session))
+        .filter(|session| {
+            matches!(
+                session.state,
+                ReconciledState::ExitedBackendSession | ReconciledState::UnmanagedBackendSession
+            )
+        })
+        .count();
 
     let mut killed = Vec::new();
     for target in targets {
@@ -2610,6 +2623,17 @@ fn kill_other_workspaces(
     );
     for name in killed {
         println!("  {name}");
+    }
+    if skipped_backend_only > 0 {
+        println!(
+            "Skipped {} backend-only {} without NoMux metadata.",
+            skipped_backend_only,
+            if skipped_backend_only == 1 {
+                "session"
+            } else {
+                "sessions"
+            }
+        );
     }
     Ok(())
 }

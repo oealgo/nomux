@@ -60,6 +60,38 @@ Evidence:
   `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm` with
   `size=2`.
 
+## 2026-06-04 Workspace Manager Kill/Refresh Regression
+
+Result:
+
+- Overall: Pass for automated workspace-manager regression coverage.
+- Release impact: fixes `Kill all except current` when backend-only NoMux
+  sessions are visible before metadata-backed workspaces, and verifies the
+  interactive manager redraws after the bulk action.
+- Root cause: `kill-others` built targets from the full visible session report,
+  including backend-only `exited` rows with no NoMux metadata file. The
+  metadata-backed kill path then failed with `workspace <backend-id> not found`
+  before reaching real managed workspaces.
+
+Commands:
+
+```bash
+cargo test --test cli_smoke workspaces_ -- --nocapture
+cargo fmt --check
+cargo test
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
+```
+
+Evidence:
+
+- Added a direct regression where `nomux workspaces kill-others --current keep
+  --yes` skips backend-only rows and still kills metadata-backed workspace
+  `old`.
+- Added an interactive regression where `A`, `y` kills the other workspace and
+  the manager immediately redraws without showing `old  running`.
+- Backend-only rows are reported as skipped instead of aborting the whole bulk
+  action.
+
 ## 2026-06-03 Workspace Manager Pane
 
 Result:

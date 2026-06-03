@@ -2996,6 +2996,43 @@ fn workspaces_interactive_a_confirms_and_kills_other_workspaces() {
 }
 
 #[test]
+fn workspaces_interactive_a_refreshes_after_killing_other_workspaces() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_mutable_sessions(
+        "nomux-backend-only [Created 1s ago] (EXITED - attach to resurrect)\nnomux-keep\nnomux-old\n",
+    );
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut current = WorkspaceMetadata::new("keep".to_string(), None, "simple".to_string());
+    current.backend_session = "nomux-keep".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", current.id)), &current).unwrap();
+
+    let mut old = WorkspaceMetadata::new("old".to_string(), None, "simple".to_string());
+    old.backend_session = "nomux-old".to_string();
+    let old_path = metadata_dir.join(format!("{}.json", old.id));
+    write_metadata(&old_path, &old).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let assert = cmd
+        .args(["workspaces", "--interactive", "--current", "keep"])
+        .write_stdin("a\ny\nq\n")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+    let stdout = String::from_utf8_lossy(&assert.get_output().stdout);
+    assert!(stdout.contains("Killed 1 workspace"), "stdout:\n{stdout}");
+    let after_kill = stdout
+        .split("Killed 1 workspace")
+        .nth(1)
+        .expect("manager output after kill");
+    assert!(after_kill.contains("NoMux Workspaces"));
+    assert!(after_kill.contains("* [1] keep  running"));
+    assert!(!after_kill.contains("old  running"));
+    assert!(!old_path.exists());
+}
+
+#[test]
 fn workspaces_kill_others_keeps_current_and_removes_other_running_metadata() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-keep\nnomux-old\n"));
@@ -3027,6 +3064,44 @@ fn workspaces_kill_others_keeps_current_and_removes_other_running_metadata() {
     let log = std::fs::read_to_string(log_path).unwrap();
     assert!(log.contains("kill-session nomux-old"));
     assert!(!log.contains("kill-session nomux-keep"));
+}
+
+#[test]
+fn workspaces_kill_others_skips_backend_only_rows_and_kills_metadata_backed_workspaces() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(
+        "nomux-backend-only [Created 1s ago] (EXITED - attach to resurrect)\nnomux-keep\nnomux-old\n",
+    ));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut current = WorkspaceMetadata::new("keep".to_string(), None, "simple".to_string());
+    current.backend_session = "nomux-keep".to_string();
+    let current_path = metadata_dir.join(format!("{}.json", current.id));
+    write_metadata(&current_path, &current).unwrap();
+
+    let mut old = WorkspaceMetadata::new("old".to_string(), None, "simple".to_string());
+    old.backend_session = "nomux-old".to_string();
+    let old_path = metadata_dir.join(format!("{}.json", old.id));
+    write_metadata(&old_path, &old).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["workspaces", "kill-others", "--current", "keep", "--yes"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Killed 1 workspace"))
+        .stdout(contains("old"))
+        .stdout(contains("Skipped 1 backend-only session"));
+
+    assert!(current_path.exists());
+    assert!(!old_path.exists());
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("kill-session nomux-old"));
+    assert!(!log.contains("kill-session nomux-keep"));
+    assert!(!log.contains("kill-session nomux-backend-only"));
 }
 
 #[test]
@@ -3110,6 +3185,48 @@ fn fake_zellij_dir_with_log(list_sessions_output: Option<&str>) -> tempfile::Tem
         format!(
             "#!/bin/sh\nif [ -n \"$NOMUX_FAKE_ZELLIJ_LOG\" ]; then\n  printf '%s\\n' \"$*\" >> \"$NOMUX_FAKE_ZELLIJ_LOG\"\nfi\nif [ \"$1\" = \"--config\" ]; then\n  shift 2\nfi\nif [ \"$1\" = \"list-sessions\" ]; then\n  printf '%s' '{}'\n  exit 0\nfi\nif [ \"$1\" = \"action\" ] && [ \"$2\" = \"--help\" ]; then\n  printf '%s' \"$NOMUX_FAKE_ZELLIJ_ACTION_HELP\"\n  exit 0\nfi\nexit 0\n",
             output
+        ),
+    )
+    .unwrap();
+    make_executable(&binary);
+    dir
+}
+
+fn fake_zellij_dir_with_mutable_sessions(list_sessions_output: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("zellij");
+    let state = dir.path().join("sessions.txt");
+    let log = dir.path().join("zellij.log");
+    std::fs::write(&state, list_sessions_output).unwrap();
+    std::fs::write(
+        &binary,
+        format!(
+            r#"#!/bin/sh
+log={log}
+state={state}
+printf '%s\n' "$*" >> "$log"
+if [ "$1" = "--config" ]; then
+  shift 2
+fi
+if [ "$1" = "list-sessions" ]; then
+  /bin/cat "$state"
+  exit 0
+fi
+if [ "$1" = "kill-session" ]; then
+  target="$2"
+  tmp="${{state}}.tmp"
+  /usr/bin/awk -v target="$target" '$1 != target {{ print }}' "$state" > "$tmp"
+  /bin/mv "$tmp" "$state"
+  exit 0
+fi
+if [ "$1" = "action" ] && [ "$2" = "--help" ]; then
+  printf '%s' "$NOMUX_FAKE_ZELLIJ_ACTION_HELP"
+  exit 0
+fi
+exit 0
+"#,
+            log = log.display(),
+            state = state.display()
         ),
     )
     .unwrap();
