@@ -23,9 +23,9 @@ use nomux::{
     history::{append_history, read_history, CommandHistoryEntry},
     layouts::{
         builtin_layout, materialize_builtin_layout_with_context,
-        materialize_quick_layouts_with_surface, materialize_zellij_config_with_surface,
-        resolve_layout_reference_with_context, ActionSurface, BuiltinLayoutContext,
-        BUILTIN_LAYOUTS,
+        materialize_quick_layouts_with_surface, materialize_quick_layouts_with_surface_and_context,
+        materialize_zellij_config_with_surface, resolve_layout_reference_with_context,
+        ActionSurface, BuiltinLayoutContext, BUILTIN_LAYOUTS,
     },
     metadata::{ReconciledState, WorkspaceMetadata},
     paths::NomuxPaths,
@@ -1533,9 +1533,14 @@ fn run_action(
                 action_surface_for_config(paths, config)?,
             )?,
             "2x1" | "1x2" | "2x2" => {
-                let quick = materialize_quick_layouts_with_surface(
+                let context = BuiltinLayoutContext {
+                    workspace_name: metadata.display_name.clone(),
+                    mouse: config.ui.mouse.clone(),
+                };
+                let quick = materialize_quick_layouts_with_surface_and_context(
                     paths,
                     action_surface_for_config(paths, config)?,
+                    Some(&context),
                 )?;
                 match shape.as_str() {
                     "2x1" => quick.side_by_side,

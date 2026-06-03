@@ -517,12 +517,8 @@ impl NomuxAppShell {
             return false;
         };
 
-        let tab_strip_click = self.has_persistent_tab_strip() && line == 1;
-        let detail_row_click = if self.has_persistent_tab_strip() {
-            line == 2
-        } else {
-            line == 1 || line == 2
-        };
+        let tab_strip_click = line == 1;
+        let detail_row_click = line == 2;
         if tab_strip_click {
             let cols = if self.last_cols == 0 {
                 80
@@ -544,11 +540,7 @@ impl NomuxAppShell {
             } else {
                 self.last_cols
             };
-            let hotspots = if self.has_persistent_tab_strip() {
-                self.detail_status_hotspots(cols)
-            } else {
-                self.status_hotspots(cols)
-            };
+            let hotspots = self.detail_status_hotspots(cols);
             if let Some(hotspot) = hotspots
                 .into_iter()
                 .find(|hotspot| (hotspot.start..hotspot.end).contains(column))
@@ -1053,34 +1045,11 @@ impl NomuxAppShell {
         command
     }
 
-    fn has_persistent_tab_strip(&self) -> bool {
-        self.tabs.len() > 1
-    }
-
     fn idle_status_text(&self, cols: usize) -> String {
         if self.tabs.is_empty() {
-            fit_line(
-                &format!(
-                    "{}Tab: current | {}{} | + Tab Split > Split v Layout Menu Alt+M Leave F10",
-                    self.workspace_prefix(),
-                    self.pane_summary_text(),
-                    self.mode_suffix()
-                ),
-                cols,
-            )
-        } else if self.tabs.len() > 1 {
-            fit_line(&format!("Tabs: {}", self.tab_strip_text(cols)), cols)
+            fit_line("Tabs: [current]", cols)
         } else {
-            fit_line(
-                &format!(
-                    "{}Tab: {} | {}{} | + Tab Split > Split v Layout Menu Alt+M Leave F10",
-                    self.workspace_prefix(),
-                    self.tab_strip_text(cols),
-                    self.pane_summary_text(),
-                    self.mode_suffix()
-                ),
-                cols,
-            )
+            fit_line(&format!("Tabs: {}", self.tab_strip_text(cols)), cols)
         }
     }
 
@@ -1304,22 +1273,16 @@ impl NomuxAppShell {
     }
 
     fn styled_second_row_segments(&self, cols: usize) -> Vec<StyledSegment> {
-        if self.has_persistent_tab_strip() {
-            let mut segments = vec![StyledSegment::fill(1, cols)];
-            let text = self.idle_status_text(cols);
-            push_segment(&mut segments, 1, 1, &text, |segment| {
-                segment.accent = matches!(self.mode, Mode::HintOpen);
-            });
-            return truncate_segments(segments, cols);
-        }
-        self.styled_detail_row_segments(cols, 1)
+        let mut segments = vec![StyledSegment::fill(1, cols)];
+        let text = self.idle_status_text(cols);
+        push_segment(&mut segments, 1, 1, &text, |segment| {
+            segment.accent = true;
+        });
+        truncate_segments(segments, cols)
     }
 
     fn styled_third_row_segments(&self, cols: usize) -> Vec<StyledSegment> {
-        if self.has_persistent_tab_strip() {
-            return self.styled_detail_row_segments(cols, 2);
-        }
-        vec![StyledSegment::fill(2, cols)]
+        self.styled_detail_row_segments(cols, 2)
     }
 
     fn styled_detail_row_segments(&self, cols: usize, row: usize) -> Vec<StyledSegment> {
@@ -1357,9 +1320,7 @@ impl NomuxAppShell {
                 });
             }
             Mode::Idle | Mode::HintOpen => {
-                let text = if self.mode == Mode::Idle && !self.has_persistent_tab_strip() {
-                    self.idle_status_text(cols)
-                } else if self.mode == Mode::Idle {
+                let text = if self.mode == Mode::Idle {
                     self.detail_status_text(cols)
                 } else {
                     self.status.clone()
@@ -1929,7 +1890,7 @@ mod tests {
     }
 
     #[test]
-    fn idle_status_shows_tab_controls_workspace_pane_count_and_leave_when_single_tab() {
+    fn detail_status_shows_workspace_pane_count_and_actions_when_single_tab() {
         let plugin = NomuxAppShell {
             workspace_name: Some("client-api".to_string()),
             tabs: vec![AppTab {
@@ -1943,16 +1904,47 @@ mod tests {
             ..Default::default()
         };
 
-        let line = plugin.idle_status_text(100);
+        let tab_line = plugin.idle_status_text(100);
+        let detail_line = plugin.detail_status_text(100);
 
-        assert!(line.contains("client-api"));
-        assert!(line.contains("Tab: [1 shell]"));
-        assert!(line.contains("+ Tab"));
-        assert!(line.contains("Layout"));
-        assert!(line.contains("2 panes"));
-        assert!(line.contains("Menu Alt+M"));
-        assert!(line.contains("Leave F10"));
-        assert!(!line.contains("Tabs:"));
+        assert!(tab_line.contains("Tabs: [1 shell]"));
+        assert!(!tab_line.contains("client-api"));
+        assert!(!tab_line.contains("Split >"));
+        assert!(detail_line.contains("client-api"));
+        assert!(detail_line.contains("+ Tab"));
+        assert!(detail_line.contains("Layout"));
+        assert!(detail_line.contains("2 panes"));
+        assert!(detail_line.contains("Menu Alt+M"));
+        assert!(detail_line.contains("Leave F10"));
+    }
+
+    #[test]
+    fn single_tab_workspace_uses_dedicated_tab_row_and_action_status_row() {
+        let plugin = NomuxAppShell {
+            mode: Mode::Idle,
+            workspace_name: Some("client-api".to_string()),
+            tabs: vec![AppTab {
+                position: 0,
+                name: "shell".to_string(),
+                active: true,
+            }],
+            active_tab_position: Some(0),
+            pane_count: Some(2),
+            active_pane_title: Some("server".to_string()),
+            ..Default::default()
+        };
+
+        let second = segments_to_string(&plugin.styled_second_row_segments(120));
+        let third = segments_to_string(&plugin.styled_third_row_segments(120));
+
+        assert!(second.contains("Tabs: [1 shell]"));
+        assert!(!second.contains("Split >"));
+        assert!(!second.contains("Leave F10"));
+        assert!(third.contains("client-api"));
+        assert!(third.contains("2 panes: server"));
+        assert!(third.contains("+ Tab"));
+        assert!(third.contains("Split >"));
+        assert!(third.contains("Leave F10"));
     }
 
     #[test]
@@ -1963,11 +1955,13 @@ mod tests {
         };
 
         let line = plugin.idle_status_text(100);
+        let detail = plugin.detail_status_text(100);
 
-        assert!(line.contains("Tab: current"));
-        assert!(line.contains("+ Tab"));
-        assert!(line.contains("Layout"));
-        assert!(line.contains("Menu Alt+M"));
+        assert!(line.contains("Tabs: [current]"));
+        assert!(!line.contains("+ Tab"));
+        assert!(detail.contains("+ Tab"));
+        assert!(detail.contains("Layout"));
+        assert!(detail.contains("Menu Alt+M"));
     }
 
     #[test]
@@ -2078,7 +2072,7 @@ mod tests {
             ..Default::default()
         };
 
-        let line = plugin.idle_status_text(100);
+        let line = plugin.detail_status_text(100);
 
         assert!(line.contains("mode: Resize"));
     }
@@ -2156,7 +2150,7 @@ mod tests {
             ..Default::default()
         };
 
-        let segments = plugin.styled_second_row_segments(80);
+        let segments = plugin.styled_third_row_segments(80);
 
         assert!(segments.first().unwrap().fills_row);
         assert!(segments
@@ -2266,12 +2260,12 @@ mod tests {
             ..Default::default()
         };
 
-        let line = plugin.idle_status_text(100);
+        let line = plugin.detail_status_text(100);
 
         assert!(line.contains("Split >"));
         assert!(line.contains("Split v"));
 
-        let hotspots = plugin.status_hotspots(100);
+        let hotspots = plugin.detail_status_hotspots(100);
         assert!(hotspots
             .iter()
             .any(|hotspot| matches!(hotspot.action, HotspotAction::SplitRight)));
@@ -2289,7 +2283,7 @@ mod tests {
             ..Default::default()
         };
         let hotspot = plugin
-            .status_hotspots(100)
+            .detail_status_hotspots(100)
             .into_iter()
             .find(|hotspot| matches!(hotspot.action, HotspotAction::SplitRight))
             .expect("split right hotspot");
@@ -2640,7 +2634,7 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 5)));
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(2, 5)));
 
         assert_eq!(plugin.mode, Mode::SessionPicker);
         assert!(plugin.status.contains("Loading sessions"));

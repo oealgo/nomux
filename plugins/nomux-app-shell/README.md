@@ -47,14 +47,14 @@ zellij action start-or-reload-plugin file:plugins/nomux-app-shell/target/wasm32-
 
 Current integrated behavior:
 
-- renders a compact top app shell with menu, status/tabs, and detail rows,
+- renders a compact top app shell with a menu row, a dedicated tab row, and a
+  detail/action row,
 - shows `Session`, `Pane`, `Tabs`, `Layout`, `Commands`, and `Help` menus,
 - supports `Alt+M`, arrows, `Enter`, `Esc`, and left-click menu selection,
 - reads generated layout configuration such as `workspace_name`,
 - subscribes to live Zellij tab, pane, and mode state,
-- shows a workspace/pane/focus status row for one-tab workspaces,
-- shows a dedicated persistent tab strip row when more than one tab exists,
-- keeps multi-tab workspace/pane status and common actions on the detail row,
+- shows tabs on their own row for both one-tab and multi-tab workspaces,
+- keeps workspace/pane status and common actions on the detail row,
 - lets users click visible tabs, `+ Tab`, `Split >`, `Split v`, `Prev`,
   `Next`, and `Leave F10`,
 - exposes direct layout actions for `2 columns`, `2 rows`, `2x2 grid`, and

@@ -404,6 +404,14 @@ pub fn materialize_quick_layouts_with_surface(
     paths: &NomuxPaths,
     surface: ActionSurface,
 ) -> anyhow::Result<QuickLayoutPaths> {
+    materialize_quick_layouts_with_surface_and_context(paths, surface, None)
+}
+
+pub fn materialize_quick_layouts_with_surface_and_context(
+    paths: &NomuxPaths,
+    surface: ActionSurface,
+    context: Option<&BuiltinLayoutContext>,
+) -> anyhow::Result<QuickLayoutPaths> {
     let layout_dir = paths.home_dir.join("layouts");
     std::fs::create_dir_all(&layout_dir)?;
 
@@ -411,9 +419,12 @@ pub fn materialize_quick_layouts_with_surface(
     let stacked = layout_dir.join("quick-1x2.kdl");
     let grid = layout_dir.join("quick-2x2.kdl");
 
-    std::fs::write(&side_by_side, quick_layout(QUICK_2X1_LAYOUT, &surface))?;
-    std::fs::write(&stacked, quick_layout(QUICK_1X2_LAYOUT, &surface))?;
-    std::fs::write(&grid, quick_layout(QUICK_2X2_LAYOUT, &surface))?;
+    std::fs::write(
+        &side_by_side,
+        quick_layout(QUICK_2X1_LAYOUT, &surface, context),
+    )?;
+    std::fs::write(&stacked, quick_layout(QUICK_1X2_LAYOUT, &surface, context))?;
+    std::fs::write(&grid, quick_layout(QUICK_2X2_LAYOUT, &surface, context))?;
 
     Ok(QuickLayoutPaths {
         side_by_side,
@@ -605,12 +616,16 @@ fn zellij_mouse_value(mouse: MouseMode) -> &'static str {
     }
 }
 
-fn quick_layout(template: &str, surface: &ActionSurface) -> String {
+fn quick_layout(
+    template: &str,
+    surface: &ActionSurface,
+    context: Option<&BuiltinLayoutContext>,
+) -> String {
     let contents = match surface {
         ActionSurface::Disabled => strip_action_bar_pane(template),
         ActionSurface::Fallback => template.to_string(),
         ActionSurface::Plugin { wasm_path } => {
-            replace_action_bar_pane_with_top_plugin(template, wasm_path, 3, None)
+            replace_action_bar_pane_with_top_plugin(template, wasm_path, 3, context)
         }
     };
     contents.replace("__NOMUX_ACTION_BAR__", QUICK_ACTION_BAR)

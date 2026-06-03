@@ -1701,6 +1701,7 @@ fn layout_action_applies_quick_layout_to_active_tab() {
         "plugin location=\"file:{}\"",
         plugin_path.display()
     )));
+    assert!(quick_layout.contains("workspace_name \"running\""));
     assert!(!quick_layout.contains("nomux action bar --watch"));
 }
 
