@@ -1772,19 +1772,26 @@ fn dispatch_detach() {}
 
 #[cfg(not(test))]
 fn dispatch_split(pane_id: u32, direction: &'static str) {
+    focus_pane_with_id(PaneId::Terminal(pane_id), false, false);
     let mut context = BTreeMap::new();
     context.insert("nomux".to_string(), format!("split-{direction}"));
-    let command = split_bridge_command(pane_id, direction);
-    run_command(&["sh", "-lc", &command], context);
+    let command = split_new_pane_command(direction);
+    let args: Vec<&str> = command.iter().map(String::as_str).collect();
+    run_command(&args, context);
 }
 
 #[cfg(test)]
 fn dispatch_split(_pane_id: u32, _direction: &'static str) {}
 
-fn split_bridge_command(pane_id: u32, direction: &'static str) -> String {
-    format!(
-        "zellij action focus-pane-id terminal_{pane_id} && zellij action new-pane --near-current-pane --direction {direction}"
-    )
+fn split_new_pane_command(direction: &'static str) -> Vec<String> {
+    vec![
+        "zellij".to_string(),
+        "action".to_string(),
+        "new-pane".to_string(),
+        "--near-current-pane".to_string(),
+        "--direction".to_string(),
+        direction.to_string(),
+    ]
 }
 
 #[cfg(not(test))]
@@ -2479,10 +2486,17 @@ mod tests {
     }
 
     #[test]
-    fn split_bridge_command_splits_even_if_terminal_is_already_focused() {
+    fn split_new_pane_command_uses_near_current_pane_without_shell_bridge() {
         assert_eq!(
-            split_bridge_command(2, "right"),
-            "zellij action focus-pane-id terminal_2 && zellij action new-pane --near-current-pane --direction right"
+            split_new_pane_command("right"),
+            vec![
+                "zellij".to_string(),
+                "action".to_string(),
+                "new-pane".to_string(),
+                "--near-current-pane".to_string(),
+                "--direction".to_string(),
+                "right".to_string(),
+            ]
         );
     }
 

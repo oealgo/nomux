@@ -2484,3 +2484,43 @@ Verifier follow-up:
 - Re-ran the bounded placement probe after the final reinstall:
   `NOMUX_PLUGIN_LAYOUT_PROBE_TIMEOUT=3 scripts/manual/plugin_layout_probe.sh --session codex-app-shell-ux-final2-1780446073`:
   Pass; completed and cleaned up.
+
+## 2026-06-04 Plugin Split Placement Regression Check
+
+Issue reproduced from an attached Zellij client after a prior smoke test only
+covered the external CLI path. The app-shell plugin was dispatching split
+through a shell bridge, which could leave the app-shell/plugin area as the
+effective split target and create tiny panes near the top of the screen.
+
+Commands and checks:
+
+```bash
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml split_new_pane_command_uses_near_current_pane_without_shell_bridge -- --nocapture
+cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release
+install -m 644 plugins/nomux-app-shell/target/wasm32-wasip1/release/nomux_app_shell.wasm /home/os/.local/share/nomux/plugins/nomux_app_shell.wasm
+sha256sum /home/os/.local/share/nomux/plugins/nomux_app_shell.wasm
+NOMUX_HOME=/home/os/.cache/nomux-plugin-split-live-1780528939 nomux new codex-live-plugin-split-1780528939
+zellij --session nomux-d869ed76-7b16-4c78-9965-93d315a7e349 action list-panes --json --geometry --state --tab --all
+```
+
+Result:
+
+- Regression unit test: Pass.
+- Installed app-shell plugin hash:
+  `f04512ef7c48aadf3069ab18a10af85e22c9c69a043eea4b783707711785755d`.
+- Trusted attached session under `/home/os/.cache/...` rendered the real
+  app-shell rows; a `/tmp` copy was rejected by Zellij permissions and was not
+  counted as valid.
+- Mouse/plugin `Split >` path produced two terminal panes below the two-row
+  app shell, not top-row strips:
+  - app-shell plugin: `pane_y=0`, `pane_rows=2`
+  - left terminal: `pane_x=0`, `pane_y=2`, `pane_columns=40`,
+    `pane_rows=22`
+  - right terminal: `pane_x=40`, `pane_y=2`, `pane_columns=40`,
+    `pane_rows=22`
+
+Observed UX caveat:
+
+- In the scripted mouse test, the first click into the app-shell row focused
+  the plugin, and the second click activated the hotspot. Once activated, split
+  placement was correct.
