@@ -17,7 +17,7 @@ use nomux::{
         render::{render_action_bar, render_action_bar_with_context, ActionBarContext, GlyphMode},
         session_picker::{
             parse_lobby_choice, LobbyChoice, SessionPickerAction, SessionPickerFooterMode,
-            SessionPickerRow, SessionPickerTable,
+            SessionPickerRow, SessionPickerState, SessionPickerTable,
         },
     },
     history::{append_history, read_history, CommandHistoryEntry},
@@ -63,6 +63,12 @@ pub enum Command {
     Sessions {
         #[arg(long)]
         json: bool,
+    },
+    Workspaces {
+        #[arg(long, global = true)]
+        current: Option<String>,
+        #[command(subcommand)]
+        command: Option<WorkspaceCommand>,
     },
     Start {
         template: String,
@@ -178,6 +184,27 @@ pub enum ActionCommand {
         plugin_release: bool,
     },
     Help,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum WorkspaceCommand {
+    Switch {
+        workspace: String,
+    },
+    New,
+    Kill {
+        workspace: String,
+        #[arg(long)]
+        yes: bool,
+    },
+    KillOthers {
+        #[arg(long)]
+        yes: bool,
+    },
+    CleanupStale {
+        #[arg(long)]
+        yes: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -352,6 +379,16 @@ pub fn run(cli: Cli) -> Result<()> {
             }
             Ok(())
         }
+        Some(Command::Workspaces { current, command }) => run_workspaces(
+            &paths,
+            config
+                .as_ref()
+                .expect("config is loaded for workspace commands"),
+            &manager,
+            &backend,
+            current.as_deref(),
+            command,
+        ),
         Some(Command::Start { template, detach }) => {
             let default_layout = config
                 .as_ref()
@@ -530,7 +567,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  F9 Layouts        nomux action layouts");
             println!("  Apply Layout      nomux action layout 2x1|1x2|2x2");
             println!("  F10 Leave Running Return later with: nomux");
-            println!("  Switch Workspace  nomux");
+            println!("  Workspaces        nomux workspaces");
             println!("  Attach by name    nomux attach <name>");
             println!("  New Tab           nomux action new-tab");
             println!("  Next Tab          nomux action next-tab");
@@ -2261,6 +2298,329 @@ fn print_start_screen() {
     println!("Inspect:");
     println!("  nomux sessions");
     println!("  nomux doctor");
+}
+
+fn run_workspaces(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    current: Option<&str>,
+    command: Option<WorkspaceCommand>,
+) -> Result<()> {
+    match command {
+        Some(WorkspaceCommand::Switch { workspace }) => {
+            switch_workspace_from_manager(manager, backend, &workspace)
+        }
+        Some(WorkspaceCommand::New) => {
+            let name = manager.available_workspace_name(&default_workspace_name())?;
+            let layout = config.workspace.default_layout.clone();
+            let layout = resolve_layout_reference_with_context(
+                paths,
+                &layout,
+                Some(BuiltinLayoutContext {
+                    workspace_name: name.clone(),
+                    mouse: config.ui.mouse.clone(),
+                }),
+                action_surface_for_config(paths, config)?,
+            )?;
+            let metadata = manager.create_workspace_with_action_bar(
+                name,
+                layout,
+                true,
+                config.ui.show_action_bar,
+            )?;
+            println!("Created workspace {}", metadata.display_name);
+            println!(
+                "Switch with: nomux workspaces switch {}",
+                quote_command_arg(&metadata.display_name)
+            );
+            Ok(())
+        }
+        Some(WorkspaceCommand::Kill { workspace, yes }) => {
+            let metadata = manager.kill_workspace(&workspace, yes)?;
+            println!("Killed workspace {}", metadata.display_name);
+            Ok(())
+        }
+        Some(WorkspaceCommand::KillOthers { yes }) => kill_other_workspaces(manager, current, yes),
+        Some(WorkspaceCommand::CleanupStale { yes }) => cleanup_stale_workspaces(manager, yes),
+        None if std::io::stdin().is_terminal() => {
+            run_workspaces_interactive(paths, config, manager, backend, current)
+        }
+        None => print_workspaces_manager(manager, current),
+    }
+}
+
+fn run_workspaces_interactive(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    current: Option<&str>,
+) -> Result<()> {
+    loop {
+        let rows = print_workspaces_manager_rows(manager, current)?;
+        print!("Choice: ");
+        std::io::stdout().flush()?;
+
+        let mut input = String::new();
+        if std::io::stdin().read_line(&mut input)? == 0 {
+            return Ok(());
+        }
+        let input = input.trim();
+        if matches!(input.to_ascii_lowercase().as_str(), "q" | "quit" | "esc") {
+            return Ok(());
+        }
+        if input.eq_ignore_ascii_case("r") {
+            continue;
+        }
+        if input.eq_ignore_ascii_case("n") {
+            run_workspaces(
+                paths,
+                config,
+                manager,
+                backend,
+                current,
+                Some(WorkspaceCommand::New),
+            )?;
+            continue;
+        }
+        if input.eq_ignore_ascii_case("a") {
+            println!(
+                "Confirm with: nomux workspaces kill-others --current {} --yes",
+                current
+                    .map(quote_command_arg)
+                    .unwrap_or_else(|| "<name>".to_string())
+            );
+            continue;
+        }
+        if input.eq_ignore_ascii_case("c") {
+            println!("Confirm with: nomux workspaces cleanup-stale --yes");
+            continue;
+        }
+        if input.eq_ignore_ascii_case("k") || input.to_ascii_lowercase().starts_with("k ") {
+            let selected = input
+                .split_whitespace()
+                .nth(1)
+                .and_then(|value| value.parse::<usize>().ok())
+                .and_then(|number| rows.get(number.saturating_sub(1)))
+                .or_else(|| rows.first());
+            let Some(row) = selected else {
+                eprintln!("No workspace selected.");
+                continue;
+            };
+            if current == Some(row.name.as_str()) {
+                println!(
+                    "Confirm killing current workspace with: nomux workspaces kill {} --yes",
+                    quote_command_arg(&row.name)
+                );
+            } else if matches!(
+                row.state,
+                SessionPickerState::Running | SessionPickerState::Exited
+            ) {
+                println!(
+                    "Confirm with: nomux workspaces kill {} --yes",
+                    quote_command_arg(&row.name)
+                );
+            } else if row.state == SessionPickerState::Stale {
+                println!("Stale row; use: nomux workspaces cleanup-stale --yes");
+            } else {
+                println!("Unmanaged row; inspect backend before killing.");
+            }
+            continue;
+        }
+
+        let selected = if input.is_empty() {
+            rows.first()
+        } else if let Ok(number) = input.parse::<usize>() {
+            rows.get(number.saturating_sub(1))
+        } else {
+            None
+        };
+        let Some(row) = selected else {
+            eprintln!("Choose Enter, a number, n, a, c, r, or q.");
+            continue;
+        };
+        match &row.primary_action {
+            SessionPickerAction::Attach { .. } | SessionPickerAction::Resurrect { .. } => {
+                switch_workspace_from_manager(manager, backend, &row.name)?;
+                return Ok(());
+            }
+            SessionPickerAction::Cleanup { .. } => {
+                println!("Confirm cleanup with: nomux workspaces cleanup-stale --yes");
+            }
+            SessionPickerAction::InspectBackend { command } => println!("Run: {command}"),
+        }
+    }
+}
+
+fn print_workspaces_manager(
+    manager: &WorkspaceManager<ZellijBackend>,
+    current: Option<&str>,
+) -> Result<()> {
+    print_workspaces_manager_rows(manager, current)?;
+    Ok(())
+}
+
+fn print_workspaces_manager_rows(
+    manager: &WorkspaceManager<ZellijBackend>,
+    current: Option<&str>,
+) -> Result<Vec<SessionPickerRow>> {
+    let report = manager.session_report()?;
+    print_backend_warning(report.backend_warning.as_deref());
+    let table = SessionPickerTable::from_summaries(report.sessions);
+
+    println!("NoMux Workspaces");
+    println!("current: {}", current.unwrap_or("unknown"));
+    if table.rows.is_empty() {
+        println!();
+        println!("No workspaces found.");
+    }
+
+    for (index, row) in table.rows.iter().enumerate() {
+        let marker = if current == Some(row.name.as_str()) {
+            "*"
+        } else {
+            " "
+        };
+        let pane_summary = row.pane_summary.as_deref().unwrap_or("unknown");
+        println!(
+            "{marker} [{}] {}  {}  {}  {}",
+            index + 1,
+            row.name,
+            row.state_label,
+            row.panes,
+            pane_summary
+        );
+        if let Some(project_path) = &row.project_path {
+            println!("      Project: {project_path}");
+        }
+        match &row.primary_action {
+            SessionPickerAction::Attach { command }
+            | SessionPickerAction::Resurrect { command }
+            | SessionPickerAction::Cleanup { command }
+            | SessionPickerAction::InspectBackend { command } => {
+                println!("      Action: {command}");
+            }
+        }
+    }
+
+    println!();
+    println!("[Enter/number] Switch   [N] New   [K or K 2] Kill selected   [A] Kill all except current   [C] Cleanup stale   [R] Refresh   [Q] Close");
+    if let Some(current) = current {
+        println!(
+            "Kill all except current: nomux workspaces kill-others --current {} --yes",
+            quote_command_arg(current)
+        );
+    } else {
+        println!("Kill all except current requires: nomux workspaces --current <name>");
+    }
+    println!("Cleanup stale: nomux workspaces cleanup-stale --yes");
+
+    Ok(table.rows)
+}
+
+fn switch_workspace_from_manager(
+    manager: &WorkspaceManager<ZellijBackend>,
+    backend: &ZellijBackend,
+    workspace: &str,
+) -> Result<()> {
+    let metadata = manager.attachable_workspace(Some(workspace))?;
+    if std::env::var_os("ZELLIJ").is_some() {
+        backend.switch_session(&metadata.backend_session)?;
+        println!("Switched to workspace {}", metadata.display_name);
+    } else {
+        manager.attach_workspace(Some(&metadata.display_name))?;
+        println!("Attached workspace {}", metadata.display_name);
+    }
+    Ok(())
+}
+
+fn kill_other_workspaces(
+    manager: &WorkspaceManager<ZellijBackend>,
+    current: Option<&str>,
+    confirmed: bool,
+) -> Result<()> {
+    let Some(current) = current else {
+        bail!("kill-others requires --current <workspace>");
+    };
+    if !confirmed {
+        bail!(
+            "refusing to kill other workspaces\nThis will terminate running commands outside {current}.\nConfirm with: nomux workspaces kill-others --current {} --yes",
+            quote_command_arg(current)
+        );
+    }
+
+    let sessions = manager.sessions()?;
+    let targets: Vec<_> = sessions
+        .into_iter()
+        .filter(|session| session.display_name != current)
+        .filter(|session| {
+            matches!(
+                session.state,
+                ReconciledState::Normal | ReconciledState::ExitedBackendSession
+            )
+        })
+        .map(|session| session.display_name)
+        .collect();
+
+    let mut killed = Vec::new();
+    for target in targets {
+        let metadata = manager.kill_workspace(&target, true)?;
+        killed.push(metadata.display_name);
+    }
+
+    println!(
+        "Killed {} {}{}",
+        killed.len(),
+        if killed.len() == 1 {
+            "workspace"
+        } else {
+            "workspaces"
+        },
+        if killed.is_empty() { "." } else { ":" }
+    );
+    for name in killed {
+        println!("  {name}");
+    }
+    Ok(())
+}
+
+fn cleanup_stale_workspaces(
+    manager: &WorkspaceManager<ZellijBackend>,
+    confirmed: bool,
+) -> Result<()> {
+    if !confirmed {
+        bail!("refusing to clean up stale workspaces\nConfirm with: nomux workspaces cleanup-stale --yes");
+    }
+
+    let sessions = manager.sessions()?;
+    let targets: Vec<_> = sessions
+        .into_iter()
+        .filter(|session| session.state == ReconciledState::StaleMetadata)
+        .map(|session| session.display_name)
+        .collect();
+
+    let mut cleaned = Vec::new();
+    for target in targets {
+        let metadata = manager.cleanup_stale_workspace(&target, true)?;
+        cleaned.push(metadata.display_name);
+    }
+
+    println!(
+        "Cleaned up {} stale {}{}",
+        cleaned.len(),
+        if cleaned.len() == 1 {
+            "workspace"
+        } else {
+            "workspaces"
+        },
+        if cleaned.is_empty() { "." } else { ":" }
+    );
+    for name in cleaned {
+        println!("  {name}");
+    }
+    Ok(())
 }
 
 fn run_lobby(

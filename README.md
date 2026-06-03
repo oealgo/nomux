@@ -99,6 +99,7 @@ nomux
 nomux new dev
 nomux attach dev
 nomux sessions
+nomux workspaces
 ```
 
 First run shows the basic flow directly:
@@ -170,6 +171,29 @@ because current Zellij releases do not expose detach through `zellij action`; pr
 NoMux stores one JSON metadata file per workspace. The workspace name is the
 friendly name shown by `nomux sessions`; the backend session uses a stable
 `nomux-<uuid>` name.
+
+For day-to-day workspace management, use:
+
+```bash
+nomux workspaces
+```
+
+It shows running, recent/exited, stale, and unmanaged workspaces in one manager
+view. The current workspace is marked when NoMux knows it. From that view users
+can switch, create a new workspace, see exact kill/cleanup commands, refresh the
+list, clean stale metadata, or close every other running/exited NoMux
+workspace:
+
+```bash
+nomux workspaces kill-others --current <workspace> --yes
+nomux workspaces cleanup-stale --yes
+nomux workspaces kill <workspace> --yes
+nomux workspaces switch <workspace>
+```
+
+Inside the app-shell plugin, `Session -> Workspaces...` opens this manager in a
+large floating terminal pane so it can show many workspaces instead of
+squeezing them into the two-line top menu.
 
 States shown by `nomux sessions`:
 
@@ -497,6 +521,12 @@ configured mouse mode, but it cannot detect live per-client mouse capture from a
 detached CLI command. Static NoMux fallback labels are not clickable; the
 app-shell plugin is the clickable path when its WASM artifact is installed.
 Without that artifact, NoMux automatically keeps the compact fallback UI.
+
+When the app-shell plugin is installed, the `Session` menu exposes
+`Workspaces...`, `New workspace`, `Leave running`, and confirmed
+`Kill workspace` actions. `Workspaces...` opens the full `nomux workspaces`
+manager in a large pane for switching, bulk cleanup, and closing other
+workspaces.
 
 Copy and scrollback stay with the terminal emulator. If a full-screen pane
 program captures keys, use the terminal emulator's copy mode or scrollback, and

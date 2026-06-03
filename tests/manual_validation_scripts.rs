@@ -574,10 +574,10 @@ fn app_shell_plugin_readme_documents_dispatch_matrix() {
     assert!(readme.contains("[Close pane]"));
     assert!(readme.contains("Session -> Leave running"));
     assert!(readme.contains("Left workspace running"));
-    assert!(readme.contains("Session -> Switch workspace"));
+    assert!(readme.contains("Session -> Workspaces..."));
     assert!(readme.contains("Session -> New workspace"));
-    assert!(readme.contains("nomux sessions --json"));
-    assert!(readme.contains("direct Zellij session switching"));
+    assert!(readme.contains("nomux workspaces"));
+    assert!(readme.contains("floating pane"));
     assert!(readme.contains("User-defined commands"));
     assert!(readme.contains("nomux action menu --json --plugin-release"));
     assert!(readme.contains("config `confirm = true` requires Enter confirmation"));
@@ -590,8 +590,10 @@ fn plugin_mouse_probe_checklist_names_required_human_observations() {
     let checklist = fs::read_to_string("scripts/manual/plugin_mouse_probe.md").unwrap();
 
     assert!(checklist.contains("click `Help` selects the Help menu"));
-    assert!(checklist.contains("click `Session -> Attach / switch sessions` loads session rows"));
-    assert!(checklist.contains("session picker arrows move between rows"));
+    assert!(
+        checklist.contains("click `Session -> Workspaces...` opens a large workspace-manager pane")
+    );
+    assert!(checklist.contains("kill all except current"));
     assert!(checklist.contains("click `Pane` shows New, Split, Focus, Zoom, and Close operations"));
     assert!(checklist.contains("click `Pane -> Close pane` asks for confirmation"));
     assert!(checklist.contains("click `Commands -> Command palette` loads configured command"));

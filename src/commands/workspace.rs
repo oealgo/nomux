@@ -151,6 +151,13 @@ impl<B: Backend> WorkspaceManager<B> {
         self.select_running_workspace(selector)
     }
 
+    pub fn attachable_workspace(
+        &self,
+        selector: Option<&str>,
+    ) -> anyhow::Result<WorkspaceMetadata> {
+        self.select_attachable_workspace(selector)
+    }
+
     pub fn kill_workspace(
         &self,
         selector: &str,

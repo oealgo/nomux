@@ -109,9 +109,9 @@ fn session_menu() -> MenuCategory {
         shortcut: Some(ShortcutHint::new("Alt+S")),
         items: vec![
             item(
-                "Switch Workspace...",
+                "Workspaces...",
                 None,
-                Some("sessions"),
+                Some("workspaces"),
                 Some(MenuAction::SessionLobby),
             ),
             item("New Workspace...", None, Some("new workspace"), None),

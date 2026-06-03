@@ -60,17 +60,18 @@ Current integrated behavior:
 - exposes direct layout actions for `2 columns`, `2 rows`, `2x2 grid`, and
   `Reset`; these apply exact tab shapes, while `Split >` and `Split v` add
   panes without replacing the current shape,
-- uses "Switch workspace" and "Leave running" language for session actions,
-- shows a compact running/recent workspace picker with `Switch`, `New`,
-  `Refresh`, `Prev`, and `Next` controls,
+- uses `Workspaces...` and `Leave running` language for session actions,
+- opens the full `nomux workspaces` manager in a large floating terminal pane
+  so many running/recent/stale workspaces can be inspected and managed,
 - exposes a confirmed `Kill workspace` action for stopping and exiting the
   current workspace,
 - renders clickable close-pane and close-tab confirmation buttons,
 - directly dispatches proven/simple Zellij actions such as detach, focus next,
   zoom, and tab navigation, and uses targeted command bridges where the action
   must preserve the app shell or a specific terminal-pane target,
-- loads a Session picker from `nomux sessions --json` and switches to running
-  or exited backend sessions,
+- keeps a compact Session picker implementation available internally, but the
+  default Session menu opens the larger workspace manager because it scales
+  better for many workspaces,
 - loads a Commands picker from `nomux action menu --json --plugin-release`,
   opens configured commands in a new command pane, and inserts saved prompt
   text through stdin,
@@ -124,7 +125,7 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Tabs -> Close Tab... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close tab]` | Close tab dispatched |
 | Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action --workspace <current> layout <shape>` bridge using the configured app-shell surface; applies an exact active-tab shape instead of retaining extra terminals | RunCommands | none | Layout changed or actionable failure |
 | Session -> Leave running | direct Zellij plugin API | ChangeApplicationState | none | Left workspace running |
-| Session -> Switch workspace | plugin runs `nomux sessions --json`, renders rows, and uses direct Zellij session switching for running/exited rows | RunCommands + ChangeApplicationState | stale cleanup is shown as a command hint | Could not load sessions |
+| Session -> Workspaces... | opens a floating pane with `zellij action new-pane --floating -- nomux workspaces --current <workspace>` | RunCommands | if the current workspace is unknown, the manager opens without the `--current` marker | Opening workspace manager |
 | Session -> Kill workspace... | narrow `nomux kill <current-workspace> --yes` bridge | RunCommands | `[Cancel]` or `[Kill workspace]` | Kills and exits the current workspace, or reports an actionable failure |
 | Session -> New workspace | narrow `nomux new --detach` bridge; unnamed CLI creation picks a unique default such as `project-2` when `project` already exists | RunCommands | none | Could not create workspace |
 | Help -> Help | internal plugin panel | none | none | Help unavailable |

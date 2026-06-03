@@ -19,6 +19,38 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 - Release impact: none / blocks MVP / narrows supported scope
 - Follow-up: issue, commit, or explicit no-action decision
 
+## 2026-06-03 Workspace Manager Pane
+
+Result:
+
+- Overall: Pass for automated CLI manager behavior and plugin dispatch tests.
+- Release impact: replaces the cramped in-plugin Session picker as the default
+  session-management path. `Session -> Workspaces...` now opens a large
+  floating pane running `nomux workspaces`.
+- Remaining: live attached validation should confirm the floating pane size,
+  focus return, mouse clicks, close behavior, and switch-session behavior in the
+  user's terminal.
+
+Commands:
+
+```bash
+cargo test --test cli_smoke workspaces_ -- --nocapture
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml
+```
+
+Evidence:
+
+- `nomux workspaces --current <name>` renders running/recent/stale/unmanaged
+  rows with the current workspace marked and visible actions for switch, new,
+  kill selected, kill all except current, cleanup stale, refresh, and close.
+- `nomux workspaces kill-others --current <name> --yes` kills only
+  running/exited NoMux workspaces other than the current one.
+- `nomux workspaces cleanup-stale --yes` removes stale metadata without
+  touching running workspaces.
+- The app-shell Session menu opens `zellij action new-pane --floating -- nomux
+  workspaces --current <workspace>` instead of squeezing workspace management
+  into the top plugin rows.
+
 ## 2026-06-02 Phase 3.5A Static Bar Polish
 
 Result:

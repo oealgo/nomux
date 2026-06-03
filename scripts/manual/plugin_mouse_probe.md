@@ -43,10 +43,10 @@ Record each item as Pass, Fail, or Blocked with terminal name and dimensions:
 - `scripts/manual/plugin_runtime_probe.sh --dry-run` prints the expected
   artifact path and exact `start-or-reload-plugin` command,
 - click `Help` selects the Help menu and updates the status row,
-- click `Session -> Attach / switch sessions` loads session rows from
-  `nomux sessions --json`,
-- session picker arrows move between rows and Enter switches/attaches to a
-  running or exited session,
+- click `Session -> Workspaces...` opens a large workspace-manager pane running
+  `nomux workspaces`,
+- the workspace manager shows running/recent/stale rows, marks the current
+  workspace when known, and exposes switch, new, kill selected, kill all except current, cleanup stale, refresh, and close actions,
 - stale session rows stay visible and show a cleanup recovery command instead
   of running destructive cleanup without confirmation,
 - click `Pane` shows New, Split, Focus, Zoom, and Close operations,

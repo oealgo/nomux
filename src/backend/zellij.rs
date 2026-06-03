@@ -56,6 +56,17 @@ impl ZellijBackend {
         Ok(())
     }
 
+    pub fn switch_session(&self, backend_session: &str) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "switch-session", backend_session])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action switch-session exited with {status}");
+        }
+        Ok(())
+    }
+
     pub fn detach_current_client(&self, _session: &str) -> anyhow::Result<()> {
         anyhow::bail!("current Zellij releases do not expose a detach subcommand under `zellij action`; use the generated F10 keybinding inside a NoMux session")
     }

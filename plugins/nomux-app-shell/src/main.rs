@@ -216,7 +216,7 @@ impl Category {
         match self {
             Self::Session => &[
                 MenuItem {
-                    label: "Switch workspace",
+                    label: "Workspaces...",
                     key: "",
                     action: MenuAction::AttachSwitchHint,
                 },
@@ -810,12 +810,12 @@ impl NomuxAppShell {
 
     fn execute(&mut self, action: MenuAction) {
         match action {
-            MenuAction::AttachSwitchHint => self.load_sessions(),
+            MenuAction::AttachSwitchHint => self.open_workspace_manager(),
             MenuAction::NewWorkspace => {
                 let mut context = BTreeMap::new();
                 context.insert("nomux".to_string(), "new-workspace".to_string());
                 dispatch_run_command(&["nomux", "new", "--detach"], context);
-                self.hint("Starting a new workspace. Use Switch workspace when it appears.");
+                self.hint("Starting a new workspace. Use Workspaces... when it appears.");
             }
             MenuAction::Detach => {
                 dispatch_detach();
@@ -903,6 +903,38 @@ impl NomuxAppShell {
         let mut context = BTreeMap::new();
         context.insert("nomux".to_string(), "sessions".to_string());
         dispatch_run_command(&["nomux", "sessions", "--json"], context);
+    }
+
+    fn open_workspace_manager(&mut self) {
+        let mut command = vec![
+            "zellij".to_string(),
+            "action".to_string(),
+            "new-pane".to_string(),
+            "--floating".to_string(),
+            "--width".to_string(),
+            "90%".to_string(),
+            "--height".to_string(),
+            "80%".to_string(),
+            "--name".to_string(),
+            "NoMux Workspaces".to_string(),
+            "--".to_string(),
+            "nomux".to_string(),
+            "workspaces".to_string(),
+        ];
+        if let Some(workspace) = &self.workspace_name {
+            command.push("--current".to_string());
+            command.push(workspace.clone());
+        }
+
+        let mut context = BTreeMap::new();
+        context.insert("nomux".to_string(), "workspace-manager".to_string());
+        dispatch_run_command_owned(&command, context);
+        self.mode = Mode::HintOpen;
+        if let Some(workspace) = &self.workspace_name {
+            self.status = format!("Opening workspace manager for {workspace}.");
+        } else {
+            self.status = "Opening workspace manager.".to_string();
+        }
     }
 
     fn request_tab_refresh(&mut self) {
@@ -2381,7 +2413,7 @@ mod tests {
         assert!(segments.first().unwrap().fills_row);
         assert!(segments
             .iter()
-            .any(|segment| segment.text.contains("Switch workspace")));
+            .any(|segment| segment.text.contains("Workspaces...")));
         assert!(segments.iter().any(|segment| segment.text.contains("F10") && segment.dim));
     }
 
@@ -2654,7 +2686,7 @@ mod tests {
 
         let line = plugin.items_line();
 
-        assert!(line.contains("Switch workspace"));
+        assert!(line.contains("Workspaces..."));
         assert!(line.contains("New workspace"));
         assert!(line.contains("Leave running F10"));
         assert!(line.contains("Kill workspace"));
@@ -2704,7 +2736,7 @@ mod tests {
 
         assert_eq!(plugin.mode, Mode::HintOpen);
         assert!(plugin.status.contains("Starting a new workspace"));
-        assert!(plugin.status.contains("Switch workspace"));
+        assert!(plugin.status.contains("Workspaces..."));
     }
 
     #[test]
@@ -2944,31 +2976,34 @@ mod tests {
     }
 
     #[test]
-    fn menu_item_click_starts_session_picker_loading() {
+    fn menu_item_click_opens_workspace_manager_pane() {
         let mut plugin = NomuxAppShell {
             mode: Mode::MenuOpen,
             category: 0,
+            workspace_name: Some("os".to_string()),
             ..Default::default()
         };
 
         assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 5)));
 
-        assert_eq!(plugin.mode, Mode::SessionPicker);
-        assert!(plugin.status.contains("Loading sessions"));
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert!(plugin.status.contains("Opening workspace manager"));
+        assert!(plugin.status.contains("os"));
     }
 
     #[test]
-    fn one_based_menu_item_click_starts_session_picker_loading() {
+    fn one_based_menu_item_click_opens_workspace_manager_pane() {
         let mut plugin = NomuxAppShell {
             mode: Mode::MenuOpen,
             category: 0,
+            workspace_name: Some("os".to_string()),
             ..Default::default()
         };
 
         assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 5)));
 
-        assert_eq!(plugin.mode, Mode::SessionPicker);
-        assert!(plugin.status.contains("Loading sessions"));
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert!(plugin.status.contains("Opening workspace manager"));
     }
 
     #[test]

@@ -101,13 +101,13 @@ fn pane_menu_maps_core_items_to_existing_actions() {
 }
 
 #[test]
-fn session_menu_exposes_attach_switch_entry_for_reconnect() {
+fn session_menu_exposes_workspace_manager_entry_for_reconnect() {
     let menu = default_menu_bar();
     let session = menu.category("Session").expect("Session category");
 
     assert_eq!(
         session
-            .item("Switch Workspace...")
+            .item("Workspaces...")
             .and_then(|item| item.action.as_ref()),
         Some(&MenuAction::SessionLobby)
     );
