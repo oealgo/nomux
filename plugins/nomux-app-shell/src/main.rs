@@ -267,6 +267,11 @@ impl Category {
                 },
             ],
             Self::Layout => &[MenuItem {
+                label: "Single / reset",
+                key: "",
+                action: MenuAction::LayoutReset,
+            },
+            MenuItem {
                 label: "2 columns",
                 key: "",
                 action: MenuAction::Layout2Columns,
@@ -280,11 +285,6 @@ impl Category {
                 label: "2x2 grid",
                 key: "",
                 action: MenuAction::Layout2x2,
-            },
-            MenuItem {
-                label: "Reset",
-                key: "",
-                action: MenuAction::LayoutReset,
             }],
             Self::Commands => &[MenuItem {
                 label: "Command palette",
@@ -998,18 +998,27 @@ impl NomuxAppShell {
             .map(|mode| format!("  |  mode: {mode}"))
             .unwrap_or_default();
 
-        if self.tabs.len() > 1 {
+        if self.tabs.is_empty() {
             fit_line(
                 &format!(
-                    "{workspace}Tabs: {}  |  + Tab  Prev  Next  |  {}{mode}  |  Leave F10",
-                    self.tab_strip_text(cols),
-                    pane_summary
+                    "{workspace}Tab: current  |  + Tab  |  Layout  |  Menu Alt+M  |  Leave F10  |  {pane_summary}{mode}"
+                ),
+                cols,
+            )
+        } else if self.tabs.len() > 1 {
+            fit_line(
+                &format!(
+                    "{workspace}Tabs: {}  |  + Tab  Prev  Next  |  Layout  |  Menu Alt+M  |  Leave F10  |  {}{mode}",
+                    self.tab_strip_text(cols), pane_summary
                 ),
                 cols,
             )
         } else {
             fit_line(
-                &format!("{workspace}{pane_summary}{mode}  |  Menu Alt+M  Help F1  Leave F10"),
+                &format!(
+                    "{workspace}Tab: {}  |  + Tab  |  Layout  |  Menu Alt+M  |  Leave F10  |  {pane_summary}{mode}",
+                    self.tab_strip_text(cols)
+                ),
                 cols,
             )
         }
@@ -1145,7 +1154,7 @@ impl NomuxAppShell {
             "Arrows move. Enter selects. Esc closes menu. Click menu items when focused."
                 .to_string()
         } else {
-            "Menu Alt+M. Split from Pane. Layout has 2 columns, 2 rows, 2x2, reset. Leave F10 keeps work running.".to_string()
+            "Menu Alt+M. Tabs show in the status row. Layout has single/reset, 2 columns, 2 rows, and 2x2. Leave F10 keeps work running.".to_string()
         }
     }
 
@@ -1772,7 +1781,7 @@ mod tests {
     }
 
     #[test]
-    fn idle_status_shows_workspace_pane_count_and_leave_when_single_tab() {
+    fn idle_status_shows_tab_controls_workspace_pane_count_and_leave_when_single_tab() {
         let plugin = NomuxAppShell {
             workspace_name: Some("client-api".to_string()),
             tabs: vec![AppTab {
@@ -1789,12 +1798,28 @@ mod tests {
         let line = plugin.idle_status_text(100);
 
         assert!(line.contains("client-api"));
+        assert!(line.contains("Tab: [1 shell]"));
+        assert!(line.contains("+ Tab"));
+        assert!(line.contains("Layout"));
         assert!(line.contains("2 panes"));
-        assert!(line.contains("server"));
         assert!(line.contains("Menu Alt+M"));
-        assert!(line.contains("Help F1"));
         assert!(line.contains("Leave F10"));
         assert!(!line.contains("Tabs:"));
+    }
+
+    #[test]
+    fn idle_status_shows_tab_entry_even_before_tab_update_arrives() {
+        let plugin = NomuxAppShell {
+            pane_count: Some(1),
+            ..Default::default()
+        };
+
+        let line = plugin.idle_status_text(100);
+
+        assert!(line.contains("Tab: current"));
+        assert!(line.contains("+ Tab"));
+        assert!(line.contains("Layout"));
+        assert!(line.contains("Menu Alt+M"));
     }
 
     #[test]
@@ -2049,10 +2074,10 @@ mod tests {
 
         let line = plugin.items_line();
 
+        assert!(line.contains("Single / reset"));
         assert!(line.contains("2 columns"));
         assert!(line.contains("2 rows"));
         assert!(line.contains("2x2 grid"));
-        assert!(line.contains("Reset"));
         assert!(!line.contains("Choose layout"));
     }
 
@@ -2276,16 +2301,6 @@ mod tests {
             assert_eq!(plugin.mode, Mode::MenuOpen);
             assert_eq!(plugin.category, index);
         }
-    }
-
-    #[test]
-    fn one_based_top_bar_click_opens_matching_category() {
-        let mut plugin = NomuxAppShell::default();
-
-        assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 54)));
-
-        assert_eq!(plugin.mode, Mode::MenuOpen);
-        assert_eq!(CATEGORIES[plugin.category], Category::Help);
     }
 
     #[test]

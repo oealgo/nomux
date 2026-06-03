@@ -228,6 +228,12 @@ fn layout_menu() -> MenuCategory {
         shortcut: Some(ShortcutHint::new("Alt+L")),
         items: vec![
             item(
+                "Single / Reset",
+                None,
+                Some("layout reset"),
+                Some(MenuAction::Layout("reset")),
+            ),
+            item(
                 "2 Columns",
                 Some("Alt+1"),
                 Some("layout 2x1"),
@@ -244,12 +250,6 @@ fn layout_menu() -> MenuCategory {
                 Some("Alt+4"),
                 Some("layout 2x2"),
                 Some(MenuAction::Layout("2x2")),
-            ),
-            item(
-                "Reset Layout",
-                None,
-                Some("layout reset"),
-                Some(MenuAction::Layout("reset")),
             ),
             item(
                 "Layout Help",

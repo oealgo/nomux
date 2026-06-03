@@ -180,7 +180,7 @@ fn layout_commands_and_help_have_runnable_mappings() {
     );
     assert_eq!(
         layout
-            .item("Reset Layout")
+            .item("Single / Reset")
             .and_then(|item| item.action.as_ref()),
         Some(&MenuAction::Layout("reset"))
     );
