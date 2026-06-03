@@ -86,6 +86,7 @@ fn app_shell_permission_cache_is_seeded_for_plugin_path() {
     let cache = std::fs::read_to_string(&cache_path).unwrap();
 
     assert!(cache.contains(&format!("\"{}\"", plugin_path.display())));
+    assert!(cache.contains("ReadApplicationState"));
     assert!(cache.contains("ChangeApplicationState"));
     assert!(cache.contains("RunCommands"));
     assert!(cache.contains("OpenTerminalsOrPlugins"));

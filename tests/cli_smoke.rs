@@ -1971,6 +1971,36 @@ fn pane_action_requires_attached_zellij_client() {
 }
 
 #[test]
+fn pane_action_without_workspace_uses_current_zellij_session() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\nnomux-other\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut running = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    running.backend_session = "nomux-running".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", running.id)), &running).unwrap();
+
+    let mut other = WorkspaceMetadata::new("other".to_string(), None, "simple".to_string());
+    other.backend_session = "nomux-other".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", other.id)), &other).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["action", "new-tab"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("ZELLIJ", "0")
+        .env("ZELLIJ_SESSION_NAME", "nomux-running")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Action applied to running"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action new-tab --layout"));
+}
+
+#[test]
 fn pane_action_rejects_workspace_that_is_not_current_zellij_session() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-target\nnomux-current\n"));

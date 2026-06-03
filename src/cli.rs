@@ -1518,7 +1518,9 @@ fn run_action(
     }
 
     ensure_attached_zellij_client()?;
-    let metadata = manager.running_workspace(workspace)?;
+    let current_session = std::env::var("ZELLIJ_SESSION_NAME").ok();
+    let workspace_selector = workspace.or(current_session.as_deref());
+    let metadata = manager.running_workspace(workspace_selector)?;
     ensure_current_zellij_session_matches(&metadata)?;
     if let ActionCommand::Layout { shape } = command {
         let shape_label = shape.clone();

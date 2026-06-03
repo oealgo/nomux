@@ -83,6 +83,8 @@ struct NomuxAppShell {
     last_focused_terminal_pane_id: Option<u32>,
     zellij_mode: Option<String>,
     last_cols: usize,
+    tab_refresh_in_flight: bool,
+    tab_refresh_budget: u8,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,6 +141,13 @@ struct SessionJsonRow {
     layout: String,
     pane_summary: Option<String>,
     last_used_at: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct ZellijTabJsonRow {
+    position: usize,
+    name: String,
+    active: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -315,6 +324,7 @@ impl ZellijPlugin for NomuxAppShell {
             .filter(|value| !value.is_empty());
         self.status = "Alt+M menu  arrows move  Enter select  Esc close  F10 detach".to_string();
         dispatch_request_permission(&[
+            PermissionType::ReadApplicationState,
             PermissionType::OpenTerminalsOrPlugins,
             PermissionType::ChangeApplicationState,
             PermissionType::RunCommands,
@@ -328,6 +338,8 @@ impl ZellijPlugin for NomuxAppShell {
             EventType::PaneUpdate,
             EventType::ModeUpdate,
         ]);
+        self.tab_refresh_budget = 3;
+        self.request_tab_refresh();
     }
 
     fn update(&mut self, event: Event) -> bool {
@@ -339,28 +351,33 @@ impl ZellijPlugin for NomuxAppShell {
                 self.handle_run_command_result(exit_code, stdout, stderr, context)
             }
             Event::TabUpdate(tabs) => {
-                self.tabs = tabs
-                    .into_iter()
-                    .map(|tab| AppTab {
-                        position: tab.position,
-                        name: if tab.name.trim().is_empty() {
-                            format!("Tab {}", tab.position + 1)
-                        } else {
-                            tab.name
-                        },
-                        active: tab.active,
-                    })
-                    .collect();
-                self.active_tab_position =
-                    self.tabs.iter().find(|tab| tab.active).map(|tab| tab.position);
+                self.set_tabs(
+                    tabs.into_iter()
+                        .map(|tab| AppTab {
+                            position: tab.position,
+                            name: if tab.name.trim().is_empty() {
+                                format!("Tab {}", tab.position + 1)
+                            } else {
+                                tab.name
+                            },
+                            active: tab.active,
+                        })
+                        .collect(),
+                );
                 true
             }
             Event::PaneUpdate(manifest) => {
                 self.update_pane_state(manifest);
+                if self.tabs.len() <= 1 {
+                    self.tab_refresh_budget = self.tab_refresh_budget.max(1);
+                    self.request_tab_refresh();
+                }
                 true
             }
             Event::ModeUpdate(mode) => {
                 self.zellij_mode = Some(format!("{:?}", mode.mode));
+                self.tab_refresh_budget = self.tab_refresh_budget.max(2);
+                self.request_tab_refresh();
                 true
             }
             _ => false,
@@ -381,6 +398,9 @@ impl ZellijPlugin for NomuxAppShell {
 
     fn render(&mut self, rows: usize, cols: usize) {
         self.last_cols = cols;
+        if self.tabs.len() <= 1 {
+            self.request_tab_refresh();
+        }
         render_styled_segments(self.styled_menu_bar_segments(cols));
         if rows > 1 {
             render_styled_segments(self.styled_second_row_segments(cols));
@@ -517,8 +537,12 @@ impl NomuxAppShell {
             return false;
         };
 
-        let tab_strip_click = line == 1;
-        let detail_row_click = line == 2;
+        let tab_strip_click = self.show_tab_row() && line == 1;
+        let detail_row_click = if self.show_tab_row() {
+            line == 2
+        } else {
+            line == 1 || line == 2
+        };
         if tab_strip_click {
             let cols = if self.last_cols == 0 {
                 80
@@ -647,11 +671,16 @@ impl NomuxAppShell {
             Some("new-tab") => {
                 if exit_code == Some(0) {
                     self.hint("Opened a new NoMux tab.");
+                    self.tab_refresh_budget = self.tab_refresh_budget.max(5);
+                    self.request_tab_refresh();
                 } else {
                     let message = String::from_utf8_lossy(&stderr);
                     self.hint(&format!("Could not open tab: {}", message.trim()));
                 }
                 return true;
+            }
+            Some("zellij-tabs") => {
+                return self.handle_zellij_tabs_result(exit_code, stdout);
             }
             Some("sessions") => {
                 return self.handle_sessions_result(exit_code, stdout, stderr);
@@ -690,6 +719,29 @@ impl NomuxAppShell {
             Err(err) => self.hint(&format!("Could not parse sessions: {err}")),
         }
         true
+    }
+
+    fn handle_zellij_tabs_result(&mut self, exit_code: Option<i32>, stdout: Vec<u8>) -> bool {
+        self.tab_refresh_in_flight = false;
+        if exit_code != Some(0) {
+            return true;
+        }
+        let json = String::from_utf8_lossy(&stdout);
+        if let Ok(tabs) = parse_zellij_tabs(&json) {
+            if !tabs.is_empty() {
+                self.set_tabs(tabs);
+            }
+        }
+        true
+    }
+
+    fn set_tabs(&mut self, tabs: Vec<AppTab>) {
+        self.tabs = tabs;
+        self.active_tab_position = self
+            .tabs
+            .iter()
+            .find(|tab| tab.active)
+            .map(|tab| tab.position);
     }
 
     fn handle_menu_result(
@@ -765,10 +817,14 @@ impl NomuxAppShell {
             }
             MenuAction::NextTab => {
                 dispatch_next_tab();
+                self.tab_refresh_budget = self.tab_refresh_budget.max(3);
+                self.request_tab_refresh();
                 self.hint("Moved to next tab.");
             }
             MenuAction::PrevTab => {
                 dispatch_prev_tab();
+                self.tab_refresh_budget = self.tab_refresh_budget.max(3);
+                self.request_tab_refresh();
                 self.hint("Moved to previous tab.");
             }
             MenuAction::CloseTabConfirm if self.mode != Mode::ConfirmCloseTab => {
@@ -778,6 +834,8 @@ impl NomuxAppShell {
             MenuAction::CloseTabConfirm => {
                 if let Some(position) = self.active_tab_position {
                     dispatch_close_tab(position);
+                    self.tab_refresh_budget = self.tab_refresh_budget.max(3);
+                    self.request_tab_refresh();
                     self.hint("Close tab dispatched.");
                 } else {
                     self.hint("No active tab known.");
@@ -810,6 +868,17 @@ impl NomuxAppShell {
         dispatch_run_command(&["nomux", "sessions", "--json"], context);
     }
 
+    fn request_tab_refresh(&mut self) {
+        if self.tab_refresh_in_flight || self.tab_refresh_budget == 0 {
+            return;
+        }
+        self.tab_refresh_budget = self.tab_refresh_budget.saturating_sub(1);
+        self.tab_refresh_in_flight = true;
+        let mut context = BTreeMap::new();
+        context.insert("nomux".to_string(), "zellij-tabs".to_string());
+        dispatch_run_command(&["zellij", "action", "list-tabs", "--json"], context);
+    }
+
     fn load_commands(&mut self) {
         self.mode = Mode::CommandPicker;
         self.command_rows.clear();
@@ -835,6 +904,8 @@ impl NomuxAppShell {
         match action {
             HotspotAction::GoToTab(position) => {
                 dispatch_go_to_tab(position);
+                self.tab_refresh_budget = self.tab_refresh_budget.max(3);
+                self.request_tab_refresh();
                 self.hint(&format!("Switching to tab {}.", position + 1));
             }
             HotspotAction::NewTab => self.execute(MenuAction::NewTab),
@@ -1046,11 +1117,15 @@ impl NomuxAppShell {
     }
 
     fn idle_status_text(&self, cols: usize) -> String {
-        if self.tabs.is_empty() {
-            fit_line("Tabs: [current]", cols)
-        } else {
+        if self.show_tab_row() {
             fit_line(&format!("Tabs: {}", self.tab_strip_text(cols)), cols)
+        } else {
+            String::new()
         }
+    }
+
+    fn show_tab_row(&self) -> bool {
+        self.tabs.len() > 1
     }
 
     fn detail_status_text(&self, cols: usize) -> String {
@@ -1273,16 +1348,24 @@ impl NomuxAppShell {
     }
 
     fn styled_second_row_segments(&self, cols: usize) -> Vec<StyledSegment> {
-        let mut segments = vec![StyledSegment::fill(1, cols)];
-        let text = self.idle_status_text(cols);
-        push_segment(&mut segments, 1, 1, &text, |segment| {
-            segment.accent = true;
-        });
-        truncate_segments(segments, cols)
+        if self.show_tab_row() {
+            let mut segments = vec![StyledSegment::fill(1, cols)];
+            let text = self.idle_status_text(cols);
+            push_segment(&mut segments, 1, 1, &text, |segment| {
+                segment.accent = true;
+            });
+            truncate_segments(segments, cols)
+        } else {
+            self.styled_detail_row_segments(cols, 1)
+        }
     }
 
     fn styled_third_row_segments(&self, cols: usize) -> Vec<StyledSegment> {
-        self.styled_detail_row_segments(cols, 2)
+        if self.show_tab_row() {
+            self.styled_detail_row_segments(cols, 2)
+        } else {
+            vec![StyledSegment::fill(2, cols)]
+        }
     }
 
     fn styled_detail_row_segments(&self, cols: usize, row: usize) -> Vec<StyledSegment> {
@@ -1495,6 +1578,23 @@ fn parse_session_rows(json: &str) -> Result<Vec<SessionRow>, String> {
     let rows: Vec<SessionJsonRow> =
         serde_json::from_str(json).map_err(|err| format!("invalid sessions JSON: {err}"))?;
     Ok(rows.into_iter().map(SessionRow::from).collect())
+}
+
+fn parse_zellij_tabs(json: &str) -> Result<Vec<AppTab>, String> {
+    let rows: Vec<ZellijTabJsonRow> =
+        serde_json::from_str(json).map_err(|err| format!("invalid zellij tabs JSON: {err}"))?;
+    Ok(rows
+        .into_iter()
+        .map(|tab| AppTab {
+            position: tab.position,
+            name: if tab.name.trim().is_empty() {
+                format!("Tab {}", tab.position + 1)
+            } else {
+                tab.name
+            },
+            active: tab.active,
+        })
+        .collect())
 }
 
 fn parse_command_rows(json: &str) -> Result<Vec<CommandRow>, String> {
@@ -1849,6 +1949,43 @@ mod tests {
     }
 
     #[test]
+    fn zellij_tab_snapshot_updates_tabs_when_tab_update_is_missing() {
+        let mut plugin = NomuxAppShell::default();
+        let mut context = BTreeMap::new();
+        context.insert("nomux".to_string(), "zellij-tabs".to_string());
+        let json = br#"[
+            {"position":0,"name":"Tab #1","active":false},
+            {"position":1,"name":"server","active":true},
+            {"position":2,"name":"logs","active":false}
+        ]"#;
+
+        assert!(plugin.handle_run_command_result(Some(0), json.to_vec(), Vec::new(), context));
+
+        assert_eq!(
+            plugin.tabs,
+            vec![
+                AppTab {
+                    position: 0,
+                    name: "Tab #1".to_string(),
+                    active: false,
+                },
+                AppTab {
+                    position: 1,
+                    name: "server".to_string(),
+                    active: true,
+                },
+                AppTab {
+                    position: 2,
+                    name: "logs".to_string(),
+                    active: false,
+                },
+            ]
+        );
+        assert_eq!(plugin.active_tab_position, Some(1));
+        assert!(plugin.idle_status_text(120).contains("Tabs: 1 Tab #1  [2 server]  3 logs"));
+    }
+
+    #[test]
     fn pane_update_tracks_active_tab_pane_count_and_title() {
         let mut plugin = NomuxAppShell {
             active_tab_position: Some(1),
@@ -1907,7 +2044,7 @@ mod tests {
         let tab_line = plugin.idle_status_text(100);
         let detail_line = plugin.detail_status_text(100);
 
-        assert!(tab_line.contains("Tabs: [1 shell]"));
+        assert!(tab_line.is_empty());
         assert!(!tab_line.contains("client-api"));
         assert!(!tab_line.contains("Split >"));
         assert!(detail_line.contains("client-api"));
@@ -1919,7 +2056,7 @@ mod tests {
     }
 
     #[test]
-    fn single_tab_workspace_uses_dedicated_tab_row_and_action_status_row() {
+    fn single_tab_workspace_uses_status_row_without_tab_strip() {
         let plugin = NomuxAppShell {
             mode: Mode::Idle,
             workspace_name: Some("client-api".to_string()),
@@ -1937,31 +2074,33 @@ mod tests {
         let second = segments_to_string(&plugin.styled_second_row_segments(120));
         let third = segments_to_string(&plugin.styled_third_row_segments(120));
 
-        assert!(second.contains("Tabs: [1 shell]"));
-        assert!(!second.contains("Split >"));
-        assert!(!second.contains("Leave F10"));
-        assert!(third.contains("client-api"));
-        assert!(third.contains("2 panes: server"));
-        assert!(third.contains("+ Tab"));
-        assert!(third.contains("Split >"));
-        assert!(third.contains("Leave F10"));
+        assert!(!second.contains("Tabs:"));
+        assert!(second.contains("client-api"));
+        assert!(second.contains("2 panes: server"));
+        assert!(second.contains("+ Tab"));
+        assert!(second.contains("Split >"));
+        assert!(second.contains("Leave F10"));
+        assert!(third.trim().is_empty());
     }
 
     #[test]
-    fn idle_status_shows_tab_entry_even_before_tab_update_arrives() {
+    fn idle_status_does_not_show_placeholder_before_tab_update_arrives() {
         let plugin = NomuxAppShell {
             pane_count: Some(1),
             ..Default::default()
         };
 
         let line = plugin.idle_status_text(100);
-        let detail = plugin.detail_status_text(100);
+        let second = segments_to_string(&plugin.styled_second_row_segments(100));
+        let third = segments_to_string(&plugin.styled_third_row_segments(100));
 
-        assert!(line.contains("Tabs: [current]"));
-        assert!(!line.contains("+ Tab"));
-        assert!(detail.contains("+ Tab"));
-        assert!(detail.contains("Layout"));
-        assert!(detail.contains("Menu Alt+M"));
+        assert!(line.is_empty());
+        assert!(!second.contains("Tabs:"));
+        assert!(!second.contains("[current]"));
+        assert!(second.contains("+ Tab"));
+        assert!(second.contains("Layout"));
+        assert!(second.contains("Menu Alt+M"));
+        assert!(third.trim().is_empty());
     }
 
     #[test]
@@ -2150,7 +2289,7 @@ mod tests {
             ..Default::default()
         };
 
-        let segments = plugin.styled_third_row_segments(80);
+        let segments = plugin.styled_second_row_segments(80);
 
         assert!(segments.first().unwrap().fills_row);
         assert!(segments
@@ -2288,7 +2427,7 @@ mod tests {
             .find(|hotspot| matches!(hotspot.action, HotspotAction::SplitRight))
             .expect("split right hotspot");
 
-        assert!(plugin.handle_mouse(&Mouse::LeftClick(2, hotspot.start)));
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(1, hotspot.start)));
 
         assert_eq!(plugin.mode, Mode::HintOpen);
         assert_eq!(
@@ -2634,7 +2773,7 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(plugin.handle_mouse(&Mouse::LeftClick(2, 5)));
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 5)));
 
         assert_eq!(plugin.mode, Mode::SessionPicker);
         assert!(plugin.status.contains("Loading sessions"));
@@ -2648,7 +2787,7 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(plugin.handle_mouse(&Mouse::LeftClick(2, 5)));
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 5)));
 
         assert_eq!(plugin.mode, Mode::SessionPicker);
         assert!(plugin.status.contains("Loading sessions"));

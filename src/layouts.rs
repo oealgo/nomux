@@ -330,6 +330,7 @@ fn cache_contains_app_shell_permissions(cache: &str, plugin_key: &str) -> bool {
         let node = &remaining[index..];
         let node = node.split_once("\n}").map(|(node, _)| node).unwrap_or(node);
         if [
+            "ReadApplicationState",
             "ChangeApplicationState",
             "RunCommands",
             "OpenTerminalsOrPlugins",
@@ -348,6 +349,7 @@ fn cache_contains_app_shell_permissions(cache: &str, plugin_key: &str) -> bool {
 fn app_shell_permission_cache_entry(plugin_key: &str) -> String {
     format!(
         r#"{key} {{
+    ReadApplicationState
     ChangeApplicationState
     RunCommands
     OpenTerminalsOrPlugins
