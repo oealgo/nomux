@@ -47,7 +47,7 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 | Grouped rows | `cargo test --test cli_smoke workspaces_manager_groups_running_recent_stale_and_unmanaged_rows -- --nocapture` | Red before grouping, pass after `Running`, `Recent / exited`, and `Recovery` headings were added |
 | Cleanup refresh | `cargo test --test cli_smoke workspaces_interactive_cleanup_stale_refreshes_manager -- --nocapture` | Pass: cleanup already redrew the manager; regression test retained |
 | Selected kill | `cargo test --test cli_smoke workspaces_interactive_k_kills_selected_workspace_after_confirmation -- --nocapture` | Red before selected-row state because `1` switched immediately; pass after number-select plus `K` kill |
-| Workspace suite | `cargo test --test cli_smoke workspaces_ -- --nocapture` | Pass: 10 tests |
+| Workspace suite | `cargo test --test cli_smoke workspaces_ -- --nocapture` | Pass: 11 tests |
 
 ### Phase 3 Two-Row Tabs
 
@@ -76,15 +76,23 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 | Demo command smoke | `cargo test --test cli_smoke demo_command_starts_named_demo_workspace_detached -- --nocapture` | Red before `demo` existed; pass after `nomux demo --detach` created the `demo` workspace and materialized `layouts/demo.kdl` |
 | Demo/layout filters | `cargo test --test cli_smoke demo_ -- --nocapture`; `cargo test --test cli_smoke layout_list_and_preview_are_discoverable -- --nocapture`; `cargo test --test layout_resolution workflow_layouts_are_materialized_into_nomux_home -- --nocapture` | Pass |
 
+### Review Follow-Up
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Workspace manager selected-row clamp | `cargo test --test cli_smoke workspaces_interactive_keeps_selection_visible_after_killing_last_selected_row -- --nocapture` | Red before the selected marker disappeared after killing the last selected row; pass after the rendered selection clamps to the remaining row |
+| Contextual demo help | `cargo test --test cli_smoke contextual_help_exposes_demo_workspace -- --nocapture` | Red before `nomux help demo` existed; pass after the help topic lists `nomux demo`, `nomux demo --detach`, and `nomux attach demo` |
+| Focused review filters | `cargo test --test cli_smoke contextual_help_ -- --nocapture`; `cargo test --test cli_smoke workspaces_ -- --nocapture` | Pass: contextual help filter `5` tests; workspace manager filter `11` tests |
+
 ### Final Verification
 
 - CLI build: Pass via `cargo install --path . --force`
 - Plugin build: Pass via `cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release`
-- Installed binary: `/home/os/.cargo/bin/nomux`, hash `a0a12706e6a8c1f8a58b84155ab6742f9d688a57147e4ca27d19fe34a27fb311`
+- Installed binary: `/home/os/.cargo/bin/nomux`, hash `de059c0d0c40ae05107cfe2a0f7f58fed5868588f24fcc760061cdcbf0713619`
 - Installed plugin: `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`, hash `568dcd025a983623012b8773997d0c54cc259803c6b09dd459302c2bae4e8e99`
 - Phase 1 installed plugin hash: `da12ee6012cc59b9b642eb8e88e74c3d998fbac8f29c9477d4c8699be36eb87f`
 - `nomux doctor` after install: Pass; Zellij `0.44.3` found; app-shell mode `auto`; plugin artifact found; new sessions use clickable app shell; metadata ok; only terminal warnings were from the non-interactive `TERM=dumb` environment.
-- Full verification command: Pass for `cargo fmt --check`, plugin tests (`59 passed`), full Rust tests (`105 cli_smoke`, `42 manual_validation_scripts`, and all other test targets passed), plugin release build, CLI install, plugin copy, and `nomux doctor`.
+- Full verification command: Pass for `cargo fmt --check`, plugin tests (`59 passed`), full Rust tests (`107 cli_smoke`, `42 manual_validation_scripts`, and all other test targets passed), plugin release build, CLI install, plugin copy, and `nomux doctor`.
 - Final render probe: Pass with `scripts/manual/app_shell_e2e_probe.py --case render --session nomux-e2e-final-render-1780533094`; app-shell plugin pane detected and cleanup completed.
 - Final demo smoke: Pass with `nomux demo --detach`; created `demo`, metadata reported `4` panes (`shell`, `demo notes`, `sample log`, `actions`), then `nomux kill demo --yes` removed it.
 - Final workspace-manager live check: Pass with temporary `nomux-e2e-final-workspaces-1780533146`; attached client showed two-row app shell, `zellij action new-pane --floating --close-on-exit -- nomux workspaces --current ...` opened a floating manager pane, live geometry kept `nomux-app-shell` at `pane_y=0`, `pane_rows=2`, and cleanup removed the workspace.

@@ -568,6 +568,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  palette   Search actions, sessions, commands, presets, layouts, and help");
             println!("  terminal  Terminal compatibility and fallback checks");
             println!("  layouts   Built-in layouts and workspace starts");
+            println!("  demo      Start a guided sample workspace");
             println!("  config    User/project config precedence");
             Ok(())
         }
@@ -696,6 +697,20 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux action layout 2x2");
             Ok(())
         }
+        "demo" => {
+            println!("Demo");
+            println!("  nomux demo");
+            println!("  nomux demo --detach");
+            println!("  nomux attach demo");
+            println!(
+                "  Starts a sample workspace with a shell, monitor, notes, and action helper."
+            );
+            println!(
+                "  Use it to try the menu, pane splits, tabs, layouts, detach, and reconnect flow."
+            );
+            println!("  Remove it later with: nomux kill demo --yes");
+            Ok(())
+        }
         "config" => {
             println!("Config");
             println!("  1. CLI flags");
@@ -710,7 +725,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         }
         other => {
             anyhow::bail!(
-                "unknown help topic '{other}'; available topics: actions, commands, panes, palette, terminal, layouts, config"
+                "unknown help topic '{other}'; available topics: actions, commands, panes, palette, terminal, layouts, demo, config"
             )
         }
     }
@@ -2561,6 +2576,13 @@ fn print_workspaces_manager_rows(
     let report = manager.session_report()?;
     print_backend_warning(report.backend_warning.as_deref());
     let table = SessionPickerTable::from_summaries(report.sessions);
+    let selected = selected.and_then(|index| {
+        if index < table.rows.len() {
+            Some(index)
+        } else {
+            (!table.rows.is_empty()).then_some(0)
+        }
+    });
 
     println!("NoMux Workspaces                                      [Q] Close");
     println!("current: {}", current.unwrap_or("unknown"));

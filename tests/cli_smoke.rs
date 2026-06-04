@@ -1059,7 +1059,23 @@ fn contextual_help_lists_topics() {
         .stdout(contains("commands"))
         .stdout(contains("palette"))
         .stdout(contains("layouts"))
+        .stdout(contains("demo"))
         .stdout(contains("config"));
+}
+
+#[test]
+fn contextual_help_exposes_demo_workspace() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["help", "demo"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("Demo"))
+        .stdout(contains("nomux demo"))
+        .stdout(contains("nomux attach demo"))
+        .stdout(contains("layout"));
 }
 
 #[test]
@@ -3175,6 +3191,43 @@ fn workspaces_interactive_k_kills_selected_workspace_after_confirmation() {
     assert!(
         after_kill.contains("NoMux Workspaces") && after_kill.contains("No workspaces found."),
         "stdout after kill:\n{after_kill}"
+    );
+    assert!(!old_path.exists());
+}
+
+#[test]
+fn workspaces_interactive_keeps_selection_visible_after_killing_last_selected_row() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_mutable_sessions("nomux-keep\nnomux-old\n");
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut keep = WorkspaceMetadata::new("keep".to_string(), None, "simple".to_string());
+    keep.backend_session = "nomux-keep".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", keep.id)), &keep).unwrap();
+
+    let mut old = WorkspaceMetadata::new("old".to_string(), None, "simple".to_string());
+    old.backend_session = "nomux-old".to_string();
+    let old_path = metadata_dir.join(format!("{}.json", old.id));
+    write_metadata(&old_path, &old).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let assert = cmd
+        .args(["workspaces", "--interactive"])
+        .write_stdin("2\nk\ny\nq\n")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+    let stdout = String::from_utf8_lossy(&assert.get_output().stdout);
+    assert!(stdout.contains("Selected old."), "stdout:\n{stdout}");
+    assert!(stdout.contains("Killed workspace old"), "stdout:\n{stdout}");
+    let after_kill = stdout
+        .split("Killed workspace old")
+        .nth(1)
+        .expect("manager output after selected kill");
+    assert!(
+        after_kill.contains("> [1] keep  running"),
+        "stdout after kill should visibly select remaining row:\n{after_kill}"
     );
     assert!(!old_path.exists());
 }
