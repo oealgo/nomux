@@ -126,7 +126,7 @@ Before changing behavior, capture the current installed/runtime state and lock t
 
 - Modify or create: `docs/validation-log.md`
 
-- [ ] **Step 1: Confirm worktree state**
+- [x] **Step 1: Confirm worktree state**
 
 Run:
 
@@ -140,7 +140,7 @@ Expected:
 - no unexpected modified source files before implementation starts,
 - current branch contains this plan commit.
 
-- [ ] **Step 2: Record runtime versions**
+- [x] **Step 2: Record runtime versions**
 
 Run:
 
@@ -155,7 +155,7 @@ Expected:
 - commands run without shell errors,
 - `nomux doctor` explicitly reports whether the app-shell plugin is installed.
 
-- [ ] **Step 3: Run baseline automated tests for fragile areas**
+- [x] **Step 3: Run baseline automated tests for fragile areas**
 
 Run:
 
@@ -176,7 +176,7 @@ Expected:
 - passing tests establish the starting point,
 - failing tests are recorded in `docs/validation-log.md` before any implementation change.
 
-- [ ] **Step 4: Create validation log template**
+- [x] **Step 4: Create validation log template**
 
 If `docs/validation-log.md` does not already have a current section, add:
 
@@ -206,7 +206,7 @@ If `docs/validation-log.md` does not already have a current section, add:
 - `nomux doctor` after install:
 ```
 
-- [ ] **Step 5: Commit baseline log only if it changed**
+- [x] **Step 5: Commit baseline log only if it changed**
 
 ```bash
 git add docs/validation-log.md

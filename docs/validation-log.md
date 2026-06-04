@@ -19,6 +19,32 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 - Release impact: none / blocks MVP / narrows supported scope
 - Follow-up: issue, commit, or explicit no-action decision
 
+## 2026-06-04 Reliability And Discoverability Polish
+
+### Baseline
+
+| Command | Output |
+| --- | --- |
+| `git status --short` | no output |
+| `git log --oneline -5` | `384fa50 docs: harden reliability polish plan`; `9b32d4e docs: plan reliability discoverability polish`; `c654c70 fix: split from app shell near terminal pane`; `c8d771d fix: split panes near focused terminal`; `3b4bed4 fix: skip backend-only rows in workspace bulk kill` |
+| `nomux --version` | `nomux 0.1.16` |
+| `zellij --version` | `zellij 0.44.3` |
+| `nomux doctor` | Zellij found; config missing/defaults used; app-shell mode auto with plugin artifact found at `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`; mouse auto; metadata ok with 14 workspace files; terminal warnings for dumb/no-color |
+| baseline automated tests | Pass: app-shell filters `tab`, `split`, `status_row`, `menu_items`; layout-resolution filters `app_shell`, `quick_layouts`; cli-smoke filters `workspaces_`, `layout_action_` |
+
+### Live E2E Sessions
+
+| Case | Workspace | Command | Result | Cleanup |
+| --- | --- | --- | --- | --- |
+
+### Final Verification
+
+- CLI build:
+- Plugin build:
+- Installed binary:
+- Installed plugin:
+- `nomux doctor` after install:
+
 ## 2026-06-03 App Shell Tab/Status Row Regression
 
 Result:
