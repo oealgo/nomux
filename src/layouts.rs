@@ -106,6 +106,37 @@ pub const BUILTIN_LAYOUTS: &[BuiltinLayout] = &[
         ],
     },
     BuiltinLayout {
+        name: "demo",
+        description: "guided demo workspace",
+        contents: include_str!("../layouts/demo.kdl"),
+        panes: &[
+            BuiltinPane {
+                id: "pane-shell",
+                label: "shell",
+                kind: PaneKind::Shell,
+                command: None,
+            },
+            BuiltinPane {
+                id: "pane-demo-notes",
+                label: "demo notes",
+                kind: PaneKind::Command,
+                command: Some("NoMux demo notes"),
+            },
+            BuiltinPane {
+                id: "pane-sample-log",
+                label: "sample log",
+                kind: PaneKind::Command,
+                command: Some("sample demo log"),
+            },
+            BuiltinPane {
+                id: "pane-actions",
+                label: "actions",
+                kind: PaneKind::Command,
+                command: None,
+            },
+        ],
+    },
+    BuiltinLayout {
         name: "monitor",
         description: "detached monitor workspace",
         contents: include_str!("../layouts/monitor.kdl"),

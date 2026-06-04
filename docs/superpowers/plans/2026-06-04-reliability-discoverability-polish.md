@@ -1306,7 +1306,7 @@ git commit -m "docs: clarify one command install path"
 - Test: `tests/cli_smoke.rs`
 - Modify: `README.md`
 
-- [ ] **Step 1: Add CLI smoke test**
+- [x] **Step 1: Add CLI smoke test**
 
 Add:
 
@@ -1324,7 +1324,7 @@ fn demo_command_starts_named_demo_workspace_detached() {
 }
 ```
 
-- [ ] **Step 2: Run failing test**
+- [x] **Step 2: Run failing test**
 
 ```bash
 cargo test --test cli_smoke demo_command_starts_named_demo_workspace_detached -- --nocapture
@@ -1332,7 +1332,7 @@ cargo test --test cli_smoke demo_command_starts_named_demo_workspace_detached --
 
 Expected: Fail until `demo` command exists.
 
-- [ ] **Step 3: Add CLI command**
+- [x] **Step 3: Add CLI command**
 
 In the CLI enum:
 
@@ -1356,7 +1356,7 @@ Some(Command::Demo { detach }) => run_demo(
 ),
 ```
 
-- [ ] **Step 4: Implement demo layout conservatively**
+- [x] **Step 4: Implement demo layout conservatively**
 
 Add a built-in `demo` layout in `src/layouts.rs` with app-shell surface plus panes:
 
@@ -1375,7 +1375,7 @@ layout {
 
 If generated plugin replacement makes literal KDL awkward, implement `demo` as a normal built-in layout template following existing `BUILTIN_LAYOUTS` patterns.
 
-- [ ] **Step 5: Implement `run_demo` using the same workspace creation path as `nomux new`**
+- [x] **Step 5: Implement `run_demo` using the same workspace creation path as `nomux new`**
 
 Use workspace name `demo` unless it exists; if duplicate, use the same unique-name logic as unnamed `nomux new`. Add this near `create_default_workspace`:
 
@@ -1415,7 +1415,7 @@ fn run_demo(
 
 This deliberately reuses `create_workspace_with_action_bar`, `resolve_layout_reference_with_context`, and `action_surface_for_config`; do not introduce a second workspace creation path.
 
-- [ ] **Step 6: Update README**
+- [x] **Step 6: Update README**
 
 Add:
 
@@ -1427,7 +1427,7 @@ nomux demo
 The demo opens a shell, a notes pane, and a sample log so you can try Split, Tabs, Workspaces, and Leave without setting up a project.
 ```
 
-- [ ] **Step 7: Verify demo tests**
+- [x] **Step 7: Verify demo tests**
 
 ```bash
 cargo test --test cli_smoke demo_ -- --nocapture
@@ -1435,7 +1435,7 @@ cargo test --test cli_smoke demo_ -- --nocapture
 
 Expected: Pass.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/cli.rs src/layouts.rs tests/cli_smoke.rs README.md

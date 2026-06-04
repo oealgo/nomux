@@ -554,6 +554,41 @@ fn new_dev_workspace_sessions_show_layout_pane_summary() {
 }
 
 #[test]
+fn demo_command_starts_named_demo_workspace_detached() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+    let log_path = fake_zellij.path().join("zellij.log");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["demo", "--detach"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Started NoMux demo workspace demo"))
+        .stdout(contains("Attach with: nomux attach demo"));
+
+    let metadata = only_workspace_metadata(home.path());
+    assert_eq!(metadata.display_name, "demo");
+    assert_eq!(
+        metadata.layout,
+        home.path()
+            .join("layouts")
+            .join("demo.kdl")
+            .display()
+            .to_string()
+    );
+    let layout = std::fs::read_to_string(metadata.layout).unwrap();
+    assert!(layout.contains("NoMux demo"));
+    assert!(layout.contains("sample log"));
+    assert!(
+        layout.contains("pane name=\"nomux-app-shell\" size=2 borderless=true")
+            || layout.contains("nomux action bar --watch")
+    );
+}
+
+#[test]
 fn show_action_bar_false_omits_generated_action_pane() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(None);

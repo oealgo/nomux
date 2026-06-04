@@ -1,0 +1,16 @@
+layout {
+    pane name="shell"
+    pane split_direction="vertical" {
+        pane split_direction="horizontal" {
+            pane name="demo notes" command="sh" {
+                args "-lc" "printf 'NoMux demo\\n\\nTry Split >, + Tab, Session -> Workspaces..., and F10 Leave.\\nThis pane is safe to close.\\n\\n'; exec sh"
+            }
+            pane name="sample log" command="sh" {
+                args "-lc" "while true; do date '+demo log %H:%M:%S'; sleep 2; done"
+            }
+        }
+    }
+    pane size=2 borderless=true command="sh" {
+        args "-lc" "if command -v nomux >/dev/null 2>&1; then nomux action bar --watch; else printf '%s\\n' 'NoMux  Session | Pane | Tabs | Layout | Commands | Help' '[F10] Leave  [F1] Help  [F2] New  [F3] Split>  [F4] Splitv  nomux = switch workspace'; tail -f /dev/null; fi"
+    }
+}

@@ -69,6 +69,13 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 | Installer completion text | `cargo test --test manual_validation_scripts install_script_dry_run_documents_one_command_install_path -- --nocapture` | Red before installer printed `NoMux installed.` and `No Rust/Cargo knowledge is needed for normal use.`; pass after update |
 | Install/readme script filters | `cargo test --test manual_validation_scripts install_script_ -- --nocapture`; `cargo test --test manual_validation_scripts readme_documents_one_command_release_and_local_install -- --nocapture` | Pass |
 
+### Phase 5 Demo Workspace
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Demo command smoke | `cargo test --test cli_smoke demo_command_starts_named_demo_workspace_detached -- --nocapture` | Red before `demo` existed; pass after `nomux demo --detach` created the `demo` workspace and materialized `layouts/demo.kdl` |
+| Demo/layout filters | `cargo test --test cli_smoke demo_ -- --nocapture`; `cargo test --test cli_smoke layout_list_and_preview_are_discoverable -- --nocapture`; `cargo test --test layout_resolution workflow_layouts_are_materialized_into_nomux_home -- --nocapture` | Pass |
+
 ### Final Verification
 
 - CLI build:

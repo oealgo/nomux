@@ -57,6 +57,10 @@ pub enum Command {
         detach: bool,
         name: Option<String>,
     },
+    Demo {
+        #[arg(long)]
+        detach: bool,
+    },
     Attach {
         workspace: Option<String>,
     },
@@ -365,6 +369,14 @@ pub fn run(cli: Cli) -> Result<()> {
             }
             Ok(())
         }
+        Some(Command::Demo { detach }) => run_demo(
+            &paths,
+            config
+                .as_ref()
+                .expect("config is loaded for workspace commands"),
+            &manager,
+            detach,
+        ),
         Some(Command::Attach { workspace }) => {
             let metadata = manager.attach_workspace(workspace.as_deref())?;
             println!("Attached workspace {}", metadata.display_name);
@@ -2273,6 +2285,42 @@ fn create_default_workspace(
     )?;
     print_first_run_tip();
     manager.create_workspace_with_action_bar(name, layout, false, config.ui.show_action_bar)
+}
+
+fn run_demo(
+    paths: &NomuxPaths,
+    config: &Config,
+    manager: &WorkspaceManager<ZellijBackend>,
+    detach: bool,
+) -> Result<()> {
+    let name = manager.available_workspace_name("demo")?;
+    let layout = resolve_layout_reference_with_context(
+        paths,
+        "demo",
+        Some(BuiltinLayoutContext {
+            workspace_name: name.clone(),
+            mouse: config.ui.mouse.clone(),
+        }),
+        action_surface_for_config(paths, config)?,
+    )?;
+    if !detach {
+        print_first_run_tip();
+    }
+    let metadata = manager.create_workspace_with_action_bar(
+        name,
+        layout,
+        detach,
+        config.ui.show_action_bar,
+    )?;
+    println!("Started NoMux demo workspace {}", metadata.display_name);
+    if detach {
+        println!(
+            "Attach with: nomux attach {}",
+            quote_command_arg(&metadata.display_name)
+        );
+        print_first_run_tip();
+    }
+    Ok(())
 }
 
 fn print_backend_warning(warning: Option<&str>) {

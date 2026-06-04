@@ -96,11 +96,21 @@ Create or reconnect:
 
 ```bash
 nomux
+nomux demo
 nomux new dev
 nomux attach dev
 nomux sessions
 nomux workspaces
 ```
+
+Try the demo:
+
+```bash
+nomux demo
+```
+
+The demo opens a shell, a notes pane, and a sample log so you can try Split,
+Tabs, Workspaces, and Leave without setting up a project.
 
 First run shows the basic flow directly:
 
