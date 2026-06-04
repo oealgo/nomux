@@ -1211,18 +1211,10 @@ impl NomuxAppShell {
         command
     }
 
-    fn show_tab_row(&self) -> bool {
-        self.tabs.len() > 1
-    }
-
     fn detail_status_text(&self, cols: usize) -> String {
         let actions = "Menu Alt+M Leave F10 + Tab Split > Split v Layout";
         let context = self.status_context_text();
-        let mut parts = Vec::new();
-        if self.show_tab_row() {
-            parts.push(format!("Tabs: {}", self.tab_strip_text(cols)));
-        }
-        parts.push(actions.to_string());
+        let mut parts = vec![actions.to_string()];
         if !context.trim().is_empty() {
             parts.push(context);
         }
@@ -1257,6 +1249,31 @@ impl NomuxAppShell {
         }
     }
 
+    fn tab_indicator_text(&self, cols: usize) -> Option<String> {
+        if self.tabs.is_empty() {
+            return None;
+        }
+        let active = self
+            .tabs
+            .iter()
+            .find(|tab| tab.active)
+            .or_else(|| {
+                self.active_tab_position
+                    .and_then(|position| self.tabs.iter().find(|tab| tab.position == position))
+            })
+            .unwrap_or(&self.tabs[0]);
+        let prefix = format!("Tab {}/{}", active.position + 1, self.tabs.len());
+        let full = format!("{prefix} {}", short_tab_name(&active.name));
+        let available = cols.saturating_sub(2);
+        if full.chars().count() <= available {
+            Some(full)
+        } else if prefix.chars().count() <= available {
+            Some(prefix)
+        } else {
+            None
+        }
+    }
+
     fn tab_strip_text(&self, cols: usize) -> String {
         let mut pieces = Vec::new();
         for tab in &self.tabs {
@@ -1285,21 +1302,6 @@ impl NomuxAppShell {
     fn detail_status_hotspots(&self, cols: usize) -> Vec<Hotspot> {
         let line = self.detail_status_text(cols);
         let mut hotspots = Vec::new();
-        for tab in &self.tabs {
-            let label = if tab.active {
-                format!("[{} {}]", tab.position + 1, short_tab_name(&tab.name))
-            } else {
-                format!("{} {}", tab.position + 1, short_tab_name(&tab.name))
-            };
-            if let Some(start) = line.find(&label) {
-                let start = STATUS_ROW_X + start;
-                hotspots.push(Hotspot {
-                    start,
-                    end: start + label.chars().count(),
-                    action: HotspotAction::GoToTab(tab.position),
-                });
-            }
-        }
         for (label, action) in [
             ("+ Tab", HotspotAction::NewTab),
             ("Split >", HotspotAction::SplitRight),
@@ -1384,12 +1386,12 @@ impl NomuxAppShell {
 
     fn contextual_help_text(&self) -> String {
         if self.tabs.len() > 1 {
-            "Click a tab to switch. + Tab opens a tab. Layout changes pane shape. Leave F10 keeps the workspace running.".to_string()
+            "Tab indicator shows the active tab. Open Tabs for switching. + Tab opens a tab. Leave F10 keeps the workspace running.".to_string()
         } else if self.mode == Mode::MenuOpen {
             "Arrows move. Enter selects. Esc closes menu. Click menu items when focused."
                 .to_string()
         } else {
-            "Menu Alt+M. Tabs show in the status row. Layout has single/reset, 2 columns, 2 rows, and 2x2. Leave F10 keeps work running.".to_string()
+            "Menu Alt+M. Tab indicator shows current tab when known. Layout has single/reset, 2 columns, 2 rows, and 2x2. Leave F10 keeps work running.".to_string()
         }
     }
 
@@ -1411,6 +1413,16 @@ impl NomuxAppShell {
                 segment.accent = selected;
                 segment.dim = !selected && self.mode == Mode::MenuOpen;
             }) + 1;
+        }
+        let menu_end = x;
+        if let Some(indicator) = self.tab_indicator_text(cols) {
+            let width = indicator.chars().count();
+            let start = cols.saturating_sub(width + 1);
+            if start > menu_end + 1 {
+                push_segment(&mut segments, start, 0, &indicator, |segment| {
+                    segment.accent = true;
+                });
+            }
         }
         truncate_segments(segments, cols)
     }
@@ -2047,9 +2059,11 @@ mod tests {
             ]
         );
         assert_eq!(plugin.active_tab_position, Some(1));
-        assert!(plugin
-            .detail_status_text(120)
-            .contains("Tabs: 1 Tab #1  [2 server]  3 logs"));
+        assert_eq!(
+            plugin.tab_indicator_text(120).as_deref(),
+            Some("Tab 2/3 server")
+        );
+        assert!(!plugin.detail_status_text(120).contains("Tabs:"));
     }
 
     #[test]
@@ -2091,6 +2105,94 @@ mod tests {
         assert_eq!(plugin.pane_count, Some(2));
         assert_eq!(plugin.active_pane_title.as_deref(), Some("server"));
         assert_eq!(plugin.last_focused_terminal_pane_id, Some(2));
+    }
+
+    #[test]
+    fn tab_indicator_shows_single_tab_position_and_name() {
+        let plugin = NomuxAppShell {
+            tabs: vec![AppTab {
+                position: 0,
+                name: "shell".to_string(),
+                active: true,
+            }],
+            active_tab_position: Some(0),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            plugin.tab_indicator_text(80).as_deref(),
+            Some("Tab 1/1 shell")
+        );
+    }
+
+    #[test]
+    fn tab_indicator_shows_active_tab_position_total_and_name() {
+        let plugin = NomuxAppShell {
+            tabs: vec![
+                AppTab {
+                    position: 0,
+                    name: "shell".to_string(),
+                    active: false,
+                },
+                AppTab {
+                    position: 1,
+                    name: "server".to_string(),
+                    active: true,
+                },
+                AppTab {
+                    position: 2,
+                    name: "logs".to_string(),
+                    active: false,
+                },
+            ],
+            active_tab_position: Some(1),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            plugin.tab_indicator_text(80).as_deref(),
+            Some("Tab 2/3 server")
+        );
+    }
+
+    #[test]
+    fn tab_indicator_uses_position_when_active_flag_is_missing() {
+        let plugin = NomuxAppShell {
+            tabs: vec![
+                AppTab {
+                    position: 0,
+                    name: "shell".to_string(),
+                    active: false,
+                },
+                AppTab {
+                    position: 1,
+                    name: "server".to_string(),
+                    active: false,
+                },
+            ],
+            active_tab_position: Some(1),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            plugin.tab_indicator_text(80).as_deref(),
+            Some("Tab 2/2 server")
+        );
+    }
+
+    #[test]
+    fn tab_indicator_shortens_name_before_it_disappears() {
+        let plugin = NomuxAppShell {
+            tabs: vec![AppTab {
+                position: 0,
+                name: "very-long-build-and-test-tab".to_string(),
+                active: true,
+            }],
+            active_tab_position: Some(0),
+            ..Default::default()
+        };
+
+        assert_eq!(plugin.tab_indicator_text(18).as_deref(), Some("Tab 1/1"));
     }
 
     #[test]
@@ -2195,15 +2297,18 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(!plugin.show_tab_row());
         assert!(!plugin.detail_status_text(100).contains("Tabs:"));
+        assert_eq!(
+            plugin.tab_indicator_text(100).as_deref(),
+            Some("Tab 1/1 shell")
+        );
         assert!(segments_to_string(&plugin.styled_third_row_segments(100))
             .trim()
             .is_empty());
     }
 
     #[test]
-    fn two_row_contract_multiple_tabs_show_inline_numbered_tabs() {
+    fn two_row_contract_multiple_tabs_show_top_indicator_not_status_tab_strip() {
         let plugin = NomuxAppShell {
             tabs: vec![
                 AppTab {
@@ -2222,12 +2327,13 @@ mod tests {
             ..Default::default()
         };
 
-        let line = plugin.detail_status_text(120);
-        assert!(plugin.show_tab_row());
-        assert!(line.contains("Tabs: [1 shell]  2 logs"));
-        assert!(line.contains("Menu Alt+M"));
-        assert!(line.contains("Split >"));
-        assert!(line.contains("Leave F10"));
+        let first = segments_to_string(&plugin.styled_menu_bar_segments(120));
+        let second = plugin.detail_status_text(120);
+        assert!(first.contains("Tab 1/2 shell"));
+        assert!(!second.contains("Tabs:"));
+        assert!(second.contains("Menu Alt+M"));
+        assert!(second.contains("Split >"));
+        assert!(second.contains("Leave F10"));
         assert!(segments_to_string(&plugin.styled_third_row_segments(120))
             .trim()
             .is_empty());
@@ -2252,7 +2358,7 @@ mod tests {
     }
 
     #[test]
-    fn detail_status_shows_persistent_inline_tabs_when_multiple_tabs_exist() {
+    fn multi_tab_identity_stays_on_menu_row_without_polluting_status_row() {
         let plugin = NomuxAppShell {
             tabs: vec![
                 AppTab {
@@ -2276,14 +2382,16 @@ mod tests {
             ..Default::default()
         };
 
-        let line = plugin.detail_status_text(120);
+        let first = segments_to_string(&plugin.styled_menu_bar_segments(120));
+        let second = plugin.detail_status_text(120);
 
-        assert!(line.contains("Tabs: [1 shell]  2 server  3 logs"));
-        assert_eq!(line.matches("2 server").count(), 1);
-        assert_eq!(line.matches("3 logs").count(), 1);
-        assert!(line.contains("Split >"));
-        assert!(line.contains("Leave F10"));
-        assert!(line.contains("+ Tab"));
+        assert!(first.contains("Tab 1/3 shell"));
+        assert!(!second.contains("Tabs:"));
+        assert!(!second.contains("2 server"));
+        assert!(!second.contains("3 logs"));
+        assert!(second.contains("Split >"));
+        assert!(second.contains("Leave F10"));
+        assert!(second.contains("+ Tab"));
     }
 
     #[test]
@@ -2316,7 +2424,7 @@ mod tests {
     }
 
     #[test]
-    fn multi_tab_workspace_keeps_tabs_and_actions_on_visible_status_row() {
+    fn multi_tab_workspace_keeps_tab_identity_on_menu_row_and_actions_on_status_row() {
         let plugin = NomuxAppShell {
             mode: Mode::Idle,
             workspace_name: Some("client-api".to_string()),
@@ -2337,10 +2445,13 @@ mod tests {
             ..Default::default()
         };
 
+        let first = segments_to_string(&plugin.styled_menu_bar_segments(120));
         let second = segments_to_string(&plugin.styled_second_row_segments(120));
         let third = segments_to_string(&plugin.styled_third_row_segments(120));
 
-        assert!(second.contains("Tabs: [1 shell]  2 server"));
+        assert!(first.contains("Tab 1/2 shell"));
+        assert!(!second.contains("Tabs:"));
+        assert!(!second.contains("2 server"));
         assert!(second.contains("client-api"));
         assert!(second.contains("2 panes: server"));
         assert!(second.contains("+ Tab"));
@@ -2376,7 +2487,7 @@ mod tests {
             ..Default::default()
         };
 
-        let line = plugin.detail_status_text(50);
+        let line = plugin.tab_strip_text(50);
 
         assert!(line.contains("[5 long-tab-nam]"));
         assert!(line.contains("9 total"));
@@ -2407,7 +2518,7 @@ mod tests {
             ..Default::default()
         };
 
-        let line = plugin.detail_status_text(80);
+        let line = plugin.tab_strip_text(80);
 
         assert!(line.contains("[1 "));
         assert!(line.contains("3 total") || line.contains("2 server"));
@@ -2422,6 +2533,51 @@ mod tests {
             plugin.menu_bar(),
             "NoMux  Session  Pane  Tabs  Layout  Commands  Help"
         );
+    }
+
+    #[test]
+    fn menu_bar_renders_right_aligned_tab_indicator_without_hiding_categories() {
+        let plugin = NomuxAppShell {
+            tabs: vec![AppTab {
+                position: 0,
+                name: "shell".to_string(),
+                active: true,
+            }],
+            active_tab_position: Some(0),
+            ..Default::default()
+        };
+
+        let line = segments_to_string(&plugin.styled_menu_bar_segments(100));
+
+        assert!(line.contains("NoMux"));
+        assert!(line.contains("Session"));
+        assert!(line.contains("Pane"));
+        assert!(line.contains("Tabs"));
+        assert!(line.contains("Layout"));
+        assert!(line.contains("Commands"));
+        assert!(line.contains("Help"));
+        assert!(line.contains("Tab 1/1 shell"));
+    }
+
+    #[test]
+    fn menu_bar_hides_tab_indicator_before_truncating_core_menu_on_small_width() {
+        let plugin = NomuxAppShell {
+            tabs: vec![AppTab {
+                position: 0,
+                name: "shell".to_string(),
+                active: true,
+            }],
+            active_tab_position: Some(0),
+            ..Default::default()
+        };
+
+        let line = segments_to_string(&plugin.styled_menu_bar_segments(44));
+
+        assert!(line.contains("NoMux"));
+        assert!(line.contains("Session"));
+        assert!(line.contains("Pane"));
+        assert!(line.contains("Tabs"));
+        assert!(!line.contains("Tab 1/1"));
     }
 
     #[test]
@@ -2683,7 +2839,7 @@ mod tests {
     }
 
     #[test]
-    fn multi_tab_status_row_exposes_tab_and_action_hotspots_together() {
+    fn multi_tab_status_row_exposes_actions_without_direct_tab_hotspots() {
         let plugin = NomuxAppShell {
             tabs: vec![
                 AppTab {
@@ -2702,9 +2858,9 @@ mod tests {
 
         let detail_hotspots = plugin.detail_status_hotspots(100);
 
-        assert!(detail_hotspots
+        assert!(!detail_hotspots
             .iter()
-            .any(|hotspot| matches!(hotspot.action, HotspotAction::GoToTab(1))));
+            .any(|hotspot| matches!(hotspot.action, HotspotAction::GoToTab(_))));
         assert!(detail_hotspots
             .iter()
             .any(|hotspot| matches!(hotspot.action, HotspotAction::NewTab)));
@@ -2717,7 +2873,7 @@ mod tests {
     }
 
     #[test]
-    fn clicking_status_tab_switches_to_that_tab() {
+    fn clicking_status_row_without_action_focuses_controls_instead_of_switching_tab() {
         let mut plugin = NomuxAppShell {
             tabs: vec![
                 AppTab {
@@ -2731,17 +2887,15 @@ mod tests {
                     active: false,
                 },
             ],
+            last_cols: 100,
             ..Default::default()
         };
-        let hotspot = plugin
-            .detail_status_hotspots(100)
-            .into_iter()
-            .find(|hotspot| matches!(hotspot.action, HotspotAction::GoToTab(1)))
-            .expect("tab hotspot");
 
-        assert!(plugin.handle_mouse(&Mouse::LeftClick(1, hotspot.start)));
-        assert_eq!(plugin.mode, Mode::HintOpen);
-        assert!(plugin.status.contains("Switching to tab 2"));
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 95)));
+        assert_eq!(
+            plugin.status,
+            "Controls focused. Click an action again, or use F3/F4/F10."
+        );
     }
 
     #[test]
@@ -3021,9 +3175,9 @@ mod tests {
 
         let help = plugin.contextual_help_text();
 
-        assert!(help.contains("Click a tab"));
+        assert!(help.contains("Tab indicator"));
+        assert!(help.contains("Open Tabs"));
         assert!(help.contains("+ Tab"));
-        assert!(help.contains("Layout"));
         assert!(help.contains("Leave F10"));
     }
 
