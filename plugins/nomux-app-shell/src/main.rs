@@ -109,6 +109,7 @@ enum HotspotAction {
     LeaveRunning,
     Help,
     OpenMenu,
+    OpenTabManager,
     SessionActivate,
     SessionPrev,
     SessionNext,
@@ -637,6 +638,19 @@ impl NomuxAppShell {
             self.activate_selected_command();
             return true;
         }
+        if line == 0 {
+            let cols = if self.last_cols == 0 {
+                80
+            } else {
+                self.last_cols
+            };
+            if let Some(hotspot) = self.tab_indicator_hotspot(cols) {
+                if (hotspot.start..hotspot.end).contains(column) {
+                    self.execute_hotspot(hotspot.action);
+                    return true;
+                }
+            }
+        }
         if line <= 1 {
             if let Some(index) = category_at_column(*column) {
                 self.category = index;
@@ -704,6 +718,17 @@ impl NomuxAppShell {
             }
             Some("menu") => {
                 return self.handle_menu_result(exit_code, stdout, stderr);
+            }
+            Some("tab-manager") => {
+                if exit_code == Some(0) {
+                    self.hint("Tab manager closed.");
+                    self.tab_refresh_budget = self.tab_refresh_budget.max(3);
+                    self.request_tab_refresh();
+                } else {
+                    let message = String::from_utf8_lossy(&stderr);
+                    self.hint(&format!("Could not open tab manager: {}", message.trim()));
+                }
+                return true;
             }
             _ => return false,
         }
@@ -925,6 +950,34 @@ impl NomuxAppShell {
         command
     }
 
+    fn tab_manager_command(&self) -> Vec<String> {
+        vec![
+            "zellij".to_string(),
+            "action".to_string(),
+            "new-pane".to_string(),
+            "--floating".to_string(),
+            "--close-on-exit".to_string(),
+            "--width".to_string(),
+            "64%".to_string(),
+            "--height".to_string(),
+            "45%".to_string(),
+            "--name".to_string(),
+            "NoMux Tabs".to_string(),
+            "--".to_string(),
+            "nomux".to_string(),
+            "tabs".to_string(),
+            "--interactive".to_string(),
+        ]
+    }
+
+    fn open_tab_manager(&mut self) {
+        let command = self.tab_manager_command();
+        let mut context = BTreeMap::new();
+        context.insert("nomux".to_string(), "tab-manager".to_string());
+        dispatch_run_command_owned(&command, context);
+        self.hint("Opening tab manager.");
+    }
+
     fn request_tab_refresh(&mut self) {
         if self.tab_refresh_in_flight || self.tab_refresh_budget == 0 {
             return;
@@ -978,6 +1031,7 @@ impl NomuxAppShell {
                 self.item = 0;
                 self.status = "Menu open. Arrows move, Enter selects, Esc closes.".to_string();
             }
+            HotspotAction::OpenTabManager => self.open_tab_manager(),
             HotspotAction::SessionActivate => self.activate_selected_session(),
             HotspotAction::SessionPrev => self.move_session_selection(-1),
             HotspotAction::SessionNext => self.move_session_selection(1),
@@ -1322,6 +1376,19 @@ impl NomuxAppShell {
             }
         }
         hotspots
+    }
+
+    fn tab_indicator_hotspot(&self, cols: usize) -> Option<Hotspot> {
+        let indicator = self.tab_indicator_text(cols)?;
+        let segment = self
+            .styled_menu_bar_segments(cols)
+            .into_iter()
+            .find(|segment| segment.text.contains(&indicator))?;
+        Some(Hotspot {
+            start: segment.x,
+            end: segment.x + indicator.chars().count(),
+            action: HotspotAction::OpenTabManager,
+        })
     }
 
     fn tabs_items_line(&self) -> String {
@@ -3189,6 +3256,46 @@ mod tests {
 
         assert_eq!(plugin.mode, Mode::MenuOpen);
         assert_eq!(CATEGORIES[plugin.category], Category::Pane);
+    }
+
+    #[test]
+    fn tab_indicator_click_opens_tab_manager_without_opening_tabs_menu_category() {
+        let mut plugin = NomuxAppShell {
+            tabs: vec![AppTab {
+                position: 0,
+                name: "shell".to_string(),
+                active: true,
+            }],
+            active_tab_position: Some(0),
+            last_cols: 100,
+            ..Default::default()
+        };
+        let segment = plugin
+            .styled_menu_bar_segments(100)
+            .into_iter()
+            .find(|segment| segment.text.contains("Tab 1/1 shell"))
+            .expect("tab indicator segment");
+        let column = segment.x + segment.text.find("Tab 1/1").unwrap();
+
+        assert!(plugin.handle_mouse(&Mouse::LeftClick(0, column)));
+
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert!(plugin.status.contains("Opening tab manager"));
+        assert_ne!(CATEGORIES[plugin.category], Category::Tabs);
+    }
+
+    #[test]
+    fn tab_manager_command_opens_floating_pane_that_closes_on_exit() {
+        let plugin = NomuxAppShell::default();
+        let command = plugin.tab_manager_command();
+
+        assert!(command.contains(&"--floating".to_string()));
+        assert!(command.contains(&"--close-on-exit".to_string()));
+        assert!(command.contains(&"NoMux Tabs".to_string()));
+        assert!(command
+            .windows(2)
+            .any(|window| window[0] == "nomux" && window[1] == "tabs"));
+        assert!(command.contains(&"--interactive".to_string()));
     }
 
     #[test]
