@@ -674,7 +674,7 @@ When a user has many workspaces, the manager should be the obvious place to swit
 - Modify: `src/cli.rs`
 - Test: `tests/cli_smoke.rs`
 
-- [ ] **Step 1: Add manager grouping test**
+- [x] **Step 1: Add manager grouping test**
 
 Add:
 
@@ -720,7 +720,7 @@ fn write_workspace_metadata(metadata_dir: &std::path::Path, name: &str, backend:
 }
 ```
 
-- [ ] **Step 2: Run the failing test**
+- [x] **Step 2: Run the failing test**
 
 ```bash
 cargo test --test cli_smoke workspaces_manager_groups_running_recent_stale_and_unmanaged_rows -- --nocapture
@@ -728,7 +728,7 @@ cargo test --test cli_smoke workspaces_manager_groups_running_recent_stale_and_u
 
 Expected: Fail until headings/grouping are added.
 
-- [ ] **Step 3: Implement grouping in `print_workspaces_manager_rows`**
+- [x] **Step 3: Implement grouping in `print_workspaces_manager_rows`**
 
 In `src/cli.rs`, group rows by state label:
 
@@ -756,7 +756,7 @@ for (heading, states) in groups {
 
 Keep existing exact command lines for switch/kill/cleanup visible under each row.
 
-- [ ] **Step 4: Verify existing workspace manager tests**
+- [x] **Step 4: Verify existing workspace manager tests**
 
 ```bash
 cargo test --test cli_smoke workspaces_ -- --nocapture
@@ -764,7 +764,7 @@ cargo test --test cli_smoke workspaces_ -- --nocapture
 
 Expected: Pass after expected output adjustments.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/cli.rs tests/cli_smoke.rs
@@ -778,7 +778,7 @@ git commit -m "feat: group workspace manager rows"
 - Modify: `src/cli.rs`
 - Test: `tests/cli_smoke.rs`
 
-- [ ] **Step 1: Add tests for refresh after stale cleanup**
+- [x] **Step 1: Add tests for refresh after stale cleanup**
 
 Add:
 
@@ -801,7 +801,7 @@ fn workspaces_interactive_cleanup_stale_refreshes_manager() {
 }
 ```
 
-- [ ] **Step 2: Run test**
+- [x] **Step 2: Run test**
 
 ```bash
 cargo test --test cli_smoke workspaces_interactive_cleanup_stale_refreshes_manager -- --nocapture
@@ -809,7 +809,7 @@ cargo test --test cli_smoke workspaces_interactive_cleanup_stale_refreshes_manag
 
 Expected: Fail if the manager does not redraw after cleanup.
 
-- [ ] **Step 3: Add test for kill-all-except-current refresh**
+- [x] **Step 3: Add test for kill-all-except-current refresh**
 
 Add:
 
@@ -836,7 +836,7 @@ fn workspaces_interactive_kill_all_except_current_refreshes_manager() {
 }
 ```
 
-- [ ] **Step 4: Run kill-all refresh test**
+- [x] **Step 4: Run kill-all refresh test**
 
 ```bash
 cargo test --test cli_smoke workspaces_interactive_kill_all_except_current_refreshes_manager -- --nocapture
@@ -844,7 +844,7 @@ cargo test --test cli_smoke workspaces_interactive_kill_all_except_current_refre
 
 Expected: Fail if the manager does not redraw after bulk kill or if current workspace is removed.
 
-- [ ] **Step 5: Update interactive loop**
+- [x] **Step 5: Update interactive loop**
 
 After `cleanup_stale_workspaces(manager, true)?;`, keep the loop alive and redraw:
 
@@ -860,7 +860,7 @@ kill_other_workspaces(manager, Some(current), true)?;
 continue;
 ```
 
-- [ ] **Step 6: Verify interactive tests**
+- [x] **Step 6: Verify interactive tests**
 
 ```bash
 cargo test --test cli_smoke workspaces_interactive_ -- --nocapture
@@ -868,7 +868,7 @@ cargo test --test cli_smoke workspaces_interactive_ -- --nocapture
 
 Expected: Pass.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/cli.rs tests/cli_smoke.rs
@@ -882,7 +882,7 @@ git commit -m "fix: refresh workspace manager after cleanup"
 - Modify: `src/cli.rs`
 - Test: `tests/cli_smoke.rs`
 
-- [ ] **Step 1: Add interactive kill selected test**
+- [x] **Step 1: Add interactive kill selected test**
 
 Add:
 
@@ -906,7 +906,7 @@ fn workspaces_interactive_k_kills_selected_workspace_after_confirmation() {
 }
 ```
 
-- [ ] **Step 2: Run test**
+- [x] **Step 2: Run test**
 
 ```bash
 cargo test --test cli_smoke workspaces_interactive_k_kills_selected_workspace_after_confirmation -- --nocapture
@@ -914,7 +914,7 @@ cargo test --test cli_smoke workspaces_interactive_k_kills_selected_workspace_af
 
 Expected: Fail until `k` action is wired.
 
-- [ ] **Step 3: Implement `k` action**
+- [x] **Step 3: Implement `k` action**
 
 In `run_workspaces_interactive`, track a selected row index from numeric input. Add:
 
@@ -935,7 +935,7 @@ In `run_workspaces_interactive`, track a selected row index from numeric input. 
 
 Use existing manager kill APIs and current confirmation helper style. Do not kill unmanaged backend-only rows unless there is an explicit existing backend deletion path for them.
 
-- [ ] **Step 4: Update manager footer**
+- [x] **Step 4: Update manager footer**
 
 Print:
 
@@ -943,7 +943,7 @@ Print:
 [number] Select   [S] Switch   [K] Kill selected   [A] Kill all except current   [C] Cleanup stale   [R] Refresh   [Q] Close
 ```
 
-- [ ] **Step 5: Verify workspace manager tests**
+- [x] **Step 5: Verify workspace manager tests**
 
 ```bash
 cargo test --test cli_smoke workspaces_ -- --nocapture
@@ -951,7 +951,7 @@ cargo test --test cli_smoke workspaces_ -- --nocapture
 
 Expected: Pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/cli.rs tests/cli_smoke.rs README.md

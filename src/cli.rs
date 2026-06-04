@@ -2366,8 +2366,12 @@ fn run_workspaces_interactive(
     backend: &ZellijBackend,
     current: Option<&str>,
 ) -> Result<()> {
+    let mut selected_index = 0usize;
     loop {
-        let rows = print_workspaces_manager_rows(manager, current)?;
+        let rows = print_workspaces_manager_rows(manager, current, Some(selected_index))?;
+        if selected_index >= rows.len() {
+            selected_index = 0;
+        }
         print!("Choice: ");
         std::io::stdout().flush()?;
 
@@ -2417,8 +2421,10 @@ fn run_workspaces_interactive(
                 .split_whitespace()
                 .nth(1)
                 .and_then(|value| value.parse::<usize>().ok())
-                .and_then(|number| rows.get(number.saturating_sub(1)))
-                .or_else(|| rows.first());
+                .map(|number| number.saturating_sub(1))
+                .inspect(|index| selected_index = *index)
+                .and_then(|index| rows.get(index))
+                .or_else(|| rows.get(selected_index));
             let Some(row) = selected else {
                 eprintln!("No workspace selected.");
                 continue;
@@ -2446,14 +2452,23 @@ fn run_workspaces_interactive(
         }
 
         let selected = if input.is_empty() {
-            rows.first()
+            rows.get(selected_index)
+        } else if input.eq_ignore_ascii_case("s") || input.eq_ignore_ascii_case("switch") {
+            rows.get(selected_index)
         } else if let Ok(number) = input.parse::<usize>() {
-            rows.get(number.saturating_sub(1))
+            let index = number.saturating_sub(1);
+            if let Some(row) = rows.get(index) {
+                selected_index = index;
+                println!("Selected {}.", row.name);
+            } else {
+                eprintln!("Choose 1-{}.", rows.len());
+            }
+            continue;
         } else {
             None
         };
         let Some(row) = selected else {
-            eprintln!("Choose Enter, a number, n, a, c, r, or q.");
+            eprintln!("Choose a number, Enter, s, n, k, a, c, r, or q.");
             continue;
         };
         match &row.primary_action {
@@ -2473,7 +2488,7 @@ fn print_workspaces_manager(
     manager: &WorkspaceManager<ZellijBackend>,
     current: Option<&str>,
 ) -> Result<()> {
-    print_workspaces_manager_rows(manager, current)?;
+    print_workspaces_manager_rows(manager, current, None)?;
     Ok(())
 }
 
@@ -2493,6 +2508,7 @@ fn confirm_prompt(prompt: &str) -> Result<bool> {
 fn print_workspaces_manager_rows(
     manager: &WorkspaceManager<ZellijBackend>,
     current: Option<&str>,
+    selected: Option<usize>,
 ) -> Result<Vec<SessionPickerRow>> {
     let report = manager.session_report()?;
     print_backend_warning(report.backend_warning.as_deref());
@@ -2505,36 +2521,33 @@ fn print_workspaces_manager_rows(
         println!("No workspaces found.");
     }
 
-    for (index, row) in table.rows.iter().enumerate() {
-        let marker = if current == Some(row.name.as_str()) {
-            "*"
-        } else {
-            " "
-        };
-        let pane_summary = row.pane_summary.as_deref().unwrap_or("unknown");
-        println!(
-            "{marker} [{}] {}  {}  {}  {}",
-            index + 1,
-            row.name,
-            row.state_label,
-            row.panes,
-            pane_summary
-        );
-        if let Some(project_path) = &row.project_path {
-            println!("      Project: {project_path}");
-        }
-        match &row.primary_action {
-            SessionPickerAction::Attach { command }
-            | SessionPickerAction::Resurrect { command }
-            | SessionPickerAction::Cleanup { command }
-            | SessionPickerAction::InspectBackend { command } => {
-                println!("      Action: {command}");
+    let groups = [
+        ("Running", &[SessionPickerState::Running][..]),
+        ("Recent / exited", &[SessionPickerState::Exited][..]),
+        (
+            "Recovery",
+            &[SessionPickerState::Stale, SessionPickerState::Unmanaged][..],
+        ),
+    ];
+    for (heading, states) in groups {
+        let mut printed_heading = false;
+        for (index, row) in table
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| states.contains(&row.state))
+        {
+            if !printed_heading {
+                println!();
+                println!("{heading}");
+                printed_heading = true;
             }
+            print_workspace_manager_row(index, row, current, selected);
         }
     }
 
     println!();
-    println!("[Enter/number] Switch   [N] New   [K or K 2] Kill selected   [A] Kill all except current   [C] Cleanup stale   [R] Refresh   [Q] Close");
+    println!("[number] Select   [Enter/S] Switch   [N] New   [K or K 2] Kill selected   [A] Kill all except current   [C] Cleanup stale   [R] Refresh   [Q] Close");
     if let Some(current) = current {
         println!(
             "Kill all except current: nomux workspaces kill-others --current {} --yes",
@@ -2546,6 +2559,40 @@ fn print_workspaces_manager_rows(
     println!("Cleanup stale: nomux workspaces cleanup-stale --yes");
 
     Ok(table.rows)
+}
+
+fn print_workspace_manager_row(
+    index: usize,
+    row: &SessionPickerRow,
+    current: Option<&str>,
+    selected: Option<usize>,
+) {
+    let marker = match (current == Some(row.name.as_str()), selected == Some(index)) {
+        (true, true) => "*> ",
+        (true, false) => "* ",
+        (false, true) => "> ",
+        (false, false) => "  ",
+    };
+    let pane_summary = row.pane_summary.as_deref().unwrap_or("unknown");
+    println!(
+        "{marker}[{}] {}  {}  {}  {}",
+        index + 1,
+        row.name,
+        row.state_label,
+        row.panes,
+        pane_summary
+    );
+    if let Some(project_path) = &row.project_path {
+        println!("      Project: {project_path}");
+    }
+    match &row.primary_action {
+        SessionPickerAction::Attach { command }
+        | SessionPickerAction::Resurrect { command }
+        | SessionPickerAction::Cleanup { command }
+        | SessionPickerAction::InspectBackend { command } => {
+            println!("      Action: {command}");
+        }
+    }
 }
 
 fn switch_workspace_from_manager(

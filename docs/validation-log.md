@@ -40,6 +40,15 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 | First click | `nomux-e2e-first-click-1780531810` | Attached with `nomux attach`, sent SGR mouse click at `Split >` twice through PTY | Pass: first click focused `nomux-app-shell` with one terminal pane; second click dispatched split and showed `Split right: focused terminal -> new pane.` | Pass: `nomux kill nomux-e2e-first-click-1780531810 --yes`; no session row remained |
 | Split geometry | `nomux-e2e-split-1780531800` | `scripts/manual/app_shell_e2e_probe.py --case split-geometry --session nomux-e2e-split-1780531800` plus attached PTY and Zellij CLI split | Pass: before split one terminal pane at `x=0,y=2,cols=80,rows=22`; after split terminal panes at `x=0,y=2,cols=40,rows=22` and `x=40,y=2,cols=40,rows=22`; app-shell plugin stayed at `x=0,y=0,cols=80,rows=2` | Pass: probe cleanup removed workspace; no session row remained |
 
+### Phase 2 Workspace Manager
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Grouped rows | `cargo test --test cli_smoke workspaces_manager_groups_running_recent_stale_and_unmanaged_rows -- --nocapture` | Red before grouping, pass after `Running`, `Recent / exited`, and `Recovery` headings were added |
+| Cleanup refresh | `cargo test --test cli_smoke workspaces_interactive_cleanup_stale_refreshes_manager -- --nocapture` | Pass: cleanup already redrew the manager; regression test retained |
+| Selected kill | `cargo test --test cli_smoke workspaces_interactive_k_kills_selected_workspace_after_confirmation -- --nocapture` | Red before selected-row state because `1` switched immediately; pass after number-select plus `K` kill |
+| Workspace suite | `cargo test --test cli_smoke workspaces_ -- --nocapture` | Pass: 10 tests |
+
 ### Final Verification
 
 - CLI build:

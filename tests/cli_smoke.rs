@@ -2948,7 +2948,8 @@ fn workspaces_command_shows_full_manager_with_current_workspace_and_actions() {
         .stdout(contains("running"))
         .stdout(contains("[2] old"))
         .stdout(contains("stale"))
-        .stdout(contains("[Enter/number] Switch"))
+        .stdout(contains("[number] Select"))
+        .stdout(contains("[Enter/S] Switch"))
         .stdout(contains("[N] New"))
         .stdout(contains("[K or K 2] Kill selected"))
         .stdout(contains("[A] Kill all except current"))
@@ -2957,6 +2958,45 @@ fn workspaces_command_shows_full_manager_with_current_workspace_and_actions() {
             "nomux workspaces kill-others --current keep --yes",
         ))
         .stdout(contains("nomux workspaces cleanup-stale --yes"));
+}
+
+#[test]
+fn workspaces_manager_groups_running_recent_stale_and_unmanaged_rows() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir(Some(
+        "nomux-keep\nnomux-recent [Created 1s ago] (EXITED - attach to resurrect)\nnomux-unmanaged\n",
+    ));
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut current = WorkspaceMetadata::new(
+        "keep".to_string(),
+        Some("/work/keep".to_string()),
+        "simple".to_string(),
+    );
+    current.backend_session = "nomux-keep".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", current.id)), &current).unwrap();
+
+    let mut stale = WorkspaceMetadata::new(
+        "stale-one".to_string(),
+        Some("/work/stale".to_string()),
+        "simple".to_string(),
+    );
+    stale.backend_session = "nomux-stale-one".to_string();
+    write_metadata(&metadata_dir.join(format!("{}.json", stale.id)), &stale).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["workspaces", "--current", "keep"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("Running"))
+        .stdout(contains("Recent / exited"))
+        .stdout(contains("Recovery"))
+        .stdout(contains("* [1] keep"))
+        .stdout(contains("recent"))
+        .stdout(contains("stale-one"))
+        .stdout(contains("unmanaged"));
 }
 
 #[test]
@@ -3027,8 +3067,80 @@ fn workspaces_interactive_a_refreshes_after_killing_other_workspaces() {
         .nth(1)
         .expect("manager output after kill");
     assert!(after_kill.contains("NoMux Workspaces"));
-    assert!(after_kill.contains("* [1] keep  running"));
+    assert!(after_kill.contains("*> [1] keep  running"));
     assert!(!after_kill.contains("old  running"));
+    assert!(!old_path.exists());
+}
+
+#[test]
+fn workspaces_interactive_cleanup_stale_refreshes_manager() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_mutable_sessions("");
+    let metadata_dir = home.path().join("workspaces");
+
+    let stale = WorkspaceMetadata::new("stale-one".to_string(), None, "simple".to_string());
+    let stale_path = metadata_dir.join(format!("{}.json", stale.id));
+    write_metadata(&stale_path, &stale).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let assert = cmd
+        .args(["workspaces", "--interactive"])
+        .write_stdin("c\ny\nq\n")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+    let stdout = String::from_utf8_lossy(&assert.get_output().stdout);
+    assert!(
+        stdout.contains("Cleaned up 1 stale workspace"),
+        "stdout:\n{stdout}"
+    );
+    let after_cleanup = stdout
+        .split("Cleaned up 1 stale workspace")
+        .nth(1)
+        .expect("manager output after cleanup");
+    assert!(
+        after_cleanup.contains("NoMux Workspaces")
+            && after_cleanup.contains("No workspaces found."),
+        "stdout after cleanup:\n{after_cleanup}"
+    );
+    assert!(!stale_path.exists());
+}
+
+#[test]
+fn workspaces_interactive_k_kills_selected_workspace_after_confirmation() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_mutable_sessions("nomux-old\n");
+    let metadata_dir = home.path().join("workspaces");
+
+    let mut old = WorkspaceMetadata::new("old".to_string(), None, "simple".to_string());
+    old.backend_session = "nomux-old".to_string();
+    let old_path = metadata_dir.join(format!("{}.json", old.id));
+    write_metadata(&old_path, &old).unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    let assert = cmd
+        .args(["workspaces", "--interactive"])
+        .write_stdin("1\nk\ny\nq\n")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success();
+    let stdout = String::from_utf8_lossy(&assert.get_output().stdout);
+    assert!(stdout.contains("Selected old."), "stdout:\n{stdout}");
+    assert!(
+        stdout.contains("Kill workspace old? [y/N]"),
+        "stdout:\n{stdout}"
+    );
+    assert!(stdout.contains("Killed workspace old"), "stdout:\n{stdout}");
+    let after_kill = stdout
+        .split("Killed workspace old")
+        .nth(1)
+        .expect("manager output after selected kill");
+    assert!(
+        after_kill.contains("NoMux Workspaces") && after_kill.contains("No workspaces found."),
+        "stdout after kill:\n{after_kill}"
+    );
     assert!(!old_path.exists());
 }
 
