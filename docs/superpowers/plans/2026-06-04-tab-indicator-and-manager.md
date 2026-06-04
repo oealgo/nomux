@@ -4,7 +4,7 @@
 
 **Goal:** Always show the current tab position/name without polluting the action row, and let users click it to open a readable floating tab manager for switching and basic tab actions.
 
-**Architecture:** Keep the app-shell plugin at the proven two-row height. Row 1 remains the menu bar and gains a right-aligned compact tab indicator such as `Tab 1/1 shell`; row 2 remains the status/action row and must not carry full tab lists. Clicking the row-1 tab indicator opens a floating `nomux tabs --interactive` pane, implemented as a CLI manager that uses Zellij `list-tabs`, `go-to-tab`, `new-tab`, and `close-tab`.
+**Architecture:** Keep the app-shell plugin at the proven two-row height. Row 1 remains the menu bar and gains a right-aligned compact tab indicator such as `Tab 1/1 shell`; row 2 remains the status/action row and must not carry full tab lists. Clicking the row-1 tab indicator opens a floating `nomux tabs --interactive` pane, implemented as a CLI manager that uses Zellij `list-tabs`, `go-to-tab`, `new-tab`, and guarded close behavior. Closing a selected non-current tab is only enabled when Zellij exposes a stable tab id; otherwise the manager shows a safe current-tab close fallback and does not guess.
 
 **Tech Stack:** Rust, clap, serde/serde_json, Zellij CLI/action API, zellij-tile plugin APIs, cargo integration tests, existing `plugins/nomux-app-shell` unit tests.
 
@@ -20,8 +20,11 @@
   - narrow width fallback: `Tab 2/5`
   - very narrow width fallback: hide the indicator before truncating menu categories.
 - Row 2 never starts with `Tabs:`. It remains for workspace/pane context and high-frequency actions such as `+ Tab`, `Split >`, `Split v`, `Layout`, and `Leave F10`.
+- If tab data is not known yet, do not render a fake placeholder such as `Tab ?/?` or `[current]`. The plugin already requests a tab refresh; the indicator appears once real tab data arrives.
 - Clicking the tab indicator opens a floating manager. It is not a dropdown, because the plugin pane cannot reliably overlay terminal panes like a GUI menu.
 - The first implementation should support keyboard-first tab manager actions. Mouse inside the floating manager is explicitly a later enhancement unless it can be done with normal terminal input without increasing risk.
+- Tab manager `Switch` validates the requested number against the current tab list before dispatching. It must reject `0`, out-of-range numbers, and stale selections with actionable messages.
+- Tab manager `Close` is conservative: `nomux tabs close --yes` closes only the current active tab. `K` in the manager closes the selected tab only if Zellij JSON includes a stable tab id and a `close-tab-by-id` helper is available; otherwise it shows `Close current tab with: nomux tabs close --yes`.
 
 ## File Map
 
@@ -34,7 +37,7 @@
   - Add `nomux tabs` command and subcommands or flags.
   - Add help text for `nomux help tabs`.
 - `src/backend/zellij.rs`
-  - Add narrow public helpers for `list-tabs --json`, `go-to-tab`, `new-tab`, and `close-tab` if direct CLI calls in `src/cli.rs` would duplicate process handling.
+  - Add narrow public helpers for `list-tabs --json`, `go-to-tab`, `new-tab`, `close-tab`, and `close-tab-by-id` if direct CLI calls in `src/cli.rs` would duplicate process handling.
 - `src/control/tabs.rs`
   - New focused module for parsing Zellij tab JSON and formatting/handling CLI tab-manager rows.
 - `src/control/mod.rs`
@@ -52,7 +55,36 @@
 
 ## Phase 0: Baseline Guardrails
 
-### Task 0: Record Current Fragile Contracts
+### Task 0A: Verify Zellij Tab JSON Shape
+
+**Files:**
+- Modify: `docs/validation-log.md`
+
+- [ ] **Step 1: Capture attached-session tab JSON when possible**
+
+Run in a real attached NoMux/Zellij workspace:
+
+```bash
+zellij action list-tabs --json
+```
+
+Expected:
+
+- JSON includes `position`, `name`, and `active` fields.
+- If JSON also includes a stable id field such as `id` or `tab_id`, record the exact field name for selected-tab close support.
+- If no stable id is present, record that selected non-current close is intentionally disabled and only current-tab close is exposed.
+
+- [ ] **Step 2: Record the result**
+
+Append to the validation log:
+
+```markdown
+| Zellij tab JSON shape | `zellij action list-tabs --json` in attached workspace | Pass/Blocked; fields observed: position/name/active/<id field or no stable id> |
+```
+
+If this cannot be run in the current environment, mark it `Blocked` and continue with parser tests that accept optional ids. Do not block indicator/switch implementation on selected-tab close.
+
+### Task 0B: Record Current Fragile Contracts
 
 **Files:**
 - Modify: `docs/validation-log.md`
@@ -766,8 +798,8 @@ use nomux::control::tabs::{parse_zellij_tabs, TabRow};
 fn parses_zellij_tab_json_rows() {
     let rows = parse_zellij_tabs(
         r#"[
-            {"position":0,"name":"shell","active":false},
-            {"position":1,"name":"server","active":true}
+            {"position":0,"name":"shell","active":false,"id":10},
+            {"position":1,"name":"server","active":true,"id":11}
         ]"#,
     )
     .unwrap();
@@ -779,11 +811,13 @@ fn parses_zellij_tab_json_rows() {
                 position: 0,
                 name: "shell".to_string(),
                 active: false,
+                id: Some(10),
             },
             TabRow {
                 position: 1,
                 name: "server".to_string(),
                 active: true,
+                id: Some(11),
             },
         ]
     );
@@ -796,11 +830,13 @@ fn tab_manager_lines_mark_current_tab() {
             position: 0,
             name: "shell".to_string(),
             active: false,
+            id: Some(10),
         },
         TabRow {
             position: 1,
             name: "server".to_string(),
             active: true,
+            id: Some(11),
         },
     ];
 
@@ -811,7 +847,23 @@ fn tab_manager_lines_mark_current_tab() {
     assert!(output.contains("[number] Select"));
     assert!(output.contains("[Enter/S] Switch"));
     assert!(output.contains("[N] New tab"));
+    assert!(output.contains("[K] Close selected"));
     assert!(output.contains("[Q] Close"));
+}
+
+#[test]
+fn tab_manager_footer_does_not_advertise_selected_close_without_ids() {
+    let rows = vec![TabRow {
+        position: 0,
+        name: "shell".to_string(),
+        active: true,
+        id: None,
+    }];
+
+    let output = nomux::control::tabs::render_tab_manager(&rows, Some(0));
+
+    assert!(output.contains("[K] Close current help"));
+    assert!(!output.contains("[K] Close selected"));
 }
 ```
 
@@ -839,6 +891,7 @@ pub struct TabRow {
     pub position: usize,
     pub name: String,
     pub active: bool,
+    pub id: Option<usize>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -846,6 +899,8 @@ struct ZellijTabJsonRow {
     position: usize,
     name: Option<String>,
     active: Option<bool>,
+    #[serde(alias = "tab_id")]
+    id: Option<usize>,
 }
 
 pub fn parse_zellij_tabs(json: &str) -> Result<Vec<TabRow>, String> {
@@ -860,6 +915,7 @@ pub fn parse_zellij_tabs(json: &str) -> Result<Vec<TabRow>, String> {
                 .filter(|name| !name.trim().is_empty())
                 .unwrap_or_else(|| format!("Tab {}", row.position + 1)),
             active: row.active.unwrap_or(false),
+            id: row.id,
         })
         .collect())
 }
@@ -881,12 +937,41 @@ pub fn render_tab_manager(rows: &[TabRow], selected: Option<usize>) -> String {
             ));
         }
     }
-    output.push_str("\n[number] Select   [Enter/S] Switch   [N] New tab   [K] Close tab...   [R] Refresh   [Q] Close\n");
+    let close_hint = if rows.iter().any(|row| row.id.is_some()) {
+        "[K] Close selected..."
+    } else {
+        "[K] Close current help"
+    };
+    output.push_str(&format!(
+        "\n[number] Select   [Enter/S] Switch   [N] New tab   {close_hint}   [R] Refresh   [Q] Close\n"
+    ));
     output
 }
 
 fn sanitize_tab_name(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+```
+
+Add an extra parser test for the no-id case:
+
+```rust
+#[test]
+fn parses_tabs_without_stable_ids() {
+    let rows = parse_zellij_tabs(
+        r#"[{"position":0,"name":"shell","active":true}]"#,
+    )
+    .unwrap();
+
+    assert_eq!(rows[0].id, None);
+    assert_eq!(rows[0].position, 0);
+    assert!(rows[0].active);
+}
+
+#[test]
+fn invalid_tab_json_returns_actionable_error() {
+    let error = parse_zellij_tabs("not json").unwrap_err();
+    assert!(error.contains("invalid zellij tabs JSON"));
 }
 ```
 
@@ -938,7 +1023,7 @@ fn tabs_command_lists_current_tabs_with_actions() {
         .stdout(contains("NoMux Tabs"))
         .stdout(contains("> [2] server"))
         .stdout(contains("[N] New tab"))
-        .stdout(contains("[K] Close tab"));
+        .stdout(contains("[K] Close current help"));
 }
 
 #[test]
@@ -963,6 +1048,27 @@ fn tabs_switch_dispatches_go_to_tab() {
 }
 
 #[test]
+fn tabs_switch_rejects_unknown_tab_number_before_dispatch() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_json(
+        r#"[{"position":0,"name":"shell","active":true},{"position":1,"name":"server","active":false}]"#,
+    );
+    let log_path = fake_zellij.path().join("zellij.log");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["tabs", "switch", "9"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .failure()
+        .stderr(contains("No tab 9"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(!log.contains("go-to-tab 9"));
+}
+
+#[test]
 fn tabs_interactive_number_then_enter_switches_and_exits() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_tabs_json(
@@ -984,6 +1090,67 @@ fn tabs_interactive_number_then_enter_switches_and_exits() {
     let log = std::fs::read_to_string(log_path).unwrap();
     assert!(log.contains("action go-to-tab 2"));
 }
+
+#[test]
+fn tabs_interactive_k_closes_selected_tab_by_id_after_confirmation() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_json(
+        r#"[{"position":0,"name":"shell","active":true,"id":10},{"position":1,"name":"server","active":false,"id":11}]"#,
+    );
+    let log_path = fake_zellij.path().join("zellij.log");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["tabs", "--interactive"])
+        .write_stdin("2\nk\nyes\n")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Selected tab 2."))
+        .stdout(contains("Closed tab 2"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action close-tab-by-id 11"));
+}
+
+#[test]
+fn tabs_interactive_k_without_stable_id_refuses_to_guess() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_json(
+        r#"[{"position":0,"name":"shell","active":true},{"position":1,"name":"server","active":false}]"#,
+    );
+    let log_path = fake_zellij.path().join("zellij.log");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["tabs", "--interactive"])
+        .write_stdin("2\nk\nq\n")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Selected tab 2."))
+        .stderr(contains("Cannot close selected tab safely"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(!log.contains("close-tab-by-id"));
+    assert!(!log.contains("close-tab"));
+}
+
+#[test]
+fn tabs_command_reports_list_tabs_failure() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_error("not inside a zellij session");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("tabs")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .failure()
+        .stderr(contains("zellij action list-tabs --json exited"));
+}
 ```
 
 Add helper:
@@ -993,6 +1160,8 @@ fn fake_zellij_dir_with_tabs_json(tabs_json: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let binary = dir.path().join("zellij");
     let log = dir.path().join("zellij.log");
+    let tabs = dir.path().join("tabs.json");
+    std::fs::write(&tabs, tabs_json).unwrap();
     std::fs::write(
         &binary,
         format!(
@@ -1004,7 +1173,7 @@ if [ "$1" = "--config" ]; then
   shift 2
 fi
 if [ "$1" = "action" ] && [ "$2" = "list-tabs" ]; then
-  printf '%s' '{tabs_json}'
+  /bin/cat '{tabs_path}'
   exit 0
 fi
 if [ "$1" = "action" ] && [ "$2" = "go-to-tab" ]; then
@@ -1016,13 +1185,39 @@ fi
 if [ "$1" = "action" ] && [ "$2" = "close-tab" ]; then
   exit 0
 fi
+if [ "$1" = "action" ] && [ "$2" = "close-tab-by-id" ]; then
+  exit 0
+fi
 exit 0
 "#,
-            tabs_json = tabs_json.replace('\'', r#"'\''"#)
+            tabs_path = tabs.display()
         ),
     )
     .unwrap();
     std::fs::write(&log, "").unwrap();
+    make_executable(&binary);
+    dir
+}
+
+fn fake_zellij_dir_with_tabs_error(message: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("zellij");
+    std::fs::write(
+        &binary,
+        format!(
+            r#"#!/bin/sh
+if [ "$1" = "--config" ]; then
+  shift 2
+fi
+if [ "$1" = "action" ] && [ "$2" = "list-tabs" ]; then
+  echo "{message}" >&2
+  exit 1
+fi
+exit 0
+"#
+        ),
+    )
+    .unwrap();
     make_executable(&binary);
     dir
 }
@@ -1035,7 +1230,11 @@ Run each filter separately:
 ```bash
 cargo test --test cli_smoke tabs_command_lists_current_tabs_with_actions -- --nocapture
 cargo test --test cli_smoke tabs_switch_dispatches_go_to_tab -- --nocapture
+cargo test --test cli_smoke tabs_switch_rejects_unknown_tab_number_before_dispatch -- --nocapture
 cargo test --test cli_smoke tabs_interactive_number_then_enter_switches_and_exits -- --nocapture
+cargo test --test cli_smoke tabs_interactive_k_closes_selected_tab_by_id_after_confirmation -- --nocapture
+cargo test --test cli_smoke tabs_interactive_k_without_stable_id_refuses_to_guess -- --nocapture
+cargo test --test cli_smoke tabs_command_reports_list_tabs_failure -- --nocapture
 ```
 
 Expected:
@@ -1093,6 +1292,17 @@ pub fn go_to_tab(&self, one_based_tab: usize) -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+pub fn close_tab_by_id(&self, tab_id: usize) -> anyhow::Result<()> {
+    let status = self
+        .command()
+        .args(["action", "close-tab-by-id", &tab_id.to_string()])
+        .status()?;
+    if !status.success() {
+        anyhow::bail!("zellij action close-tab-by-id exited with {status}");
+    }
+    Ok(())
+}
 ```
 
 Existing `new_active_tab` and `close_active_tab` can be reused for new/close behavior.
@@ -1111,6 +1321,10 @@ fn run_tabs(
         Some(TabCommand::Switch { tab }) => {
             if tab == 0 {
                 bail!("tab numbers start at 1");
+            }
+            let rows = current_tab_rows(backend)?;
+            if !rows.iter().any(|row| row.position + 1 == tab) {
+                bail!("No tab {tab}");
             }
             backend.go_to_tab(tab)?;
             println!("Switched to tab {tab}");
@@ -1204,7 +1418,29 @@ fn run_tabs_interactive(backend: &ZellijBackend) -> Result<()> {
             }
             "r" | "R" => continue,
             "k" | "K" => {
-                eprintln!("Close current tab with: nomux tabs close --yes");
+                let Some(row) = rows.get(selected) else {
+                    eprintln!("No tab selected.");
+                    continue;
+                };
+                if let Some(tab_id) = row.id {
+                    eprintln!(
+                        "Close tab {} ({})? Type `yes` to confirm.",
+                        row.position + 1,
+                        row.name
+                    );
+                    let mut confirmation = String::new();
+                    if std::io::stdin().read_line(&mut confirmation)? == 0 {
+                        return Ok(());
+                    }
+                    if confirmation.trim() == "yes" {
+                        backend.close_tab_by_id(tab_id)?;
+                        println!("Closed tab {}", row.position + 1);
+                        return Ok(());
+                    }
+                    println!("Close cancelled.");
+                } else {
+                    eprintln!("Cannot close selected tab safely because Zellij did not report a stable tab id. Close the current tab with: nomux tabs close --yes");
+                }
             }
             value => {
                 if let Ok(number) = value.parse::<usize>() {
@@ -1225,7 +1461,7 @@ fn run_tabs_interactive(backend: &ZellijBackend) -> Result<()> {
 }
 ```
 
-This loop intentionally exits after switch/new so the floating pane closes and returns focus to the selected tab. It does not keep a manager open after switching.
+This loop intentionally exits after switch, new tab, or confirmed selected-tab close so the floating pane closes and returns focus to the workspace. It does not keep a manager open after switching.
 
 - [ ] **Step 7: Run CLI tests**
 
@@ -1235,7 +1471,10 @@ Run:
 cargo test --test zellij_tabs -- --nocapture
 cargo test --test cli_smoke tabs_command_lists_current_tabs_with_actions -- --nocapture
 cargo test --test cli_smoke tabs_switch_dispatches_go_to_tab -- --nocapture
+cargo test --test cli_smoke tabs_switch_rejects_unknown_tab_number_before_dispatch -- --nocapture
 cargo test --test cli_smoke tabs_interactive_number_then_enter_switches_and_exits -- --nocapture
+cargo test --test cli_smoke tabs_interactive_k_closes_selected_tab_by_id_after_confirmation -- --nocapture
+cargo test --test cli_smoke tabs_interactive_k_without_stable_id_refuses_to_guess -- --nocapture
 ```
 
 Expected:
