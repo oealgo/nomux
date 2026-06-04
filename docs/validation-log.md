@@ -37,6 +37,8 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 | Case | Workspace | Command | Result | Cleanup |
 | --- | --- | --- | --- | --- |
 | Render probe | `nomux-e2e-render-1780531724` | `scripts/manual/app_shell_e2e_probe.py --case render --session nomux-e2e-render-1780531724` | Pass: app-shell plugin pane detected | Pass: `nomux sessions \| rg 'nomux-e2e-render'` returned no rows |
+| First click | `nomux-e2e-first-click-1780531810` | Attached with `nomux attach`, sent SGR mouse click at `Split >` twice through PTY | Pass: first click focused `nomux-app-shell` with one terminal pane; second click dispatched split and showed `Split right: focused terminal -> new pane.` | Pass: `nomux kill nomux-e2e-first-click-1780531810 --yes`; no session row remained |
+| Split geometry | `nomux-e2e-split-1780531800` | `scripts/manual/app_shell_e2e_probe.py --case split-geometry --session nomux-e2e-split-1780531800` plus attached PTY and Zellij CLI split | Pass: before split one terminal pane at `x=0,y=2,cols=80,rows=22`; after split terminal panes at `x=0,y=2,cols=40,rows=22` and `x=40,y=2,cols=40,rows=22`; app-shell plugin stayed at `x=0,y=0,cols=80,rows=2` | Pass: probe cleanup removed workspace; no session row remained |
 
 ### Final Verification
 
@@ -44,6 +46,7 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 - Plugin build:
 - Installed binary:
 - Installed plugin:
+- Phase 1 installed plugin hash: `da12ee6012cc59b9b642eb8e88e74c3d998fbac8f29c9477d4c8699be36eb87f`
 - `nomux doctor` after install:
 
 ## 2026-06-03 App Shell Tab/Status Row Regression

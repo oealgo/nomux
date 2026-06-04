@@ -78,6 +78,21 @@ def terminal_pane_count(panes):
     return sum(1 for pane in panes if not pane.get("is_plugin"))
 
 
+def terminal_panes(panes):
+    return [pane for pane in panes if not pane.get("is_plugin") and not pane.get("is_suppressed")]
+
+
+def assert_side_by_side_below_app_shell(panes):
+    terms = terminal_panes(panes)
+    if len(terms) < 2:
+        raise AssertionError(f"expected at least 2 terminal panes, got {len(terms)}")
+    if min(pane["pane_y"] for pane in terms) < 2:
+        raise AssertionError(f"terminal pane placed inside app-shell rows: {terms}")
+    widths = sorted(pane["pane_columns"] for pane in terms[:2])
+    if widths[0] < 20:
+        raise AssertionError(f"split pane width too small: {terms}")
+
+
 def case_render(session):
     cleanup_session(session)
     try:
@@ -112,11 +127,27 @@ def case_first_click(session):
         cleanup_session(session)
 
 
+def case_split_geometry(session):
+    cleanup_session(session)
+    run(["nomux", "new", "--detach", session])
+    print(f"In another terminal run: nomux attach {session}")
+    print("Click a terminal pane, then click Split > in the app shell.")
+    print("Press Enter here after the split is visible.")
+    try:
+        input()
+        assert_side_by_side_below_app_shell(list_panes(session))
+        print("split geometry ok")
+    finally:
+        cleanup_session(session)
+
+
 def run_case(case, session):
     if case == "render":
         case_render(session)
     elif case == "first-click":
         case_first_click(session)
+    elif case == "split-geometry":
+        case_split_geometry(session)
     else:
         raise SystemExit(f"case {case} is not implemented yet")
 

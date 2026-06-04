@@ -415,7 +415,7 @@ git commit -m "test: document app shell e2e mouse probe"
 - Modify: `plugins/nomux-app-shell/src/main.rs`
 - Test: `plugins/nomux-app-shell/src/main.rs`
 
-- [ ] **Step 1: Write a regression test for app-shell focus guidance**
+- [x] **Step 1: Write a regression test for app-shell focus guidance**
 
 Add a unit test near the existing mouse tests:
 
@@ -435,7 +435,7 @@ fn first_click_guidance_is_visible_when_controls_are_focused() {
 }
 ```
 
-- [ ] **Step 2: Run the focused test**
+- [x] **Step 2: Run the focused test**
 
 Run:
 
@@ -445,7 +445,7 @@ cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml first_click_guidan
 
 Expected: Pass once the status line preserves the guidance.
 
-- [ ] **Step 3: If live testing proves first-click cannot dispatch, update status on menu focus**
+- [x] **Step 3: If live testing proves first-click cannot dispatch, update status on menu focus**
 
 In `handle_mouse`, if Zellij only delivers the click after plugin focus, leave behavior honest. In `handle_key`/mouse paths that open or focus controls, use:
 
@@ -455,7 +455,7 @@ self.status = "Controls focused. Click an action again, or use F3/F4/F10.".to_st
 
 Do not claim "one click" in docs unless the live probe proves it.
 
-- [ ] **Step 4: If live testing proves first-click can dispatch, keep direct hotspot dispatch**
+- [x] **Step 4: If live testing proves first-click can dispatch, keep direct hotspot dispatch**
 
 If the first click reaches `handle_mouse`, no new UX status is needed. Preserve:
 
@@ -471,7 +471,7 @@ if detail_row_click && matches!(self.mode, Mode::Idle | Mode::HintOpen) {
 }
 ```
 
-- [ ] **Step 5: Validate live behavior with the first-click case**
+- [x] **Step 5: Validate live behavior with the first-click case**
 
 Run the manual probe in a real attached terminal:
 
@@ -484,7 +484,7 @@ Expected:
 - either first click dispatches split,
 - or first click focuses controls and status gives a clear second-click / F-key fallback.
 
-- [ ] **Step 6: Record first-click outcome**
+- [x] **Step 6: Record first-click outcome**
 
 Append the exact outcome to `docs/validation-log.md`:
 
@@ -492,7 +492,7 @@ Append the exact outcome to `docs/validation-log.md`:
 | First click | `nomux-e2e-first-click-1780000003` | `scripts/manual/app_shell_e2e_probe.py --case first-click --session nomux-e2e-first-click-1780000003` | first click dispatched / first click focused only | cleaned |
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add plugins/nomux-app-shell/src/main.rs docs/validation-log.md
@@ -506,7 +506,7 @@ git commit -m "fix: clarify app shell mouse activation"
 - Modify: `plugins/nomux-app-shell/src/main.rs`
 - Test: `plugins/nomux-app-shell/src/main.rs`
 
-- [ ] **Step 1: Write tests for target selection and messages**
+- [x] **Step 1: Write tests for target selection and messages**
 
 Add tests:
 
@@ -537,7 +537,7 @@ fn split_without_target_tells_user_to_click_terminal_or_use_fkey() {
 }
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -548,7 +548,7 @@ cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml split_without_targ
 
 Expected: First test fails until status wording changes.
 
-- [ ] **Step 3: Update status text**
+- [x] **Step 3: Update status text**
 
 Change `split_pane`:
 
@@ -571,7 +571,7 @@ self.hint(&format!(
 ));
 ```
 
-- [ ] **Step 4: Verify new pane/split commands still use terminal target**
+- [x] **Step 4: Verify new pane/split commands still use terminal target**
 
 Run:
 
@@ -582,7 +582,7 @@ cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml split_new_pane_com
 
 Expected: Pass.
 
-- [ ] **Step 5: Install the changed plugin before live geometry validation**
+- [x] **Step 5: Install the changed plugin before live geometry validation**
 
 Run:
 
@@ -598,7 +598,7 @@ Expected:
 - installed plugin path is `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`,
 - `nomux doctor` reports the app-shell plugin is found.
 
-- [ ] **Step 6: Add split-geometry case before running it**
+- [x] **Step 6: Add split-geometry case before running it**
 
 Extend `scripts/manual/app_shell_e2e_probe.py`:
 
@@ -637,7 +637,7 @@ Extend `run_case`:
         case_split_geometry(session)
 ```
 
-- [ ] **Step 7: Run live split geometry validation**
+- [x] **Step 7: Run live split geometry validation**
 
 Run:
 
@@ -652,7 +652,7 @@ Expected:
 - no split pane has suspiciously tiny width, such as under 20 columns,
 - validation result and cleanup are recorded in `docs/validation-log.md`.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add plugins/nomux-app-shell/src/main.rs scripts/manual/app_shell_e2e_probe.py docs/validation-log.md

@@ -566,6 +566,8 @@ impl NomuxAppShell {
                 self.execute_hotspot(hotspot.action);
                 return true;
             }
+            self.status = "Controls focused. Click an action again, or use F3/F4/F10.".to_string();
+            return true;
         }
         if detail_row_click && self.mode == Mode::ConfirmClosePane {
             let prompt = self.confirmation_line("Close focused pane?", "Close pane");
@@ -1010,13 +1012,23 @@ impl NomuxAppShell {
             } else {
                 "Split down"
             };
-            self.hint(&format!("Click a terminal pane first, then choose {label}."));
+            self.hint(&format!(
+                "Click a terminal pane first, then choose {label}. Keyboard fallback: {shortcut}."
+            ));
             return;
         };
+        let target = self
+            .active_pane_title
+            .as_deref()
+            .filter(|title| !title.trim().is_empty())
+            .unwrap_or("focused terminal");
+        let label = if direction == "right" {
+            "Split right"
+        } else {
+            "Split down"
+        };
         dispatch_split(pane_id, direction);
-        self.hint(&format!(
-            "Splitting terminal pane {pane_id} {direction}. If needed, press {shortcut} from the pane."
-        ));
+        self.hint(&format!("{label}: {target} -> new pane."));
     }
 
     fn new_pane_near_terminal(&mut self) {
@@ -1218,7 +1230,11 @@ impl NomuxAppShell {
     }
 
     fn status_context_text(&self) -> String {
-        let mut parts = vec![self.pane_summary_text()];
+        let mut parts = Vec::new();
+        if self.status.starts_with("Controls focused.") {
+            parts.push("Controls focused. Click again or use F3/F4/F10.".to_string());
+        }
+        parts.push(self.pane_summary_text());
         if let Some(workspace) = self.workspace_name.as_deref() {
             parts.push(workspace.to_string());
         }
@@ -2125,6 +2141,20 @@ mod tests {
     }
 
     #[test]
+    fn first_click_guidance_is_visible_when_controls_are_focused() {
+        let plugin = NomuxAppShell {
+            status: "Controls focused. Click an action again, or use F3/F4/F10.".to_string(),
+            ..Default::default()
+        };
+
+        let line = plugin.detail_status_text(100);
+
+        assert!(line.contains("Controls focused"));
+        assert!(line.contains("F3"));
+        assert!(line.contains("F10"));
+    }
+
+    #[test]
     fn single_tab_workspace_uses_status_row_without_tab_strip() {
         let plugin = NomuxAppShell {
             mode: Mode::Idle,
@@ -2410,7 +2440,7 @@ mod tests {
         assert_eq!(plugin.mode, Mode::HintOpen);
         assert_eq!(
             plugin.status,
-            "Click a terminal pane first, then choose Split right."
+            "Click a terminal pane first, then choose Split right. Keyboard fallback: F3."
         );
 
         plugin.mode = Mode::MenuOpen;
@@ -2418,7 +2448,7 @@ mod tests {
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
         assert_eq!(
             plugin.status,
-            "Click a terminal pane first, then choose Split down."
+            "Click a terminal pane first, then choose Split down. Keyboard fallback: F4."
         );
     }
 
@@ -2473,7 +2503,7 @@ mod tests {
         assert_eq!(plugin.mode, Mode::HintOpen);
         assert_eq!(
             plugin.status,
-            "Splitting terminal pane 2 right. If needed, press F3 from the pane."
+            "Split right: focused terminal -> new pane."
         );
 
         plugin.mode = Mode::MenuOpen;
@@ -2481,8 +2511,33 @@ mod tests {
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
         assert_eq!(
             plugin.status,
-            "Splitting terminal pane 2 down. If needed, press F4 from the pane."
+            "Split down: focused terminal -> new pane."
         );
+    }
+
+    #[test]
+    fn split_status_names_target_terminal_without_fkey_fallback_when_dispatched() {
+        let mut plugin = NomuxAppShell {
+            last_focused_terminal_pane_id: Some(7),
+            active_pane_title: Some("server".to_string()),
+            ..Default::default()
+        };
+
+        plugin.split_pane("right", "F3");
+
+        assert!(plugin.status.contains("Split right"));
+        assert!(plugin.status.contains("server"));
+        assert!(!plugin.status.contains("If needed"));
+    }
+
+    #[test]
+    fn split_without_target_tells_user_to_click_terminal_or_use_fkey() {
+        let mut plugin = NomuxAppShell::default();
+
+        plugin.split_pane("right", "F3");
+
+        assert!(plugin.status.contains("Click a terminal pane first"));
+        assert!(plugin.status.contains("F3"));
     }
 
     #[test]
@@ -2541,7 +2596,7 @@ mod tests {
         assert_eq!(plugin.mode, Mode::HintOpen);
         assert_eq!(
             plugin.status,
-            "Splitting terminal pane 2 right. If needed, press F3 from the pane."
+            "Split right: focused terminal -> new pane."
         );
     }
 
