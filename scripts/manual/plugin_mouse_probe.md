@@ -92,3 +92,22 @@ Current packaging decision:
   `$NOMUX_HOME/plugins/nomux_app_shell.wasm` exists,
 - generated layouts use the compact fallback strip when the artifact is absent,
 - local/source installs build and copy the plugin artifact.
+
+## App-shell first-click delivery
+
+1. Start a fresh workspace: `nomux new mouse-first-click`.
+2. Click inside the shell pane so shell has focus.
+3. Click `Split >` once in the app-shell status row.
+4. Record whether the first click both focuses the app shell and dispatches
+   split, or only focuses the app shell.
+5. If no split happens, click `Split >` a second time.
+6. Record whether the second click dispatches split.
+7. Run `zellij action list-panes --json --geometry --state --tab --all` and
+   record terminal pane geometry.
+
+Pass criteria:
+
+- Best case: first click dispatches the action.
+- Acceptable fallback: first click visibly focuses controls, second click
+  dispatches, and status text explains that controls are focused.
+- Failure: first click appears ignored and status gives no useful guidance.

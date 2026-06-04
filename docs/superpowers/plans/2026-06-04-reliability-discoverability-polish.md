@@ -227,7 +227,7 @@ Clicking visible app-shell controls should behave as close to "one click does th
 - Create: `scripts/manual/app_shell_e2e_probe.py`
 - Modify: `docs/validation-log.md`
 
-- [ ] **Step 1: Add a focused/unfocused mouse-delivery checklist**
+- [x] **Step 1: Add a focused/unfocused mouse-delivery checklist**
 
 Add this section to `scripts/manual/plugin_mouse_probe.md`:
 
@@ -249,7 +249,7 @@ Pass criteria:
 - Failure: first click appears ignored and status gives no useful guidance.
 ```
 
-- [ ] **Step 2: Create an e2e probe scaffold**
+- [x] **Step 2: Create an e2e probe scaffold**
 
 Create `scripts/manual/app_shell_e2e_probe.py` with this shape:
 
@@ -299,7 +299,7 @@ if __name__ == "__main__":
 
 The initial script may print the live case instead of fully automating every interaction, but it must already enforce tool presence, unique session naming, case selection, and cleanup responsibility. Later tasks add the geometry and tab checks.
 
-- [ ] **Step 3: Add render and first-click case handlers before Task 2 uses them**
+- [x] **Step 3: Add render and first-click case handlers before Task 2 uses them**
 
 Extend `scripts/manual/app_shell_e2e_probe.py`:
 
@@ -356,7 +356,7 @@ def run_case(case, session):
 
 Then call `run_case(args.case, args.session)` from `main()` after `require_tools()`.
 
-- [ ] **Step 4: Add a self-test assertion**
+- [x] **Step 4: Add a self-test assertion**
 
 Add to `tests/manual_validation_scripts.rs`:
 
@@ -377,7 +377,7 @@ fn app_shell_e2e_probe_self_test_documents_scope() {
 }
 ```
 
-- [ ] **Step 5: Run the test**
+- [x] **Step 5: Run the test**
 
 Run:
 
@@ -387,7 +387,7 @@ cargo test --test manual_validation_scripts app_shell_e2e_probe_self_test_docume
 
 Expected: Pass after the script exists.
 
-- [ ] **Step 6: Run the render case before changing app-shell behavior**
+- [x] **Step 6: Run the render case before changing app-shell behavior**
 
 Run:
 
@@ -401,7 +401,7 @@ Expected:
 - session name is printed,
 - if the live terminal environment is unavailable, the reason is recorded in `docs/validation-log.md` before continuing.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add scripts/manual/app_shell_e2e_probe.py scripts/manual/plugin_mouse_probe.md tests/manual_validation_scripts.rs

@@ -36,6 +36,7 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 
 | Case | Workspace | Command | Result | Cleanup |
 | --- | --- | --- | --- | --- |
+| Render probe | `nomux-e2e-render-1780531724` | `scripts/manual/app_shell_e2e_probe.py --case render --session nomux-e2e-render-1780531724` | Pass: app-shell plugin pane detected | Pass: `nomux sessions \| rg 'nomux-e2e-render'` returned no rows |
 
 ### Final Verification
 

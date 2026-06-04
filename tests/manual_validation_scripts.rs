@@ -76,6 +76,21 @@ fn install_script_source_mode_builds_cli_and_app_shell_plugin() {
 }
 
 #[test]
+fn app_shell_e2e_probe_self_test_documents_scope() {
+    let output = std::process::Command::new("python3")
+        .args(["scripts/manual/app_shell_e2e_probe.py", "--self-test"])
+        .output()
+        .expect("run app shell e2e self-test");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("app-shell render"));
+    assert!(stdout.contains("first-click behavior"));
+    assert!(stdout.contains("mouse split geometry"));
+    assert!(stdout.contains("tab visibility"));
+    assert!(stdout.contains("workspace manager"));
+}
+
+#[test]
 fn install_script_documents_local_source_install() {
     let script = fs::read_to_string("install.sh").unwrap();
     assert!(script.contains("--source-dir <dir>"));
