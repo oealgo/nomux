@@ -141,6 +141,26 @@ def case_split_geometry(session):
         cleanup_session(session)
 
 
+def case_tabs(session):
+    cleanup_session(session)
+    run(["nomux", "new", "--detach", session])
+    print(f"In another terminal run: nomux attach {session}")
+    print("Confirm one tab has no Tabs: text.")
+    print("Create a second tab with + Tab or the Tabs menu.")
+    print("Confirm row 1 still shows: NoMux Session Pane Tabs Layout Commands Help.")
+    print(
+        "Confirm row 2 shows inline numbered tabs plus Menu Alt+M, Split >, Split v, + Tab, and Leave F10."
+    )
+    print("Confirm no third app-shell row is created.")
+    print("Press Enter here only after all tab observations are true.")
+    try:
+        input()
+        assert_layout_contains_app_shell(session)
+        print("tabs observation accepted")
+    finally:
+        cleanup_session(session)
+
+
 def run_case(case, session):
     if case == "render":
         case_render(session)
@@ -148,6 +168,8 @@ def run_case(case, session):
         case_first_click(session)
     elif case == "split-geometry":
         case_split_geometry(session)
+    elif case == "tabs":
+        case_tabs(session)
     else:
         raise SystemExit(f"case {case} is not implemented yet")
 

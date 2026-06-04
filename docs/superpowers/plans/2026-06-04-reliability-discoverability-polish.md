@@ -981,7 +981,7 @@ No separate tab row. No tab rename. No direct "new tab with 2x2 layout" in this 
 - Test: `tests/layout_resolution.rs`
 - Modify: `docs/validation-log.md`
 
-- [ ] **Step 1: Add explicit contract tests**
+- [x] **Step 1: Add explicit contract tests**
 
 Add:
 
@@ -1019,7 +1019,7 @@ fn two_row_contract_multiple_tabs_show_inline_numbered_tabs() {
 }
 ```
 
-- [ ] **Step 2: Add layout contract test for two-row app-shell size**
+- [x] **Step 2: Add layout contract test for two-row app-shell size**
 
 Add to `tests/layout_resolution.rs`:
 
@@ -1052,7 +1052,7 @@ fn plugin_app_shell_layouts_keep_exactly_two_rows() {
 
 This guards the layout side of the tab-row problem: the plugin pane stays two rows even when multiple tabs exist.
 
-- [ ] **Step 3: Run tests**
+- [x] **Step 3: Run tests**
 
 ```bash
 cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml two_row_contract_ -- --nocapture
@@ -1061,7 +1061,7 @@ cargo test --test layout_resolution plugin_app_shell_layouts_keep_exactly_two_ro
 
 Expected: Pass or expose any current regression.
 
-- [ ] **Step 4: If tests fail, fix only the two-row contract**
+- [x] **Step 4: If tests fail, fix only the two-row contract**
 
 Allowed fixes:
 
@@ -1076,7 +1076,7 @@ Disallowed fixes:
 - showing `Tabs:` for zero or one tab,
 - renaming tabs or adding per-tab layouts in this phase.
 
-- [ ] **Step 5: Update docs to state the contract**
+- [x] **Step 5: Update docs to state the contract**
 
 In `plugins/nomux-app-shell/README.md`, add:
 
@@ -1084,7 +1084,7 @@ In `plugins/nomux-app-shell/README.md`, add:
 Tab display contract: the app shell remains two rows. A single-tab workspace does not show a tab strip. When two or more tabs exist, numbered tabs appear inline on the second row with the other common actions.
 ```
 
-- [ ] **Step 6: Add tabs case before running it**
+- [x] **Step 6: Add tabs case before running it**
 
 Extend `scripts/manual/app_shell_e2e_probe.py`:
 
@@ -1112,7 +1112,7 @@ Extend `run_case`:
         case_tabs(session)
 ```
 
-- [ ] **Step 7: Install plugin and run live tab validation**
+- [x] **Step 7: Install plugin and run live tab validation**
 
 Run:
 
@@ -1130,7 +1130,7 @@ Expected:
 - no third app-shell row is created,
 - result and cleanup are recorded in `docs/validation-log.md`.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add plugins/nomux-app-shell/src/main.rs plugins/nomux-app-shell/README.md tests/layout_resolution.rs scripts/manual/app_shell_e2e_probe.py docs/validation-log.md
@@ -1144,7 +1144,7 @@ git commit -m "test: lock two row tab contract"
 - Modify: `plugins/nomux-app-shell/src/main.rs`
 - Test: `plugins/nomux-app-shell/src/main.rs`
 
-- [ ] **Step 1: Add label truncation test**
+- [x] **Step 1: Add label truncation test**
 
 Add:
 
@@ -1168,7 +1168,7 @@ fn tab_strip_keeps_numbers_readable_for_long_names() {
 }
 ```
 
-- [ ] **Step 2: Run test**
+- [x] **Step 2: Run test**
 
 ```bash
 cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml tab_strip_keeps_numbers_readable_for_long_names -- --nocapture
@@ -1176,7 +1176,7 @@ cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml tab_strip_keeps_nu
 
 Expected: Pass or fail only on truncation.
 
-- [ ] **Step 3: Keep implementation minimal**
+- [x] **Step 3: Keep implementation minimal**
 
 When the truncation test fails, update `short_tab_name` only:
 
@@ -1197,7 +1197,7 @@ fn short_tab_name(name: &str) -> String {
 
 Do not add rename, layout-per-tab, or a tab row.
 
-- [ ] **Step 4: Verify tab-related tests**
+- [x] **Step 4: Verify tab-related tests**
 
 ```bash
 cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml tab -- --nocapture
@@ -1205,7 +1205,7 @@ cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml tab -- --nocapture
 
 Expected: Pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add plugins/nomux-app-shell/src/main.rs

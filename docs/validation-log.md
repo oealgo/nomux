@@ -49,6 +49,18 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 | Selected kill | `cargo test --test cli_smoke workspaces_interactive_k_kills_selected_workspace_after_confirmation -- --nocapture` | Red before selected-row state because `1` switched immediately; pass after number-select plus `K` kill |
 | Workspace suite | `cargo test --test cli_smoke workspaces_ -- --nocapture` | Pass: 10 tests |
 
+### Phase 3 Two-Row Tabs
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Plugin two-row contract | `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml two_row_contract_ -- --nocapture` | Pass: single tab has no `Tabs:`, multiple tabs show inline numbered tabs and keep row 3 empty |
+| Long tab labels | `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml tab_strip_keeps_numbers_readable_for_long_names -- --nocapture` | Pass |
+| Layout two-row contract | `cargo test --test layout_resolution plugin_app_shell_layouts_keep_exactly_two_rows -- --nocapture` | Pass |
+| Tab suite | `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml tab -- --nocapture` | Pass: 19 tests |
+| Installed plugin hash | `sha256sum /home/os/.local/share/nomux/plugins/nomux_app_shell.wasm` | `568dcd025a983623012b8773997d0c54cc259803c6b09dd459302c2bae4e8e99` |
+| Live tabs | `nomux new --detach nomux-e2e-tabs-1780532645`; attached with `nomux attach`; ran `nomux action --workspace nomux-e2e-tabs-1780532645 new-tab` inside the attached shell | Pass: one-tab state showed two app-shell rows and no `Tabs:` prefix; two-tab state showed `Tabs: 1 Tab #1  [2 Tab #2]` on row 2 while row 1 still showed `NoMux Session Pane Tabs Layout Commands Help`; geometry showed `nomux-app-shell` panes at `rows=2` in both tabs |
+| Cleanup | `nomux kill nomux-e2e-tabs-1780532645 --yes`; `nomux sessions \| rg nomux-e2e-tabs` | Pass: workspace removed |
+
 ### Final Verification
 
 - CLI build:

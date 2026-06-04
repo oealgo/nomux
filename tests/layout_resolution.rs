@@ -53,6 +53,41 @@ fn builtin_layout_uses_plugin_app_shell_when_artifact_exists() {
 }
 
 #[test]
+fn plugin_app_shell_layouts_keep_exactly_two_rows() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
+    let plugin_path = layouts::app_shell_plugin_path(&paths);
+    std::fs::create_dir_all(plugin_path.parent().unwrap()).unwrap();
+    std::fs::write(&plugin_path, b"wasm").unwrap();
+
+    for layout_name in ["simple", "default", "dev", "monitor", "grid"] {
+        let layout_path = layouts::materialize_builtin_layout_with_context(
+            &paths,
+            layout_name,
+            None,
+            ActionSurface::Plugin {
+                wasm_path: plugin_path.clone(),
+            },
+        )
+        .unwrap();
+        let layout = std::fs::read_to_string(layout_path).unwrap();
+        assert_eq!(
+            layout.matches("pane name=\"nomux-app-shell\"").count(),
+            1,
+            "{layout_name}"
+        );
+        assert!(
+            layout.contains("pane name=\"nomux-app-shell\" size=2 borderless=true"),
+            "{layout_name}"
+        );
+        assert!(
+            !layout.contains("pane name=\"nomux-app-shell\" size=3"),
+            "{layout_name}"
+        );
+    }
+}
+
+#[test]
 fn builtin_layout_plugin_configuration_includes_workspace_name() {
     let temp_dir = tempfile::tempdir().unwrap();
     let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());

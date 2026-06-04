@@ -94,6 +94,10 @@ Release installs bundle the plugin artifact. Local/source installs build it with
 the `wasm32-wasip1` target and copy it to `$NOMUX_HOME/plugins` or the platform
 NoMux data directory.
 
+Tab display contract: the app shell remains two rows. A single-tab workspace
+does not show a tab strip. When two or more tabs exist, numbered tabs appear
+inline on the second row with the other common actions.
+
 ## Permissions
 
 The plugin requests only the permissions needed for its current direct actions:

@@ -2183,6 +2183,57 @@ mod tests {
     }
 
     #[test]
+    fn two_row_contract_single_tab_has_no_tabs_prefix() {
+        let plugin = NomuxAppShell {
+            tabs: vec![AppTab {
+                position: 0,
+                name: "shell".to_string(),
+                active: true,
+            }],
+            active_tab_position: Some(0),
+            pane_count: Some(1),
+            ..Default::default()
+        };
+
+        assert!(!plugin.show_tab_row());
+        assert!(!plugin.detail_status_text(100).contains("Tabs:"));
+        assert!(segments_to_string(&plugin.styled_third_row_segments(100))
+            .trim()
+            .is_empty());
+    }
+
+    #[test]
+    fn two_row_contract_multiple_tabs_show_inline_numbered_tabs() {
+        let plugin = NomuxAppShell {
+            tabs: vec![
+                AppTab {
+                    position: 0,
+                    name: "shell".to_string(),
+                    active: true,
+                },
+                AppTab {
+                    position: 1,
+                    name: "logs".to_string(),
+                    active: false,
+                },
+            ],
+            active_tab_position: Some(0),
+            pane_count: Some(1),
+            ..Default::default()
+        };
+
+        let line = plugin.detail_status_text(120);
+        assert!(plugin.show_tab_row());
+        assert!(line.contains("Tabs: [1 shell]  2 logs"));
+        assert!(line.contains("Menu Alt+M"));
+        assert!(line.contains("Split >"));
+        assert!(line.contains("Leave F10"));
+        assert!(segments_to_string(&plugin.styled_third_row_segments(120))
+            .trim()
+            .is_empty());
+    }
+
+    #[test]
     fn idle_status_does_not_show_placeholder_before_tab_update_arrives() {
         let plugin = NomuxAppShell {
             pane_count: Some(1),
@@ -2330,6 +2381,37 @@ mod tests {
         assert!(line.contains("[5 long-tab-nam]"));
         assert!(line.contains("9 total"));
         assert!(line.chars().count() <= 50);
+    }
+
+    #[test]
+    fn tab_strip_keeps_numbers_readable_for_long_names() {
+        let plugin = NomuxAppShell {
+            tabs: vec![
+                AppTab {
+                    position: 0,
+                    name: "very-long-build-output-pane".to_string(),
+                    active: true,
+                },
+                AppTab {
+                    position: 1,
+                    name: "server".to_string(),
+                    active: false,
+                },
+                AppTab {
+                    position: 2,
+                    name: "logs".to_string(),
+                    active: false,
+                },
+            ],
+            active_tab_position: Some(0),
+            ..Default::default()
+        };
+
+        let line = plugin.detail_status_text(80);
+
+        assert!(line.contains("[1 "));
+        assert!(line.contains("3 total") || line.contains("2 server"));
+        assert!(line.chars().count() <= 80);
     }
 
     #[test]
