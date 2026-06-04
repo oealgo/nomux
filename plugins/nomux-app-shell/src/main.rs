@@ -418,7 +418,7 @@ impl ZellijPlugin for NomuxAppShell {
         }
         if self.debug && rows > 3 {
             print_text_with_coordinates(
-                Text::new(&fit_line(&format!("event: {}", self.last_event), cols)),
+                Text::new(fit_line(&format!("event: {}", self.last_event), cols)),
                 0,
                 3,
                 Some(cols),
@@ -678,7 +678,7 @@ impl NomuxAppShell {
                     let message = String::from_utf8_lossy(&stderr);
                     self.hint(&format!("Layout change failed: {}", message.trim()));
                 }
-                return true;
+                true
             }
             Some("new-workspace") => {
                 if exit_code == Some(0) {
@@ -688,7 +688,7 @@ impl NomuxAppShell {
                     let message = String::from_utf8_lossy(&stderr);
                     self.hint(&format!("Could not create workspace: {}", message.trim()));
                 }
-                return true;
+                true
             }
             Some("kill-workspace") => {
                 if exit_code == Some(0) {
@@ -697,7 +697,7 @@ impl NomuxAppShell {
                     let message = String::from_utf8_lossy(&stderr);
                     self.hint(&format!("Could not kill workspace: {}", message.trim()));
                 }
-                return true;
+                true
             }
             Some("new-tab") => {
                 if exit_code == Some(0) {
@@ -708,29 +708,23 @@ impl NomuxAppShell {
                     let message = String::from_utf8_lossy(&stderr);
                     self.hint(&format!("Could not open tab: {}", message.trim()));
                 }
-                return true;
+                true
             }
-            Some("zellij-tabs") => {
-                return self.handle_zellij_tabs_result(exit_code, stdout);
-            }
-            Some("sessions") => {
-                return self.handle_sessions_result(exit_code, stdout, stderr);
-            }
-            Some("menu") => {
-                return self.handle_menu_result(exit_code, stdout, stderr);
-            }
+            Some("zellij-tabs") => self.handle_zellij_tabs_result(exit_code, stdout),
+            Some("sessions") => self.handle_sessions_result(exit_code, stdout, stderr),
+            Some("menu") => self.handle_menu_result(exit_code, stdout, stderr),
             Some("tab-manager") => {
                 if exit_code == Some(0) {
-                    self.hint("Tab manager closed.");
+                    self.hint("Tab manager opened.");
                     self.tab_refresh_budget = self.tab_refresh_budget.max(3);
                     self.request_tab_refresh();
                 } else {
                     let message = String::from_utf8_lossy(&stderr);
                     self.hint(&format!("Could not open tab manager: {}", message.trim()));
                 }
-                return true;
+                true
             }
-            _ => return false,
+            _ => false,
         }
     }
 
@@ -3300,6 +3294,18 @@ mod tests {
     }
 
     #[test]
+    fn tab_manager_launcher_result_reports_opened_not_closed() {
+        let mut plugin = NomuxAppShell::default();
+        let mut context = BTreeMap::new();
+        context.insert("nomux".to_string(), "tab-manager".to_string());
+
+        assert!(plugin.handle_run_command_result(Some(0), Vec::new(), Vec::new(), context));
+
+        assert_eq!(plugin.mode, Mode::HintOpen);
+        assert_eq!(plugin.status, "Tab manager opened.");
+    }
+
+    #[test]
     fn rendered_top_bar_labels_are_clickable() {
         for (index, category) in CATEGORIES.iter().enumerate() {
             let mut plugin = NomuxAppShell::default();
@@ -3425,12 +3431,14 @@ mod tests {
 
     #[test]
     fn session_picker_renders_rows_and_dispatches_selected_command() {
-        let mut plugin = NomuxAppShell::default();
-        plugin.session_rows = parse_session_rows(
-            r#"[{"display_name":"dev","backend_session":"nomux-dev","state":"running","layout":"simple"}]"#,
-        )
-        .unwrap();
-        plugin.mode = Mode::SessionPicker;
+        let mut plugin = NomuxAppShell {
+            session_rows: parse_session_rows(
+                r#"[{"display_name":"dev","backend_session":"nomux-dev","state":"running","layout":"simple"}]"#,
+            )
+            .unwrap(),
+            mode: Mode::SessionPicker,
+            ..Default::default()
+        };
 
         assert!(plugin.session_picker_line().contains("Workspaces 1/1"));
         assert!(plugin.session_picker_line().contains("dev"));

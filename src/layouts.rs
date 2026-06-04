@@ -5,7 +5,7 @@ use crate::{
     shell::quote_command_arg,
 };
 use directories::ProjectDirs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BuiltinLayout {
@@ -317,7 +317,7 @@ pub fn app_shell_plugin_path(paths: &NomuxPaths) -> PathBuf {
     paths.home_dir.join("plugins").join("nomux_app_shell.wasm")
 }
 
-fn seed_app_shell_plugin_permissions(wasm_path: &PathBuf) {
+fn seed_app_shell_plugin_permissions(wasm_path: &Path) {
     let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
         return;
     };
@@ -333,7 +333,7 @@ fn seed_app_shell_plugin_permissions(wasm_path: &PathBuf) {
 
 pub fn append_app_shell_permission_cache(
     cache_path: &PathBuf,
-    wasm_path: &PathBuf,
+    wasm_path: &Path,
 ) -> anyhow::Result<()> {
     let plugin_key = wasm_path.display().to_string();
     let cache = std::fs::read_to_string(cache_path).unwrap_or_default();
@@ -670,7 +670,7 @@ fn strip_action_bar_pane(contents: &str) -> String {
 
 fn replace_action_bar_pane_with_top_plugin(
     contents: &str,
-    wasm_path: &PathBuf,
+    wasm_path: &Path,
     size: u16,
     context: Option<&BuiltinLayoutContext>,
 ) -> String {
@@ -739,7 +739,7 @@ fn kdl_string_escape(value: &str) -> String {
 }
 
 fn plugin_app_shell_pane(
-    wasm_path: &PathBuf,
+    wasm_path: &Path,
     size: u16,
     context: Option<&BuiltinLayoutContext>,
 ) -> String {

@@ -87,3 +87,26 @@ fn tab_manager_footer_does_not_advertise_selected_close_without_ids() {
     assert!(output.contains("[K] Close current help"));
     assert!(!output.contains("[K] Close selected"));
 }
+
+#[test]
+fn tab_manager_footer_uses_selected_row_id_not_any_row_id() {
+    let rows = vec![
+        TabRow {
+            position: 0,
+            name: "shell".to_string(),
+            active: true,
+            id: None,
+        },
+        TabRow {
+            position: 1,
+            name: "server".to_string(),
+            active: false,
+            id: Some(11),
+        },
+    ];
+
+    let output = render_tab_manager(&rows, Some(0));
+
+    assert!(output.contains("[K] Close current help"));
+    assert!(!output.contains("[K] Close selected"));
+}

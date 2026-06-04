@@ -50,6 +50,7 @@ pub struct Cli {
 }
 
 #[derive(Debug, Subcommand)]
+#[allow(clippy::enum_variant_names)]
 pub enum Command {
     New {
         #[arg(long)]
@@ -1621,12 +1622,11 @@ fn saved_command_argv(command: &SavedCommand) -> Result<Vec<String>> {
 fn parse_saved_command_words(input: &str) -> Result<Vec<String>> {
     let mut words = Vec::new();
     let mut current = String::new();
-    let mut chars = input.chars();
     let mut quote = None;
     let mut escaped = false;
     let mut started = false;
 
-    while let Some(ch) = chars.next() {
+    for ch in input.chars() {
         if escaped {
             current.push(ch);
             escaped = false;
@@ -2684,9 +2684,10 @@ fn run_workspaces_interactive(
             continue;
         }
 
-        let selected = if input.is_empty() {
-            rows.get(selected_index)
-        } else if input.eq_ignore_ascii_case("s") || input.eq_ignore_ascii_case("switch") {
+        let selected = if input.is_empty()
+            || input.eq_ignore_ascii_case("s")
+            || input.eq_ignore_ascii_case("switch")
+        {
             rows.get(selected_index)
         } else if let Ok(number) = input.parse::<usize>() {
             let index = number.saturating_sub(1);

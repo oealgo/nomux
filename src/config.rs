@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 
 use anyhow::{ensure, Context};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default)]
@@ -76,32 +76,36 @@ pub struct MenuEntry {
     pub danger: MenuEntryDanger,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum MenuEntryDanger {
+    #[default]
     Safe,
     Destructive,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum MouseMode {
+    #[default]
     Auto,
     Enabled,
     Disabled,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum AppShellMode {
+    #[default]
     Auto,
     Fallback,
     Plugin,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum UnicodeMode {
+    #[default]
     Auto,
     Enabled,
     Ascii,
@@ -139,19 +143,6 @@ struct PartialUiConfig {
     unicode: Option<UnicodeMode>,
 }
 
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            workspace: WorkspaceConfig::default(),
-            ui: UiConfig::default(),
-            saved_commands: Vec::new(),
-            saved_prompts: Vec::new(),
-            pane_presets: Vec::new(),
-            menu_entries: Vec::new(),
-        }
-    }
-}
-
 impl Default for WorkspaceConfig {
     fn default() -> Self {
         Self {
@@ -168,30 +159,6 @@ impl Default for UiConfig {
             mouse: MouseMode::Auto,
             unicode: UnicodeMode::Auto,
         }
-    }
-}
-
-impl Default for AppShellMode {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
-impl Default for MouseMode {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
-impl Default for UnicodeMode {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
-impl Default for MenuEntryDanger {
-    fn default() -> Self {
-        Self::Safe
     }
 }
 

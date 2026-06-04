@@ -51,7 +51,11 @@ pub fn render_tab_manager(rows: &[TabRow], selected: Option<usize>) -> String {
             ));
         }
     }
-    let close_hint = if rows.iter().any(|row| row.id.is_some()) {
+    let close_hint = if selected
+        .and_then(|index| rows.get(index))
+        .and_then(|row| row.id)
+        .is_some()
+    {
         "[K] Close selected..."
     } else {
         "[K] Close current help"
