@@ -161,6 +161,21 @@ def case_tabs(session):
         cleanup_session(session)
 
 
+def case_workspace_manager(session):
+    cleanup_session(session)
+    run(["nomux", "new", "--detach", session])
+    print(f"In another terminal run: nomux attach {session}")
+    print("Open Session -> Workspaces..., run Refresh, then close the manager with Q.")
+    print("Confirm the manager opened in a floating pane and did not hide the top menu row.")
+    print("Press Enter here only after the manager opened, refreshed, and closed correctly.")
+    try:
+        input()
+        assert_layout_contains_app_shell(session)
+        print("workspace manager observation accepted")
+    finally:
+        cleanup_session(session)
+
+
 def run_case(case, session):
     if case == "render":
         case_render(session)
@@ -170,6 +185,8 @@ def run_case(case, session):
         case_split_geometry(session)
     elif case == "tabs":
         case_tabs(session)
+    elif case == "workspace-manager":
+        case_workspace_manager(session)
     else:
         raise SystemExit(f"case {case} is not implemented yet")
 

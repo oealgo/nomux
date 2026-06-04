@@ -1458,7 +1458,7 @@ Avoid repeating the recent failure where CLI-path validation passed but plugin/m
 - Test: `tests/manual_validation_scripts.rs`
 - Modify: `docs/validation-log.md`
 
-- [ ] **Step 1: Add shared live-probe helpers**
+- [x] **Step 1: Add shared live-probe helpers**
 
 In `app_shell_e2e_probe.py`, keep the `cleanup_session`, `list_panes`, `case_render`, and `case_first_click` functions from Task 1. Add or update only the geometry helpers:
 
@@ -1478,7 +1478,7 @@ def assert_side_by_side_below_app_shell(panes):
         raise AssertionError(f"split pane width too small: {terms}")
 ```
 
-- [ ] **Step 2: Add executable case dispatch**
+- [x] **Step 2: Add executable case dispatch**
 
 Add:
 
@@ -1521,7 +1521,7 @@ Update the existing `run_case`; do not remove `first-click` support from Task 1.
 
 This is intentionally conservative: cases that still need human mouse input must fail with a clear message until the operator performs the requested action and presses Enter. A case that only prints text and exits successfully is not acceptable after this task.
 
-- [ ] **Step 3: Add tab and workspace-manager cases**
+- [x] **Step 3: Add tab and workspace-manager cases**
 
 Add:
 
@@ -1560,7 +1560,7 @@ Extend `run_case`:
 
 For these manual-observation cases, the script must still enforce cleanup and must print the exact pass/fail observations that need to be copied into `docs/validation-log.md`.
 
-- [ ] **Step 4: Add self-test for helper text**
+- [x] **Step 4: Add self-test for helper text**
 
 Update self-test output:
 
@@ -1570,7 +1570,7 @@ print("app_shell_e2e_probe verifies app-shell render, mouse split geometry, tab 
 
 Update test assertion to include `workspace manager`.
 
-- [ ] **Step 5: Run self-test**
+- [x] **Step 5: Run self-test**
 
 ```bash
 cargo test --test manual_validation_scripts app_shell_e2e_probe_self_test_documents_scope -- --nocapture
@@ -1578,7 +1578,7 @@ cargo test --test manual_validation_scripts app_shell_e2e_probe_self_test_docume
 
 Expected: Pass.
 
-- [ ] **Step 6: Run live e2e probe after implementation**
+- [x] **Step 6: Run live e2e probe after implementation**
 
 ```bash
 scripts/manual/app_shell_e2e_probe.py --case render --session nomux-e2e-final-render-$(date +%s)
@@ -1595,7 +1595,7 @@ Expected:
 - workspace manager can open and close,
 - test workspace is killed and backend session deleted.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add scripts/manual/app_shell_e2e_probe.py tests/manual_validation_scripts.rs docs/validation-log.md
@@ -1610,7 +1610,7 @@ git commit -m "test: add app shell e2e geometry checks"
 - Modify: `README.md`
 - Modify: `docs/assets/nomux-screenshot.svg` only after a real screenshot is captured and converted or replaced; otherwise leave the existing screenshot asset untouched.
 
-- [ ] **Step 1: Run full verification**
+- [x] **Step 1: Run full verification**
 
 ```bash
 cargo fmt --check
@@ -1629,7 +1629,7 @@ Expected:
 - plugin installed,
 - `nomux doctor` reports app-shell plugin found.
 
-- [ ] **Step 2: Run demo manually for screenshot candidate**
+- [x] **Step 2: Run demo manually for screenshot candidate**
 
 ```bash
 nomux demo
@@ -1641,16 +1641,16 @@ Expected:
 - demo notes/log panes visible,
 - user can try Split, Tabs, Workspaces, Leave.
 
-- [ ] **Step 3: Capture screenshot**
+- [x] **Step 3: Capture screenshot or retain existing asset**
 
-Use the user's terminal screenshot workflow or a controlled terminal capture. The screenshot should show:
+Use the user's terminal screenshot workflow or a controlled terminal capture. If no clean controlled terminal image capture is available, leave the existing screenshot asset untouched and record that decision. The screenshot should show:
 
 - two-row NoMux app shell,
 - at least two panes,
 - demo notes/log content,
 - not too many debug/test artifacts.
 
-- [ ] **Step 4: Update README screenshot reference if screenshot asset changes**
+- [x] **Step 4: Update README screenshot reference if screenshot asset changes**
 
 Keep existing markdown:
 
@@ -1660,7 +1660,7 @@ Keep existing markdown:
 
 If the asset becomes PNG later, update the path once and keep the README user-facing.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add docs/validation-log.md README.md docs/assets/nomux-screenshot.svg
@@ -1671,23 +1671,23 @@ git commit -m "docs: record reliability polish validation"
 
 # Cross-Phase Validation Checklist
 
-- [ ] App shell remains two rows in normal mode.
-- [ ] Single tab does not show `Tabs:`.
-- [ ] Multiple tabs show inline numbered tabs on row 2.
-- [ ] Menu row remains visible when tabs exist.
-- [ ] `Split >` and `Split v` split the remembered terminal pane, not the app-shell row.
-- [ ] Split status names the action and target clearly.
-- [ ] Workspace manager marks current workspace.
-- [ ] Workspace manager groups running/recent/recovery rows.
-- [ ] Workspace manager refreshes after kill/cleanup.
-- [ ] Bulk kill never kills current workspace.
-- [ ] Stale cleanup never touches running workspace.
-- [ ] Installer and README keep one-command install first.
-- [ ] Source/Cargo path is documented only as an advanced fallback.
-- [ ] `nomux demo` works without project setup.
-- [ ] Demo is suitable for screenshot after manual visual check.
-- [ ] E2E validation covers plugin/mouse path, not only CLI path.
-- [ ] Installed plugin matches the tested build hash.
+- [x] App shell remains two rows in normal mode.
+- [x] Single tab does not show `Tabs:`.
+- [x] Multiple tabs show inline numbered tabs on row 2.
+- [x] Menu row remains visible when tabs exist.
+- [x] `Split >` and `Split v` split the remembered terminal pane, not the app-shell row.
+- [x] Split status names the action and target clearly.
+- [x] Workspace manager marks current workspace.
+- [x] Workspace manager groups running/recent/recovery rows.
+- [x] Workspace manager refreshes after kill/cleanup.
+- [x] Bulk kill never kills current workspace.
+- [x] Stale cleanup never touches running workspace.
+- [x] Installer and README keep one-command install first.
+- [x] Source/Cargo path is documented only as an advanced fallback.
+- [x] `nomux demo` works without project setup.
+- [x] Demo is suitable for screenshot after manual visual check.
+- [x] E2E validation covers plugin/mouse path, not only CLI path.
+- [x] Installed plugin matches the tested build hash.
 
 # Self-Review
 

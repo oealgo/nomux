@@ -78,12 +78,17 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 
 ### Final Verification
 
-- CLI build:
-- Plugin build:
-- Installed binary:
-- Installed plugin:
+- CLI build: Pass via `cargo install --path . --force`
+- Plugin build: Pass via `cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release`
+- Installed binary: `/home/os/.cargo/bin/nomux`, hash `a0a12706e6a8c1f8a58b84155ab6742f9d688a57147e4ca27d19fe34a27fb311`
+- Installed plugin: `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`, hash `568dcd025a983623012b8773997d0c54cc259803c6b09dd459302c2bae4e8e99`
 - Phase 1 installed plugin hash: `da12ee6012cc59b9b642eb8e88e74c3d998fbac8f29c9477d4c8699be36eb87f`
-- `nomux doctor` after install:
+- `nomux doctor` after install: Pass; Zellij `0.44.3` found; app-shell mode `auto`; plugin artifact found; new sessions use clickable app shell; metadata ok; only terminal warnings were from the non-interactive `TERM=dumb` environment.
+- Full verification command: Pass for `cargo fmt --check`, plugin tests (`59 passed`), full Rust tests (`105 cli_smoke`, `42 manual_validation_scripts`, and all other test targets passed), plugin release build, CLI install, plugin copy, and `nomux doctor`.
+- Final render probe: Pass with `scripts/manual/app_shell_e2e_probe.py --case render --session nomux-e2e-final-render-1780533094`; app-shell plugin pane detected and cleanup completed.
+- Final demo smoke: Pass with `nomux demo --detach`; created `demo`, metadata reported `4` panes (`shell`, `demo notes`, `sample log`, `actions`), then `nomux kill demo --yes` removed it.
+- Final workspace-manager live check: Pass with temporary `nomux-e2e-final-workspaces-1780533146`; attached client showed two-row app shell, `zellij action new-pane --floating --close-on-exit -- nomux workspaces --current ...` opened a floating manager pane, live geometry kept `nomux-app-shell` at `pane_y=0`, `pane_rows=2`, and cleanup removed the workspace.
+- Screenshot asset: unchanged; no clean controlled terminal image capture was available in this run, so `docs/assets/nomux-screenshot.svg` was left untouched.
 
 ## 2026-06-03 App Shell Tab/Status Row Regression
 
