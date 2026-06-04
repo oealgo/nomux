@@ -56,7 +56,9 @@ fn install_script_dry_run_documents_one_command_install_path() {
         .stdout(contains("nomux_app_shell.wasm"))
         .stdout(contains("+ install -m 644"))
         .stdout(contains("NoMux installed."))
-        .stdout(contains("No Rust/Cargo knowledge is needed for normal use."))
+        .stdout(contains(
+            "No Rust/Cargo knowledge is needed for normal use.",
+        ))
         .stdout(contains("nomux doctor"))
         .stdout(contains("nomux"));
 }
