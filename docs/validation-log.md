@@ -2613,3 +2613,11 @@ Observed UX caveat:
 - In the scripted mouse test, the first click into the app-shell row focused
   the plugin, and the second click activated the hotspot. Once activated, split
   placement was correct.
+
+### Tab Indicator And Manager Implementation
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Row-1 indicator tests | `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml tab_indicator_ -- --nocapture` | Pass |
+| Row-count contract | `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml two_row_contract_ -- --nocapture` | Pass: row 3 remains empty; row 2 does not render full tab lists |
+| CLI tab manager | `cargo test --test zellij_tabs -- --nocapture`; `cargo test --test cli_smoke tabs_ -- --nocapture` | Pass |

@@ -140,9 +140,14 @@ Inside a NoMux-created workspace, visible actions are available through
 function keys:
 
 ```text
-NoMux  Session | Pane | Tabs | Layout | Commands | Help  nomux = switch workspace  nomux new = new workspace
-[F10] Leave  [F1/?] Help  [F2] New  [F3] Split→  [F4] Split↓  [F6] Close…  [F5] Rename  [F7] Focus  [F8] Zoom  [F9] Layouts
+NoMux  Session | Pane | Tabs | Layout | Commands | Help                         Tab 1/1 shell
+Menu Alt+M  Leave F10  + Tab  Split >  Split v  Layout  |  1 pane: shell
 ```
+
+The top row also shows the current tab, for example `Tab 1/1 shell` or
+`Tab 2/5 server`. Click that label to open the tab manager. The tab manager is
+a floating pane with one row per tab, so tab switching stays readable without
+crowding the normal action row.
 
 Need help from anywhere:
 
@@ -484,6 +489,7 @@ For contextual help:
 nomux help
 nomux help actions
 nomux help commands
+nomux help tabs
 nomux help panes
 nomux help palette
 nomux help terminal
@@ -537,6 +543,11 @@ When the app-shell plugin is installed, the `Session` menu exposes
 `Kill workspace` actions. `Workspaces...` opens the full `nomux workspaces`
 manager in a large pane for switching, bulk cleanup, and closing other
 workspaces.
+
+The app-shell top row includes a compact tab indicator when tab data is known.
+Click `Tab N/M name` to open `nomux tabs --interactive` in a floating pane.
+The status/action row keeps high-frequency controls visible instead of
+rendering a full tab list inline.
 
 Copy and scrollback stay with the terminal emulator. If a full-screen pane
 program captures keys, use the terminal emulator's copy mode or scrollback, and

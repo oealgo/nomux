@@ -53,12 +53,12 @@ Current integrated behavior:
 - supports `Alt+M`, arrows, `Enter`, `Esc`, and left-click menu selection,
 - reads generated layout configuration such as `workspace_name`,
 - subscribes to live Zellij tab, pane, and mode state,
-- shows tabs only when there is more than one tab; in the default two-row
-  shell, tabs render inline on the second row so menu actions and status remain
-  visible,
+- shows a compact right-aligned tab indicator such as `Tab 1/1 shell` or
+  `Tab 2/5 server` on the menu row when tab data is known,
 - keeps workspace/pane status and common actions on the visible detail row
-  alongside the compact tab strip,
-- lets users click visible tabs, `+ Tab`, `Split >`, `Split v`, `Prev`,
+  without rendering full tab lists in idle mode,
+- lets users click the tab indicator to open a floating `nomux tabs
+  --interactive` manager, and click `+ Tab`, `Split >`, `Split v`, `Prev`,
   `Next`, and `Leave F10`,
 - exposes direct layout actions for `2 columns`, `2 rows`, `2x2 grid`, and
   `Reset`; these apply exact tab shapes, while `Split >` and `Split v` add
@@ -94,9 +94,11 @@ Release installs bundle the plugin artifact. Local/source installs build it with
 the `wasm32-wasip1` target and copy it to `$NOMUX_HOME/plugins` or the platform
 NoMux data directory.
 
-Tab display contract: the app shell remains two rows. A single-tab workspace
-does not show a tab strip. When two or more tabs exist, numbered tabs appear
-inline on the second row with the other common actions.
+Tab display contract: the app shell remains two rows. Row 1 is the menu bar and
+may include a right-aligned compact tab indicator (`Tab 2/5 server`) when tab
+data is known. Row 2 is the status/action row and must not render full tab
+lists in idle mode. Clicking the tab indicator opens `nomux tabs --interactive`
+in a floating pane.
 
 ## Permissions
 
@@ -128,7 +130,7 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Pane -> Close Pane... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close pane]` | Close pane dispatched |
 | Tabs -> New | narrow `nomux action --workspace <current> new-tab` bridge so the new tab includes the app shell and avoids ambiguous workspaces | RunCommands | none | Opened a new NoMux tab or actionable failure |
 | Tabs -> Next/Previous | direct Zellij plugin API | ChangeApplicationState | none | Moved to tab |
-| Dedicated tab-strip labels | direct Zellij plugin API | ChangeApplicationState | none | Switching to tab N |
+| Top-row tab indicator | opens a floating pane with `zellij action new-pane --floating --close-on-exit -- nomux tabs --interactive` | RunCommands | press `Q` in the manager to close it, or select a tab and press Enter | Opening tab manager |
 | Tabs -> Close Tab... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close tab]` | Close tab dispatched |
 | Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action --workspace <current> layout <shape>` bridge using the configured app-shell surface; applies an exact active-tab shape instead of retaining extra terminals | RunCommands | none | Layout changed or actionable failure |
 | Session -> Leave running | direct Zellij plugin API | ChangeApplicationState | none | Left workspace running |
@@ -162,9 +164,10 @@ renders in a real Zellij client, `Alt+M` opens the menu from shell focus, menu
 mouse clicks reach the plugin after the app-shell pane is focused, the Session
 picker loads NoMux sessions, and `F10` detaches. The 2026-06-03 UX update must
 be revalidated in a live attached client for workspace name visibility,
-one-tab status, tab strip visibility after opening multiple tabs, tab overflow
-behavior, clicking tabs, clicking `+ Tab`, direct layout actions, reset layout,
-non-normal mode display, workspace picker switch/new/refresh controls,
+one-tab status, compact tab-indicator updates after opening multiple tabs,
+clicking the tab indicator to open the floating tab manager, clicking `+ Tab`,
+direct layout actions, reset layout, non-normal mode display,
+workspace picker switch/new/refresh controls,
 leave/reconnect wording, and confirmation buttons. Resize and
 terminal-specific copy behavior remain manual follow-up checks. Run:
 
