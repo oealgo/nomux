@@ -3360,6 +3360,165 @@ fn workspaces_switch_exited_workspace_uses_zellij_switch_inside_zellij() {
     assert!(!log.contains("attach nomux-old"));
 }
 
+#[test]
+fn tabs_command_lists_current_tabs_with_actions() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_json(
+        r#"[{"position":0,"name":"shell","active":false},{"position":1,"name":"server","active":true}]"#,
+    );
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("tabs")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("NoMux Tabs"))
+        .stdout(contains("> [2] server"))
+        .stdout(contains("[N] New tab"))
+        .stdout(contains("[K] Close current help"));
+}
+
+#[test]
+fn tabs_switch_dispatches_go_to_tab() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_json(
+        r#"[{"position":0,"name":"shell","active":true},{"position":1,"name":"server","active":false}]"#,
+    );
+    let log_path = fake_zellij.path().join("zellij.log");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["tabs", "switch", "2"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Switched to tab 2"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action go-to-tab 2"));
+}
+
+#[test]
+fn tabs_switch_rejects_unknown_tab_number_before_dispatch() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_json(
+        r#"[{"position":0,"name":"shell","active":true},{"position":1,"name":"server","active":false}]"#,
+    );
+    let log_path = fake_zellij.path().join("zellij.log");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["tabs", "switch", "9"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .failure()
+        .stderr(contains("No tab 9"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(!log.contains("go-to-tab 9"));
+}
+
+#[test]
+fn tabs_interactive_number_then_enter_switches_and_exits() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_json(
+        r#"[{"position":0,"name":"shell","active":true},{"position":1,"name":"server","active":false}]"#,
+    );
+    let log_path = fake_zellij.path().join("zellij.log");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["tabs", "--interactive"])
+        .write_stdin("2\n\n")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Selected tab 2."))
+        .stdout(contains("Switched to tab 2"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action go-to-tab 2"));
+}
+
+#[test]
+fn tabs_interactive_k_closes_selected_tab_by_id_after_confirmation() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_json(
+        r#"[{"position":0,"name":"shell","active":true,"id":10},{"position":1,"name":"server","active":false,"id":11}]"#,
+    );
+    let log_path = fake_zellij.path().join("zellij.log");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["tabs", "--interactive"])
+        .write_stdin("2\nk\nyes\n")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Selected tab 2."))
+        .stdout(contains("Closed tab 2"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(log.contains("action close-tab-by-id 11"));
+}
+
+#[test]
+fn tabs_interactive_k_without_stable_id_refuses_to_guess() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_json(
+        r#"[{"position":0,"name":"shell","active":true},{"position":1,"name":"server","active":false}]"#,
+    );
+    let log_path = fake_zellij.path().join("zellij.log");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["tabs", "--interactive"])
+        .write_stdin("2\nk\nq\n")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .assert()
+        .success()
+        .stdout(contains("Selected tab 2."))
+        .stderr(contains("Cannot close selected tab safely"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(!log.contains("close-tab-by-id"));
+    assert!(!log.contains("close-tab"));
+}
+
+#[test]
+fn tabs_command_reports_list_tabs_failure() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_tabs_error("not inside a zellij session");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("tabs")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .failure()
+        .stderr(contains("zellij action list-tabs --json exited"));
+}
+
+#[test]
+fn contextual_help_exposes_tabs_manager() {
+    let home = tempfile::tempdir().unwrap();
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+
+    cmd.args(["help", "tabs"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", "")
+        .assert()
+        .success()
+        .stdout(contains("nomux tabs --interactive"))
+        .stdout(contains("Tab N/M"));
+}
+
 fn fake_zellij_dir(list_sessions_output: Option<&str>) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let binary = dir.path().join("zellij");
@@ -3427,6 +3586,72 @@ exit 0
 "#,
             log = log.display(),
             state = state.display()
+        ),
+    )
+    .unwrap();
+    make_executable(&binary);
+    dir
+}
+
+fn fake_zellij_dir_with_tabs_json(tabs_json: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("zellij");
+    let log = dir.path().join("zellij.log");
+    let tabs = dir.path().join("tabs.json");
+    std::fs::write(&tabs, tabs_json).unwrap();
+    std::fs::write(
+        &binary,
+        format!(
+            r#"#!/bin/sh
+if [ -n "$NOMUX_FAKE_ZELLIJ_LOG" ]; then
+  printf '%s\n' "$*" >> "$NOMUX_FAKE_ZELLIJ_LOG"
+fi
+if [ "$1" = "--config" ]; then
+  shift 2
+fi
+if [ "$1" = "action" ] && [ "$2" = "list-tabs" ]; then
+  /bin/cat '{tabs_path}'
+  exit 0
+fi
+if [ "$1" = "action" ] && [ "$2" = "go-to-tab" ]; then
+  exit 0
+fi
+if [ "$1" = "action" ] && [ "$2" = "new-tab" ]; then
+  exit 0
+fi
+if [ "$1" = "action" ] && [ "$2" = "close-tab" ]; then
+  exit 0
+fi
+if [ "$1" = "action" ] && [ "$2" = "close-tab-by-id" ]; then
+  exit 0
+fi
+exit 0
+"#,
+            tabs_path = tabs.display()
+        ),
+    )
+    .unwrap();
+    std::fs::write(&log, "").unwrap();
+    make_executable(&binary);
+    dir
+}
+
+fn fake_zellij_dir_with_tabs_error(message: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("zellij");
+    std::fs::write(
+        &binary,
+        format!(
+            r#"#!/bin/sh
+if [ "$1" = "--config" ]; then
+  shift 2
+fi
+if [ "$1" = "action" ] && [ "$2" = "list-tabs" ]; then
+  echo "{message}" >&2
+  exit 1
+fi
+exit 0
+"#
         ),
     )
     .unwrap();

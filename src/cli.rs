@@ -19,6 +19,7 @@ use nomux::{
             parse_lobby_choice, LobbyChoice, SessionPickerAction, SessionPickerFooterMode,
             SessionPickerRow, SessionPickerState, SessionPickerTable,
         },
+        tabs::{parse_zellij_tabs, render_tab_manager, TabRow},
     },
     history::{append_history, read_history, CommandHistoryEntry},
     layouts::{
@@ -75,6 +76,12 @@ pub enum Command {
         interactive: bool,
         #[command(subcommand)]
         command: Option<WorkspaceCommand>,
+    },
+    Tabs {
+        #[arg(long)]
+        interactive: bool,
+        #[command(subcommand)]
+        command: Option<TabCommand>,
     },
     Start {
         template: String,
@@ -211,6 +218,19 @@ pub enum WorkspaceCommand {
         #[arg(long)]
         yes: bool,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum TabCommand {
+    Switch {
+        tab: usize,
+    },
+    New,
+    Close {
+        #[arg(long)]
+        yes: bool,
+    },
+    Refresh,
 }
 
 #[derive(Debug, Subcommand)]
@@ -408,6 +428,10 @@ pub fn run(cli: Cli) -> Result<()> {
             interactive,
             command,
         ),
+        Some(Command::Tabs {
+            interactive,
+            command,
+        }) => run_tabs(&backend, interactive, command),
         Some(Command::Start { template, detach }) => {
             let default_layout = config
                 .as_ref()
@@ -557,6 +581,139 @@ fn run_layout_command(command: LayoutCommand) -> Result<()> {
     }
 }
 
+fn run_tabs(backend: &ZellijBackend, interactive: bool, command: Option<TabCommand>) -> Result<()> {
+    match command {
+        Some(TabCommand::Switch { tab }) => {
+            if tab == 0 {
+                bail!("tab numbers start at 1");
+            }
+            let rows = current_tab_rows(backend)?;
+            if !rows.iter().any(|row| row.position + 1 == tab) {
+                bail!("No tab {tab}");
+            }
+            backend.go_to_tab(tab)?;
+            println!("Switched to tab {tab}");
+            Ok(())
+        }
+        Some(TabCommand::New) => {
+            backend.new_active_tab("")?;
+            println!("Opened a new tab");
+            Ok(())
+        }
+        Some(TabCommand::Close { yes }) => {
+            if !yes {
+                bail!("refusing to close current tab\nConfirm with: nomux tabs close --yes");
+            }
+            backend.close_active_tab("")?;
+            println!("Closed current tab");
+            Ok(())
+        }
+        Some(TabCommand::Refresh) | None => {
+            if interactive {
+                run_tabs_interactive(backend)
+            } else {
+                let rows = current_tab_rows(backend)?;
+                let selected = selected_tab_index(&rows);
+                print!("{}", render_tab_manager(&rows, selected));
+                Ok(())
+            }
+        }
+    }
+}
+
+fn current_tab_rows(backend: &ZellijBackend) -> Result<Vec<TabRow>> {
+    let json = backend.list_tabs_json()?;
+    parse_zellij_tabs(&json).map_err(anyhow::Error::msg)
+}
+
+fn selected_tab_index(rows: &[TabRow]) -> Option<usize> {
+    rows.iter()
+        .position(|row| row.active)
+        .or_else(|| (!rows.is_empty()).then_some(0))
+}
+
+fn run_tabs_interactive(backend: &ZellijBackend) -> Result<()> {
+    let mut selected = 0usize;
+    loop {
+        let rows = current_tab_rows(backend)?;
+        let selected_for_render = if rows.is_empty() {
+            None
+        } else {
+            if selected >= rows.len() {
+                selected = 0;
+            }
+            Some(selected)
+        };
+        print!("{}", render_tab_manager(&rows, selected_for_render));
+        std::io::stdout().flush()?;
+
+        let mut input = String::new();
+        if std::io::stdin().read_line(&mut input)? == 0 {
+            return Ok(());
+        }
+        let input = input.trim();
+        match input {
+            "" | "s" | "S" => {
+                let Some(row) = rows.get(selected) else {
+                    eprintln!("No tab selected.");
+                    continue;
+                };
+                backend.go_to_tab(row.position + 1)?;
+                println!("Switched to tab {}", row.position + 1);
+                return Ok(());
+            }
+            "q" | "Q" => return Ok(()),
+            "n" | "N" => {
+                backend.new_active_tab("")?;
+                println!("Opened a new tab");
+                return Ok(());
+            }
+            "r" | "R" => continue,
+            "k" | "K" => {
+                let Some(row) = rows.get(selected) else {
+                    eprintln!("No tab selected.");
+                    continue;
+                };
+                if let Some(tab_id) = row.id {
+                    eprintln!(
+                        "Close tab {} ({})? Type `yes` to confirm.",
+                        row.position + 1,
+                        row.name
+                    );
+                    let mut confirmation = String::new();
+                    if std::io::stdin().read_line(&mut confirmation)? == 0 {
+                        return Ok(());
+                    }
+                    if confirmation.trim() == "yes" {
+                        backend.close_tab_by_id(tab_id)?;
+                        println!("Closed tab {}", row.position + 1);
+                        return Ok(());
+                    }
+                    println!("Close cancelled.");
+                } else {
+                    eprintln!("Cannot close selected tab safely because Zellij did not report a stable tab id. Close the current tab with: nomux tabs close --yes");
+                }
+            }
+            value => {
+                if let Ok(number) = value.parse::<usize>() {
+                    if number == 0 {
+                        eprintln!("Tab numbers start at 1.");
+                    } else if let Some(index) =
+                        rows.iter().position(|row| row.position + 1 == number)
+                    {
+                        selected = index;
+                        println!("Selected tab {number}.");
+                    } else {
+                        eprintln!("No tab {number}.");
+                    }
+                } else {
+                    eprintln!("Unknown command: {value}");
+                }
+            }
+        }
+    }
+}
+
 fn print_help_topic(topic: Option<&str>) -> Result<()> {
     match topic.unwrap_or("topics") {
         "topics" => {
@@ -566,6 +723,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  panes     Saved pane presets");
             println!("  presets   Shortcut alias for pane presets");
             println!("  palette   Search actions, sessions, commands, presets, layouts, and help");
+            println!("  tabs      Current tab list and tab-manager actions");
             println!("  terminal  Terminal compatibility and fallback checks");
             println!("  layouts   Built-in layouts and workspace starts");
             println!("  demo      Start a guided sample workspace");
@@ -598,6 +756,18 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  F6 close pane may terminate the command running there");
             println!("  CLI close still requires: nomux action close-pane --yes");
             println!("  F-keys not working? Run `nomux help terminal` for fallbacks.");
+            Ok(())
+        }
+        "tabs" => {
+            println!("Tabs");
+            println!("  nomux tabs");
+            println!("  nomux tabs --interactive");
+            println!("  nomux tabs switch 2");
+            println!("  nomux tabs new");
+            println!("  nomux tabs close --yes");
+            println!(
+                "Inside the app shell, click the top-right Tab N/M label to open the tab manager."
+            );
             Ok(())
         }
         "commands" => {
@@ -725,7 +895,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         }
         other => {
             anyhow::bail!(
-                "unknown help topic '{other}'; available topics: actions, commands, panes, palette, terminal, layouts, demo, config"
+                "unknown help topic '{other}'; available topics: actions, commands, panes, palette, tabs, terminal, layouts, demo, config"
             )
         }
     }

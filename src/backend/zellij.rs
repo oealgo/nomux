@@ -205,10 +205,46 @@ impl ZellijBackend {
         Ok(())
     }
 
+    pub fn list_tabs_json(&self) -> anyhow::Result<String> {
+        let output = self
+            .command()
+            .args(["action", "list-tabs", "--json"])
+            .output()?;
+        if !output.status.success() {
+            anyhow::bail!(
+                "zellij action list-tabs --json exited with {}",
+                output.status
+            );
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).to_string())
+    }
+
+    pub fn go_to_tab(&self, one_based_tab: usize) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "go-to-tab", &one_based_tab.to_string()])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action go-to-tab exited with {status}");
+        }
+        Ok(())
+    }
+
     pub fn close_active_tab(&self, _session: &str) -> anyhow::Result<()> {
         let status = self.command().args(["action", "close-tab"]).status()?;
         if !status.success() {
             anyhow::bail!("zellij action close-tab exited with {status}");
+        }
+        Ok(())
+    }
+
+    pub fn close_tab_by_id(&self, tab_id: usize) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "close-tab-by-id", &tab_id.to_string()])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!("zellij action close-tab-by-id exited with {status}");
         }
         Ok(())
     }

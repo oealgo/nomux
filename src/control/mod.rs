@@ -5,3 +5,4 @@ pub mod panels;
 pub mod render;
 pub mod session_picker;
 pub mod status;
+pub mod tabs;
