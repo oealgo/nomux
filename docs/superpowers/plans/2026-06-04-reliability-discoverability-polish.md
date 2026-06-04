@@ -45,6 +45,33 @@ Excluded:
 - Theme/customization system.
 - A bundled Zellij binary unless a later release packaging plan proves it is necessary.
 
+## Quality Bar And Stop Rules
+
+The previous failures were not caused by missing ideas; they were caused by insufficient attached-Zellij validation before calling UI changes done. Treat these as hard gates:
+
+- Every app-shell UI change needs both a Rust unit test and at least one attached-Zellij validation step before final install.
+- Every pane/layout change must prove geometry with `zellij action list-panes --json --geometry --state --tab --all`; visual inspection alone is not enough.
+- Every workspace-manager action that mutates state must have an automated CLI test proving the manager refreshes after the action.
+- Do not rely on the user as the primary tester. The implementation owner must run the validation commands in this plan and write the results to `docs/validation-log.md`.
+- Do not continue to the next phase if any of these regressions appear:
+  - `Split >` or `Split v` creates tiny panes inside or beside the app-shell row.
+  - the menu row disappears when tabs exist.
+  - a single tab shows `Tabs:` or `[current]`.
+  - workspace kill/cleanup actions report success but the manager still shows stale state without refresh.
+  - the installed `nomux` binary and installed app-shell plugin are older than the tested build.
+
+## Test Session Hygiene
+
+Use unique names for live probes:
+
+```text
+nomux-e2e-render-1780000000
+nomux-e2e-split-1780000001
+nomux-e2e-tabs-1780000002
+```
+
+Every live probe must clean up only its own test workspaces. Never bulk-kill arbitrary user workspaces during validation. If cleanup fails, record the exact workspace name and cleanup command in `docs/validation-log.md`.
+
 ## Current Baseline
 
 - `nomux` already has a one-command release installer path in `install.sh` and `README.md`.
@@ -86,6 +113,105 @@ Excluded:
   - Evidence from implementation and validation.
 
 ---
+
+# Phase 0: Preflight And Regression Guardrails
+
+## Intent
+
+Before changing behavior, capture the current installed/runtime state and lock the known fragile areas into tests. This creates a clear baseline and reduces the chance of repeating the same UI regressions.
+
+## Task 0: Capture Baseline And Add Validation Log Template
+
+**Files:**
+
+- Modify or create: `docs/validation-log.md`
+
+- [ ] **Step 1: Confirm worktree state**
+
+Run:
+
+```bash
+git status --short
+git log --oneline -5
+```
+
+Expected:
+
+- no unexpected modified source files before implementation starts,
+- current branch contains this plan commit.
+
+- [ ] **Step 2: Record runtime versions**
+
+Run:
+
+```bash
+nomux --version
+zellij --version
+nomux doctor
+```
+
+Expected:
+
+- commands run without shell errors,
+- `nomux doctor` explicitly reports whether the app-shell plugin is installed.
+
+- [ ] **Step 3: Run baseline automated tests for fragile areas**
+
+Run:
+
+```bash
+for filter in tab split status_row menu_items; do
+  cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml "$filter" -- --nocapture
+done
+for filter in app_shell quick_layouts; do
+  cargo test --test layout_resolution "$filter" -- --nocapture
+done
+for filter in workspaces_ layout_action_; do
+  cargo test --test cli_smoke "$filter" -- --nocapture
+done
+```
+
+Expected:
+
+- passing tests establish the starting point,
+- failing tests are recorded in `docs/validation-log.md` before any implementation change.
+
+- [ ] **Step 4: Create validation log template**
+
+If `docs/validation-log.md` does not already have a current section, add:
+
+```markdown
+## 2026-06-04 Reliability And Discoverability Polish
+
+### Baseline
+
+| Command | Output |
+| --- | --- |
+| `nomux --version` | paste exact output from the command |
+| `zellij --version` | paste exact output from the command |
+| `nomux doctor` | paste exact output from the command |
+| baseline automated tests | paste pass/fail command list |
+
+### Live E2E Sessions
+
+| Case | Workspace | Command | Result | Cleanup |
+| --- | --- | --- | --- | --- |
+
+### Final Verification
+
+- CLI build:
+- Plugin build:
+- Installed binary:
+- Installed plugin:
+- `nomux doctor` after install:
+```
+
+- [ ] **Step 5: Commit baseline log only if it changed**
+
+```bash
+git add docs/validation-log.md
+git diff --cached --quiet || git commit -m "docs: start reliability polish validation log"
+```
 
 # Phase 1: One-Click Mouse Activation And Pane Targeting
 
@@ -145,21 +271,92 @@ def run(cmd, env=None, check=True):
         raise SystemExit(f"command failed: {' '.join(cmd)}\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}")
     return result
 
+def require_tools():
+    for tool in ["nomux", "zellij"]:
+        if shutil.which(tool) is None:
+            raise SystemExit(f"{tool} is required for live app-shell validation")
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--session", default=f"nomux-app-shell-e2e-{int(time.time())}")
+    parser.add_argument(
+        "--case",
+        choices=["render", "first-click", "split-geometry", "tabs", "workspace-manager", "cleanup"],
+        default="render",
+    )
     args = parser.parse_args()
     if args.self_test:
-        print("app_shell_e2e_probe verifies app-shell render, mouse split geometry, tab visibility, and cleanup")
+        print("app_shell_e2e_probe verifies app-shell render, first-click behavior, mouse split geometry, tab visibility, workspace manager, and cleanup")
         return
-    print("Live probe is intentionally bounded and must run in an attached terminal-capable environment.")
+    require_tools()
+    print(f"Live probe case={args.case} session={args.session}")
+    print("This probe must run in an attached terminal-capable environment and must clean up only its own session.")
 
 if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 3: Add a self-test assertion**
+The initial script may print the live case instead of fully automating every interaction, but it must already enforce tool presence, unique session naming, case selection, and cleanup responsibility. Later tasks add the geometry and tab checks.
+
+- [ ] **Step 3: Add render and first-click case handlers before Task 2 uses them**
+
+Extend `scripts/manual/app_shell_e2e_probe.py`:
+
+```python
+def cleanup_session(session):
+    run(["zellij", "delete-session", session, "--force"], check=False)
+    run(["nomux", "cleanup", session, "--yes"], check=False)
+
+def list_panes(session):
+    result = run([
+        "zellij", "--session", session, "action", "list-panes",
+        "--json", "--geometry", "--state", "--tab", "--all"
+    ])
+    return json.loads(result.stdout)
+
+def case_render(session):
+    cleanup_session(session)
+    try:
+        run(["nomux", "new", "--detach", session])
+        panes = list_panes(session)
+        if not any(pane.get("is_plugin") for pane in panes):
+            raise AssertionError(f"expected app-shell plugin pane in {panes}")
+        print("render ok: app-shell plugin pane detected")
+    finally:
+        cleanup_session(session)
+
+def case_first_click(session):
+    cleanup_session(session)
+    run(["nomux", "new", "--detach", session])
+    print(f"In another terminal run: nomux attach {session}")
+    print("Click inside the shell pane, then click Split > once.")
+    print("Press Enter here after the first click. The probe will inspect pane geometry.")
+    try:
+        input()
+        panes = list_panes(session)
+        terminal_count = sum(1 for pane in panes if not pane.get("is_plugin"))
+        print(f"terminal panes after first click: {terminal_count}")
+        print("If terminal pane count did not increase, click Split > a second time and press Enter.")
+        input()
+        panes_after_second = list_panes(session)
+        terminal_count_after_second = sum(1 for pane in panes_after_second if not pane.get("is_plugin"))
+        print(f"terminal panes after second click: {terminal_count_after_second}")
+    finally:
+        cleanup_session(session)
+
+def run_case(case, session):
+    if case == "render":
+        case_render(session)
+    elif case == "first-click":
+        case_first_click(session)
+    else:
+        raise SystemExit(f"case {case} is not implemented yet")
+```
+
+Then call `run_case(args.case, args.session)` from `main()` after `require_tools()`.
+
+- [ ] **Step 4: Add a self-test assertion**
 
 Add to `tests/manual_validation_scripts.rs`:
 
@@ -173,12 +370,14 @@ fn app_shell_e2e_probe_self_test_documents_scope() {
     assert!(output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("app-shell render"));
+    assert!(stdout.contains("first-click behavior"));
     assert!(stdout.contains("mouse split geometry"));
     assert!(stdout.contains("tab visibility"));
+    assert!(stdout.contains("workspace manager"));
 }
 ```
 
-- [ ] **Step 4: Run the test**
+- [ ] **Step 5: Run the test**
 
 Run:
 
@@ -188,7 +387,21 @@ cargo test --test manual_validation_scripts app_shell_e2e_probe_self_test_docume
 
 Expected: Pass after the script exists.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Run the render case before changing app-shell behavior**
+
+Run:
+
+```bash
+scripts/manual/app_shell_e2e_probe.py --case render --session nomux-e2e-render-$(date +%s)
+```
+
+Expected:
+
+- tool prerequisites are detected,
+- session name is printed,
+- if the live terminal environment is unavailable, the reason is recorded in `docs/validation-log.md` before continuing.
+
+- [ ] **Step 7: Commit**
 
 ```bash
 git add scripts/manual/app_shell_e2e_probe.py scripts/manual/plugin_mouse_probe.md tests/manual_validation_scripts.rs
@@ -258,12 +471,12 @@ if detail_row_click && matches!(self.mode, Mode::Idle | Mode::HintOpen) {
 }
 ```
 
-- [ ] **Step 5: Validate live behavior**
+- [ ] **Step 5: Validate live behavior with the first-click case**
 
 Run the manual probe in a real attached terminal:
 
 ```bash
-scripts/manual/app_shell_e2e_probe.py --session app-shell-first-click
+scripts/manual/app_shell_e2e_probe.py --case first-click --session nomux-e2e-first-click-$(date +%s)
 ```
 
 Expected:
@@ -271,7 +484,15 @@ Expected:
 - either first click dispatches split,
 - or first click focuses controls and status gives a clear second-click / F-key fallback.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 6: Record first-click outcome**
+
+Append the exact outcome to `docs/validation-log.md`:
+
+```markdown
+| First click | `nomux-e2e-first-click-1780000003` | `scripts/manual/app_shell_e2e_probe.py --case first-click --session nomux-e2e-first-click-1780000003` | first click dispatched / first click focused only | cleaned |
+```
+
+- [ ] **Step 7: Commit**
 
 ```bash
 git add plugins/nomux-app-shell/src/main.rs docs/validation-log.md
@@ -321,7 +542,8 @@ fn split_without_target_tells_user_to_click_terminal_or_use_fkey() {
 Run:
 
 ```bash
-cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml split_status_names_target_terminal_without_fkey_fallback_when_dispatched split_without_target_tells_user_to_click_terminal_or_use_fkey -- --nocapture
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml split_status_names_target_terminal_without_fkey_fallback_when_dispatched -- --nocapture
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml split_without_target_tells_user_to_click_terminal_or_use_fkey -- --nocapture
 ```
 
 Expected: First test fails until status wording changes.
@@ -354,15 +576,86 @@ self.hint(&format!(
 Run:
 
 ```bash
-cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml pane_split_menu_items_target_last_focused_terminal_pane split_new_pane_command_uses_near_current_pane_without_shell_bridge -- --nocapture
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml pane_split_menu_items_target_last_focused_terminal_pane -- --nocapture
+cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml split_new_pane_command_uses_near_current_pane_without_shell_bridge -- --nocapture
 ```
 
 Expected: Pass.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Install the changed plugin before live geometry validation**
+
+Run:
 
 ```bash
-git add plugins/nomux-app-shell/src/main.rs
+cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release
+install -m 644 plugins/nomux-app-shell/target/wasm32-wasip1/release/nomux_app_shell.wasm /home/os/.local/share/nomux/plugins/nomux_app_shell.wasm
+nomux doctor
+```
+
+Expected:
+
+- build succeeds,
+- installed plugin path is `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`,
+- `nomux doctor` reports the app-shell plugin is found.
+
+- [ ] **Step 6: Add split-geometry case before running it**
+
+Extend `scripts/manual/app_shell_e2e_probe.py`:
+
+```python
+def terminal_panes(panes):
+    return [pane for pane in panes if not pane.get("is_plugin") and not pane.get("is_suppressed")]
+
+def assert_side_by_side_below_app_shell(panes):
+    terms = terminal_panes(panes)
+    if len(terms) < 2:
+        raise AssertionError(f"expected at least 2 terminal panes, got {len(terms)}")
+    if min(pane["pane_y"] for pane in terms) < 2:
+        raise AssertionError(f"terminal pane placed inside app-shell rows: {terms}")
+    widths = sorted(pane["pane_columns"] for pane in terms[:2])
+    if widths[0] < 20:
+        raise AssertionError(f"split pane width too small: {terms}")
+
+def case_split_geometry(session):
+    cleanup_session(session)
+    run(["nomux", "new", "--detach", session])
+    print(f"In another terminal run: nomux attach {session}")
+    print("Click a terminal pane, then click Split > in the app shell.")
+    print("Press Enter here after the split is visible.")
+    try:
+        input()
+        assert_side_by_side_below_app_shell(list_panes(session))
+        print("split geometry ok")
+    finally:
+        cleanup_session(session)
+```
+
+Extend `run_case`:
+
+```python
+    elif case == "split-geometry":
+        case_split_geometry(session)
+```
+
+- [ ] **Step 7: Run live split geometry validation**
+
+Run:
+
+```bash
+scripts/manual/app_shell_e2e_probe.py --case split-geometry --session nomux-e2e-split-$(date +%s)
+```
+
+Expected:
+
+- `Split >` creates a normal terminal pane below the two-row app shell,
+- no terminal pane has `pane_y < 2`,
+- no split pane has suspiciously tiny width, such as under 20 columns,
+- validation result and cleanup are recorded in `docs/validation-log.md`.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add plugins/nomux-app-shell/src/main.rs scripts/manual/app_shell_e2e_probe.py docs/validation-log.md
 git commit -m "fix: make pane split feedback clearer"
 ```
 
@@ -516,7 +809,42 @@ cargo test --test cli_smoke workspaces_interactive_cleanup_stale_refreshes_manag
 
 Expected: Fail if the manager does not redraw after cleanup.
 
-- [ ] **Step 3: Update interactive loop**
+- [ ] **Step 3: Add test for kill-all-except-current refresh**
+
+Add:
+
+```rust
+#[test]
+fn workspaces_interactive_kill_all_except_current_refreshes_manager() {
+    let home = assert_fs::TempDir::new().unwrap();
+    let metadata_dir = home.path().join("workspaces");
+    std::fs::create_dir_all(&metadata_dir).unwrap();
+    write_workspace_metadata(&metadata_dir, "current", "nomux-current", "simple");
+    write_workspace_metadata(&metadata_dir, "old-one", "nomux-old-one", "simple");
+    write_workspace_metadata(&metadata_dir, "old-two", "nomux-old-two", "simple");
+
+    let mut cmd = assert_cmd::Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .write_stdin("A\ny\nq\n")
+        .args(["workspaces", "--interactive", "--current", "current"])
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("Killed 2 workspaces"))
+        .stdout(predicates::str::contains("* current"))
+        .stdout(predicates::str::contains("old-one").not())
+        .stdout(predicates::str::contains("old-two").not());
+}
+```
+
+- [ ] **Step 4: Run kill-all refresh test**
+
+```bash
+cargo test --test cli_smoke workspaces_interactive_kill_all_except_current_refreshes_manager -- --nocapture
+```
+
+Expected: Fail if the manager does not redraw after bulk kill or if current workspace is removed.
+
+- [ ] **Step 5: Update interactive loop**
 
 After `cleanup_stale_workspaces(manager, true)?;`, keep the loop alive and redraw:
 
@@ -532,7 +860,7 @@ kill_other_workspaces(manager, Some(current), true)?;
 continue;
 ```
 
-- [ ] **Step 4: Verify interactive tests**
+- [ ] **Step 6: Verify interactive tests**
 
 ```bash
 cargo test --test cli_smoke workspaces_interactive_ -- --nocapture
@@ -540,7 +868,7 @@ cargo test --test cli_smoke workspaces_interactive_ -- --nocapture
 
 Expected: Pass.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
 git add src/cli.rs tests/cli_smoke.rs
@@ -650,6 +978,7 @@ No separate tab row. No tab rename. No direct "new tab with 2x2 layout" in this 
 
 - Modify: `plugins/nomux-app-shell/src/main.rs`
 - Test: `plugins/nomux-app-shell/src/main.rs`
+- Test: `tests/layout_resolution.rs`
 - Modify: `docs/validation-log.md`
 
 - [ ] **Step 1: Add explicit contract tests**
@@ -690,15 +1019,64 @@ fn two_row_contract_multiple_tabs_show_inline_numbered_tabs() {
 }
 ```
 
-- [ ] **Step 2: Run tests**
+- [ ] **Step 2: Add layout contract test for two-row app-shell size**
+
+Add to `tests/layout_resolution.rs`:
+
+```rust
+#[test]
+fn plugin_app_shell_layouts_keep_exactly_two_rows() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let paths = nomux::paths::NomuxPaths::from_home(temp_dir.path().to_path_buf());
+    let plugin_path = layouts::app_shell_plugin_path(&paths);
+    std::fs::create_dir_all(plugin_path.parent().unwrap()).unwrap();
+    std::fs::write(&plugin_path, b"wasm").unwrap();
+
+    for layout_name in ["simple", "default", "dev", "monitor", "grid"] {
+        let layout_path = layouts::materialize_builtin_layout_with_context(
+            &paths,
+            layout_name,
+            None,
+            ActionSurface::Plugin {
+                wasm_path: plugin_path.clone(),
+            },
+        )
+        .unwrap();
+        let layout = std::fs::read_to_string(layout_path).unwrap();
+        assert_eq!(layout.matches("pane name=\"nomux-app-shell\"").count(), 1, "{layout_name}");
+        assert!(layout.contains("pane name=\"nomux-app-shell\" size=2 borderless=true"), "{layout_name}");
+        assert!(!layout.contains("pane name=\"nomux-app-shell\" size=3"), "{layout_name}");
+    }
+}
+```
+
+This guards the layout side of the tab-row problem: the plugin pane stays two rows even when multiple tabs exist.
+
+- [ ] **Step 3: Run tests**
 
 ```bash
 cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml two_row_contract_ -- --nocapture
+cargo test --test layout_resolution plugin_app_shell_layouts_keep_exactly_two_rows -- --nocapture
 ```
 
 Expected: Pass or expose any current regression.
 
-- [ ] **Step 3: Update docs to state the contract**
+- [ ] **Step 4: If tests fail, fix only the two-row contract**
+
+Allowed fixes:
+
+- keep `detail_status_text` responsible for inline tabs when `tabs.len() > 1`,
+- keep row 1 as menu and row 2 as detail/status/actions,
+- keep generated app-shell layout size at `2`.
+
+Disallowed fixes:
+
+- adding a persistent third row,
+- hiding the second row while tabs exist,
+- showing `Tabs:` for zero or one tab,
+- renaming tabs or adding per-tab layouts in this phase.
+
+- [ ] **Step 5: Update docs to state the contract**
 
 In `plugins/nomux-app-shell/README.md`, add:
 
@@ -706,10 +1084,56 @@ In `plugins/nomux-app-shell/README.md`, add:
 Tab display contract: the app shell remains two rows. A single-tab workspace does not show a tab strip. When two or more tabs exist, numbered tabs appear inline on the second row with the other common actions.
 ```
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 6: Add tabs case before running it**
+
+Extend `scripts/manual/app_shell_e2e_probe.py`:
+
+```python
+def case_tabs(session):
+    cleanup_session(session)
+    run(["nomux", "new", "--detach", session])
+    print(f"In another terminal run: nomux attach {session}")
+    print("Confirm one tab has no Tabs: text.")
+    print("Create a second tab with + Tab or the Tabs menu.")
+    print("Confirm row 1 still shows NoMux Session Pane Tabs Layout Commands Help.")
+    print("Confirm row 2 shows inline numbered tabs plus Menu Alt+M, Split >, Split v, + Tab, and Leave F10.")
+    print("Press Enter here only after all tab observations are true.")
+    try:
+        input()
+        print("tabs observation accepted")
+    finally:
+        cleanup_session(session)
+```
+
+Extend `run_case`:
+
+```python
+    elif case == "tabs":
+        case_tabs(session)
+```
+
+- [ ] **Step 7: Install plugin and run live tab validation**
+
+Run:
 
 ```bash
-git add plugins/nomux-app-shell/src/main.rs plugins/nomux-app-shell/README.md docs/validation-log.md
+cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release
+install -m 644 plugins/nomux-app-shell/target/wasm32-wasip1/release/nomux_app_shell.wasm /home/os/.local/share/nomux/plugins/nomux_app_shell.wasm
+scripts/manual/app_shell_e2e_probe.py --case tabs --session nomux-e2e-tabs-$(date +%s)
+```
+
+Expected:
+
+- single-tab state has no `Tabs:` text,
+- after creating a second tab, row 1 still shows `NoMux Session Pane Tabs Layout Commands Help`,
+- row 2 shows inline numbered tabs plus core actions,
+- no third app-shell row is created,
+- result and cleanup are recorded in `docs/validation-log.md`.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add plugins/nomux-app-shell/src/main.rs plugins/nomux-app-shell/README.md tests/layout_resolution.rs scripts/manual/app_shell_e2e_probe.py docs/validation-log.md
 git commit -m "test: lock two row tab contract"
 ```
 
@@ -1026,7 +1450,7 @@ git commit -m "feat: add nomux demo workspace"
 
 Avoid repeating the recent failure where CLI-path validation passed but plugin/mouse-path behavior was broken. Add enough e2e coverage to catch high-risk regressions without building an oversized test harness.
 
-## Task 11: Extend App-Shell E2E Probe To Check Geometry
+## Task 11: Make App-Shell E2E Probe Executable And Geometry-Aware
 
 **Files:**
 
@@ -1034,18 +1458,11 @@ Avoid repeating the recent failure where CLI-path validation passed but plugin/m
 - Test: `tests/manual_validation_scripts.rs`
 - Modify: `docs/validation-log.md`
 
-- [ ] **Step 1: Add geometry helper**
+- [ ] **Step 1: Add shared live-probe helpers**
 
-In `app_shell_e2e_probe.py`:
+In `app_shell_e2e_probe.py`, keep the `cleanup_session`, `list_panes`, `case_render`, and `case_first_click` functions from Task 1. Add or update only the geometry helpers:
 
 ```python
-def list_panes(session):
-    result = run([
-        "zellij", "--session", session, "action", "list-panes",
-        "--json", "--geometry", "--state", "--tab", "--all"
-    ])
-    return json.loads(result.stdout)
-
 def terminal_panes(panes):
     return [pane for pane in panes if not pane.get("is_plugin") and not pane.get("is_suppressed")]
 
@@ -1061,7 +1478,89 @@ def assert_side_by_side_below_app_shell(panes):
         raise AssertionError(f"split pane width too small: {terms}")
 ```
 
-- [ ] **Step 2: Add self-test for helper text**
+- [ ] **Step 2: Add executable case dispatch**
+
+Add:
+
+```python
+def case_render(session):
+    cleanup_session(session)
+    try:
+        run(["nomux", "new", "--detach", session])
+        panes = list_panes(session)
+        if not any(pane.get("is_plugin") for pane in panes):
+            raise AssertionError(f"expected app-shell plugin pane in {panes}")
+    finally:
+        cleanup_session(session)
+
+def case_split_geometry(session):
+    cleanup_session(session)
+    run(["nomux", "new", "--detach", session])
+    print(f"In another terminal run: nomux attach {session}")
+    print("Click a terminal pane, then click Split > in the app shell.")
+    print("Press Enter here after the split is visible.")
+    try:
+        input()
+        panes = list_panes(session)
+        assert_side_by_side_below_app_shell(panes)
+    finally:
+        cleanup_session(session)
+
+def run_case(case, session):
+    if case == "render":
+        case_render(session)
+    elif case == "first-click":
+        case_first_click(session)
+    elif case == "split-geometry":
+        case_split_geometry(session)
+    else:
+        raise SystemExit(f"case {case} is not implemented yet")
+```
+
+Update the existing `run_case`; do not remove `first-click` support from Task 1.
+
+This is intentionally conservative: cases that still need human mouse input must fail with a clear message until the operator performs the requested action and presses Enter. A case that only prints text and exits successfully is not acceptable after this task.
+
+- [ ] **Step 3: Add tab and workspace-manager cases**
+
+Add:
+
+```python
+def case_tabs(session):
+    cleanup_session(session)
+    run(["nomux", "new", "--detach", session])
+    print(f"In another terminal run: nomux attach {session}")
+    print("Open the attached workspace, confirm one tab has no Tabs: text, create a new tab, then confirm inline numbered tabs on row 2.")
+    print("Press Enter after row 1 and row 2 are both correct.")
+    try:
+        input()
+    finally:
+        cleanup_session(session)
+
+def case_workspace_manager(session):
+    cleanup_session(session)
+    run(["nomux", "new", "--detach", session])
+    print(f"In another terminal run: nomux attach {session}")
+    print("Open Session -> Workspaces..., run Refresh, then close the manager.")
+    print("Press Enter after the manager opened, refreshed, and closed without hiding the menu row.")
+    try:
+        input()
+    finally:
+        cleanup_session(session)
+```
+
+Extend `run_case`:
+
+```python
+    elif case == "tabs":
+        case_tabs(session)
+    elif case == "workspace-manager":
+        case_workspace_manager(session)
+```
+
+For these manual-observation cases, the script must still enforce cleanup and must print the exact pass/fail observations that need to be copied into `docs/validation-log.md`.
+
+- [ ] **Step 4: Add self-test for helper text**
 
 Update self-test output:
 
@@ -1071,7 +1570,7 @@ print("app_shell_e2e_probe verifies app-shell render, mouse split geometry, tab 
 
 Update test assertion to include `workspace manager`.
 
-- [ ] **Step 3: Run self-test**
+- [ ] **Step 5: Run self-test**
 
 ```bash
 cargo test --test manual_validation_scripts app_shell_e2e_probe_self_test_documents_scope -- --nocapture
@@ -1079,10 +1578,13 @@ cargo test --test manual_validation_scripts app_shell_e2e_probe_self_test_docume
 
 Expected: Pass.
 
-- [ ] **Step 4: Run live e2e probe after implementation**
+- [ ] **Step 6: Run live e2e probe after implementation**
 
 ```bash
-scripts/manual/app_shell_e2e_probe.py --session app-shell-e2e-final
+scripts/manual/app_shell_e2e_probe.py --case render --session nomux-e2e-final-render-$(date +%s)
+scripts/manual/app_shell_e2e_probe.py --case split-geometry --session nomux-e2e-final-split-$(date +%s)
+scripts/manual/app_shell_e2e_probe.py --case tabs --session nomux-e2e-final-tabs-$(date +%s)
+scripts/manual/app_shell_e2e_probe.py --case workspace-manager --session nomux-e2e-final-workspaces-$(date +%s)
 ```
 
 Expected:
@@ -1093,7 +1595,7 @@ Expected:
 - workspace manager can open and close,
 - test workspace is killed and backend session deleted.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
 git add scripts/manual/app_shell_e2e_probe.py tests/manual_validation_scripts.rs docs/validation-log.md
