@@ -19,6 +19,16 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 - Release impact: none / blocks MVP / narrows supported scope
 - Follow-up: issue, commit, or explicit no-action decision
 
+## 2026-06-04 Tab Indicator And Manager
+
+### Baseline
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Zellij tab JSON shape | `zellij action list-tabs --json` outside an attached client | Blocked: Zellij did not emit tab JSON; it asked for a session name and listed existing sessions, so selected non-current tab close-by-id must remain gated behind parser/attached validation |
+| App-shell tab/status guardrails | `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml two_row_contract_ -- --nocapture`; `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml tab_ -- --nocapture`; `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml menu_items_stay_visible_when_multiple_tabs_exist -- --nocapture` | Pass before tab-indicator changes: two-row contract `2` tests, tab filter `14` tests, menu visibility `1` test |
+| Full baseline | `cargo fmt --check`; `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml`; `cargo test` | Pass before tab-indicator changes: plugin suite `59` tests, full Rust suite with `107` cli-smoke tests and all other test targets passing |
+
 ## 2026-06-04 Reliability And Discoverability Polish
 
 ### Baseline
