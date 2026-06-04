@@ -1328,6 +1328,7 @@ impl NomuxAppShell {
         }
     }
 
+    #[cfg(test)]
     fn tab_strip_text(&self, cols: usize) -> String {
         let mut pieces = Vec::new();
         for tab in &self.tabs {
