@@ -61,6 +61,14 @@ recorded as `Pass`, `Fail`, or `Blocked`.
 | Live tabs | `nomux new --detach nomux-e2e-tabs-1780532645`; attached with `nomux attach`; ran `nomux action --workspace nomux-e2e-tabs-1780532645 new-tab` inside the attached shell | Pass: one-tab state showed two app-shell rows and no `Tabs:` prefix; two-tab state showed `Tabs: 1 Tab #1  [2 Tab #2]` on row 2 while row 1 still showed `NoMux Session Pane Tabs Layout Commands Help`; geometry showed `nomux-app-shell` panes at `rows=2` in both tabs |
 | Cleanup | `nomux kill nomux-e2e-tabs-1780532645 --yes`; `nomux sessions \| rg nomux-e2e-tabs` | Pass: workspace removed |
 
+### Phase 4 Installation Clarity
+
+| Check | Command | Result |
+| --- | --- | --- |
+| README install lead | `cargo test --test manual_validation_scripts readme_leads_with_one_command_install_without_cargo_requirement -- --nocapture` | Pass |
+| Installer completion text | `cargo test --test manual_validation_scripts install_script_dry_run_documents_one_command_install_path -- --nocapture` | Red before installer printed `NoMux installed.` and `No Rust/Cargo knowledge is needed for normal use.`; pass after update |
+| Install/readme script filters | `cargo test --test manual_validation_scripts install_script_ -- --nocapture`; `cargo test --test manual_validation_scripts readme_documents_one_command_release_and_local_install -- --nocapture` | Pass |
+
 ### Final Verification
 
 - CLI build:

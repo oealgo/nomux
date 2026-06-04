@@ -273,7 +273,10 @@ esac
 
 cat <<'NEXT'
 
-Next:
+NoMux installed.
+Run:
   nomux doctor
   nomux
+
+No Rust/Cargo knowledge is needed for normal use.
 NEXT

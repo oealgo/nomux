@@ -1228,7 +1228,7 @@ A non-Rust user should understand: run one command, then run `nomux`. They shoul
 - Modify: `install.sh`
 - Test: `tests/manual_validation_scripts.rs`
 
-- [ ] **Step 1: Add README assertion**
+- [x] **Step 1: Add README assertion**
 
 Add or update a test:
 
@@ -1244,7 +1244,7 @@ fn readme_leads_with_one_command_install_without_cargo_requirement() {
 }
 ```
 
-- [ ] **Step 2: Run test**
+- [x] **Step 2: Run test**
 
 ```bash
 cargo test --test manual_validation_scripts readme_leads_with_one_command_install_without_cargo_requirement -- --nocapture
@@ -1252,7 +1252,7 @@ cargo test --test manual_validation_scripts readme_leads_with_one_command_instal
 
 Expected: Pass if README is already clear, otherwise fail until wording is updated.
 
-- [ ] **Step 3: Keep README user-first**
+- [x] **Step 3: Keep README user-first**
 
 Ensure the top install section says:
 
@@ -1269,7 +1269,7 @@ nomux
 
 Keep source-build instructions below the normal install path.
 
-- [ ] **Step 4: Improve installer completion message**
+- [x] **Step 4: Improve installer completion message**
 
 At the end of `install.sh`, print:
 
@@ -1282,7 +1282,7 @@ Run:
 No Rust/Cargo knowledge is needed for normal use.
 ```
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add README.md install.sh tests/manual_validation_scripts.rs

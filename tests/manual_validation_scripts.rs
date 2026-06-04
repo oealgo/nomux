@@ -55,6 +55,8 @@ fn install_script_dry_run_documents_one_command_install_path() {
         .stdout(contains("+ install -m 755"))
         .stdout(contains("nomux_app_shell.wasm"))
         .stdout(contains("+ install -m 644"))
+        .stdout(contains("NoMux installed."))
+        .stdout(contains("No Rust/Cargo knowledge is needed for normal use."))
         .stdout(contains("nomux doctor"))
         .stdout(contains("nomux"));
 }
@@ -108,6 +110,16 @@ fn readme_documents_one_command_release_and_local_install() {
     assert!(readme.contains("./install.sh --from-source --source-dir ."));
     assert!(readme.contains("You do not need Rust, Cargo, Git, or build tools"));
     assert!(readme.contains("the normal install path"));
+}
+
+#[test]
+fn readme_leads_with_one_command_install_without_cargo_requirement() {
+    let readme = fs::read_to_string("README.md").unwrap();
+    let install_index = readme.find("curl -fsSL").expect("one command install");
+    let cargo_index = readme.find("Cargo").unwrap_or(usize::MAX);
+    assert!(install_index < cargo_index);
+    assert!(readme.contains("You do not need Rust, Cargo, Git, or build tools"));
+    assert!(readme.contains("nomux doctor"));
 }
 
 #[test]
