@@ -1444,6 +1444,8 @@ fn contextual_help_terminal_fallbacks_are_discoverable() {
         .stdout(contains("F-keys or Alt+Arrows not working?"))
         .stdout(contains("nomux action split-right"))
         .stdout(contains("nomux action focus left"))
+        .stdout(contains("If Alt+M types text"))
+        .stdout(contains("Alt/Meta to send Esc"))
         .stdout(contains("Mouse not behaving?"))
         .stdout(contains("Keyboard fallback: Alt+Arrow or F7"))
         .stdout(contains(

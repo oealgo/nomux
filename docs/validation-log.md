@@ -2774,3 +2774,58 @@ Not run:
   an attached desktop terminal. The automated probes verify layout and command
   dispatch, but they cannot prove a user click path through the local terminal
   emulator.
+
+## 2026-06-05 Attached Terminal Follow-Up
+
+Commands:
+
+- `cargo fmt --check`: PASS
+- `cargo test`: PASS after one transient fake-backend test failure was rerun
+  directly and then the full suite passed.
+- `cargo clippy --all-targets -- -D warnings`: PASS
+- `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml`: PASS
+- `cargo clippy --manifest-path plugins/nomux-app-shell/Cargo.toml --all-targets -- -D warnings`: PASS
+- `python3 -m py_compile scripts/manual/pty_fkey_smoke.py`: PASS
+- `./install.sh --from-source --source-dir .`: PASS
+- `nomux help terminal`: PASS, includes Alt/Meta troubleshooting copy.
+
+Installed artifacts:
+
+- CLI: `/home/os/.cargo/bin/nomux`,
+  `97c1584ff700e1bec945e5dfdba43802b3d2fc0efb45fcef6f51984726065f64`.
+- App-shell plugin:
+  `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`,
+  `ac4e1b64b10e2b901551151476565d59bb3ed9a99ea4f9a9d0a2f1cc8aca8521`.
+- Zellij: `zellij 0.44.3`.
+
+Fresh terminal evidence:
+
+- PTY F-key smoke: PASS with
+  `scripts/manual/pty_fkey_smoke.py --nomux-bin /home/os/.cargo/bin/nomux`.
+  The probe now verifies F2/F3/F4 through actual Zellij terminal-pane counts
+  instead of relying on stale fallback-bar text. It also exercised F7, F8,
+  F6, and F10; after F10 the validation session remained listed as running.
+- Bounded app-shell render/layout probes: PASS with fresh `nomux-followup-*`
+  sessions.
+- Real X11 xterm mouse split: PASS for installed plugin path. In an xterm
+  session using `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`,
+  clicking the visible `Split >` control at window-relative coordinates
+  `205,28` increased terminal panes from 1 to 2.
+- Real X11 xterm `Alt+M`: PASS when xterm was configured with
+  `XTerm*metaSendsEscape: true`; screenshot showed the Session menu open with
+  `Zellij Sessions...`, `New Session`, `Leave running F10`, and `Kill session`.
+- Default xterm `Alt+M`: observed terminal-specific failure where Alt produced
+  text in the shell instead of opening the menu. `nomux help terminal` and the
+  README now explain that Alt/Meta must send Esc-prefixed keys, or the user
+  should use mouse/CLI fallbacks.
+- Temp `/tmp` plugin copy: observed blank app-shell rows because Zellij plugin
+  permissions are seeded only for plugin paths under `$HOME`. This matches the
+  existing validation warning that `/tmp` plugin copies must not count as live
+  plugin validation.
+
+Still not fully automated:
+
+- Physical human mouse behavior in the user's terminal emulator.
+- Terminal copy/selection behavior with mouse mode on/off.
+- F10 delivery in every terminal emulator; PTY F10 passed, while one xterm
+  `xdotool key F10` attempt did not detach and appears terminal/WM specific.

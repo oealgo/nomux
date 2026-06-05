@@ -188,6 +188,7 @@ fn readme_describes_current_app_shell_layout_without_workspace_first_copy() {
     assert!(readme.contains("JSON without opening a session"));
     assert!(readme.contains("running sessions, saved"));
     assert!(readme.contains("session attach rows"));
+    assert!(readme.contains("Alt/Meta behavior to send Esc-prefixed keys"));
 }
 
 #[test]

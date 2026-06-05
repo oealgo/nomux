@@ -859,6 +859,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux action split-down");
             println!("  nomux action focus-next");
             println!("  nomux action focus left");
+            println!("  If Alt+M types text, configure Alt/Meta to send Esc, or use mouse/CLI.");
             println!("Mouse not behaving?");
             println!("  Click panes to focus when supported.");
             println!("  Drag pane borders to resize when supported.");

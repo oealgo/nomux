@@ -562,6 +562,10 @@ When the app-shell plugin is installed, the `Session` menu exposes
 manager; `nomux workspaces` remains available from the CLI as a compatibility
 metadata view.
 
+If `Alt+M` types a character into the shell instead of opening the menu,
+configure the terminal's Alt/Meta behavior to send Esc-prefixed keys, or use the
+mouse/menu labels and CLI fallbacks from `nomux help actions`.
+
 The app-shell top row includes a compact tab indicator when tab data is known.
 Click `Tab N/M name` to open `nomux tabs --interactive` in a floating pane.
 The status/action row keeps high-frequency controls visible instead of

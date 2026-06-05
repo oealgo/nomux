@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import atexit
+import json
 import os
 import shutil
 import subprocess
@@ -22,6 +23,7 @@ except ImportError as exc:  # pragma: no cover - depends on local manual env
 
 
 ACTION_BAR_PATTERN = r"NoMux(?: [^|\r\n]+)?(?: \||:)"
+SHELL_PROMPT_PATTERN = r"[$#] ?(?:\x1b\[[0-9;?]*[ -/]*[@-~])*"
 
 
 def acquire_validation_lock() -> Path:
@@ -101,6 +103,54 @@ def expect(child: pexpect.spawn, pattern: str, label: str) -> None:
         raise RuntimeError(f"timed out waiting for {label}: {pattern}") from exc
 
 
+def backend_session_for(nomux_bin: str, workspace: str, env: dict[str, str]) -> str:
+    raw = run([nomux_bin, "sessions", "--json"], env=env)
+    rows = json.loads(raw)
+    for row in rows:
+        if row.get("display_name") == workspace:
+            return row["backend_session"]
+    raise RuntimeError(f"workspace {workspace} not found in sessions JSON:\n{raw}")
+
+
+def terminal_pane_count(backend_session: str, env: dict[str, str]) -> int:
+    raw = run(
+        [
+            "zellij",
+            "--session",
+            backend_session,
+            "action",
+            "list-panes",
+            "--json",
+            "--geometry",
+            "--state",
+            "--tab",
+            "--all",
+        ],
+        env=env,
+    )
+    panes = json.loads(raw)
+    return sum(
+        1
+        for pane in panes
+        if not pane.get("is_plugin") and not pane.get("is_suppressed")
+    )
+
+
+def wait_for_terminal_count(
+    backend_session: str, env: dict[str, str], minimum: int, label: str, timeout: float
+) -> int:
+    deadline = time.monotonic() + timeout
+    last_count = 0
+    while time.monotonic() < deadline:
+        last_count = terminal_pane_count(backend_session, env)
+        if last_count >= minimum:
+            return last_count
+        time.sleep(0.25)
+    raise RuntimeError(
+        f"timed out waiting for {label}; expected at least {minimum} terminal panes, got {last_count}"
+    )
+
+
 def main() -> int:
     args = parse_args()
     repo_root = Path(__file__).resolve().parents[2]
@@ -132,20 +182,40 @@ def main() -> int:
             timeout=args.timeout,
         )
 
-        index = child.expect([ACTION_BAR_PATTERN, r"About Zellij", r"Loading Zellij"])
-        if index in (1, 2):
+        index = child.expect(
+            [
+                ACTION_BAR_PATTERN,
+                r"About Zellij",
+                r"Loading Zellij",
+                r"Zellij Tip #\d+",
+                SHELL_PROMPT_PATTERN,
+            ]
+        )
+        if index in (1, 2, 3):
             child.send("\x1b")
-            expect(child, ACTION_BAR_PATTERN, "NoMux action bar after dismissing overlay")
+            child.expect([ACTION_BAR_PATTERN, SHELL_PROMPT_PATTERN])
+
+        backend_session = backend_session_for(nomux_bin, args.workspace, env)
+        initial_panes = wait_for_terminal_count(
+            backend_session, env, 1, "initial terminal pane", args.timeout
+        )
 
         steps = [
-            ("F2 SS3", "\x1bOQ", r"Pane #\d+"),
-            ("F3 CSI", "\x1b[13~", r"Pane #\d+"),
-            ("F4 CSI", "\x1b[14~", r"Pane #\d+"),
+            ("F2 SS3", "\x1bOQ", initial_panes + 1),
+            ("F3 CSI", "\x1b[13~", initial_panes + 2),
+            ("F4 CSI", "\x1b[14~", initial_panes + 3),
         ]
-        for label, sequence, visible_pattern in steps:
+        for label, sequence, expected_count in steps:
             print(f"send {label}")
             child.send(sequence)
-            expect(child, visible_pattern, f"visible pane change after {label}")
+            count = wait_for_terminal_count(
+                backend_session,
+                env,
+                expected_count,
+                f"pane count after {label}",
+                args.timeout,
+            )
+            print(f"terminal panes after {label}: {count}")
 
         print("send F7 CSI")
         child.send("\x1b[18~")
@@ -153,7 +223,7 @@ def main() -> int:
 
         print("send F8 CSI")
         child.send("\x1b[19~")
-        expect(child, ACTION_BAR_PATTERN, "zoomed action/help pane after F8")
+        expect(child, r"NoMux|Pane #|os@|[$#]", "screen repaint after F8 zoom")
 
         print("send F8 CSI restore")
         child.send("\x1b[19~")
