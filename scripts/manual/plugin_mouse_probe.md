@@ -1,9 +1,8 @@
 # Plugin Mouse And Focus Probe
 
-Manual validation checklist for the Phase 3.5B NoMux app-shell plugin spike.
-Run this in a real attached terminal, not only through a bounded `script(1)`
-probe, because focus return and mouse delivery depend on the terminal and
-Zellij client.
+Manual validation checklist for the NoMux app-shell plugin. Run this in a real
+attached terminal, not only through a bounded `script(1)` probe, because focus
+return and mouse delivery depend on the terminal and Zellij client.
 
 ## Environment
 
@@ -42,22 +41,27 @@ Record each item as Pass, Fail, or Blocked with terminal name and dimensions:
 
 - `scripts/manual/plugin_runtime_probe.sh --dry-run` prints the expected
   artifact path and exact `start-or-reload-plugin` command,
+- confirm the native Zellij tab bar is visible,
+- confirm the native Zellij status bar is visible,
+- press `Alt+M`; confirm NoMux menu opens,
 - click `Help` selects the Help menu and updates the status row,
-- click `Session -> Workspaces...` opens a large workspace-manager pane running
-  `nomux workspaces`,
-- the workspace manager shows running/recent/stale rows, marks the current
-  workspace when known, and exposes switch, new, kill selected, kill all except current, cleanup stale, refresh, and close actions,
-- pressing `Q` in the workspace manager closes the floating pane,
-- stale session rows stay visible and show a cleanup recovery command instead
+- click `Session -> Zellij Sessions...`; confirm native Zellij session manager
+  opens or a clear fallback message appears,
+- click `Layout -> Zellij Layouts...`; confirm native Zellij layout manager
+  opens or a clear fallback message appears,
+- disable mouse or use keyboard only; confirm keyboard fallback works without mouse,
+- confirm NoMux menu does not hide native tab/session status,
+- `nomux workspaces` still opens the compatibility metadata view when run from
+  a normal shell,
+- stale metadata rows stay visible and show a cleanup recovery command instead
   of running destructive cleanup without confirmation,
 - click `Pane` shows New, Split, Focus, Zoom, and Close operations,
 - click `Pane -> Close pane` asks for confirmation before closing,
-- click `Commands -> Command palette` loads configured command and saved prompt
-  rows from `nomux action menu --json --plugin-release`,
+- click `Commands`; if no saved commands exist, confirm the menu says no saved
+  commands are configured,
 - safe configured commands open in a new command pane,
 - destructive/config-confirmed command rows ask for Enter confirmation,
 - saved prompt rows insert text into the target terminal as expected,
-- `Alt+M` opens menu navigation,
 - arrows move category/row selection,
 - Enter activates the selected item,
 - `F10` detaches and `nomux` can reconnect to the session,

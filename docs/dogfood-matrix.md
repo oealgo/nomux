@@ -81,6 +81,22 @@ has an explicit scope decision recorded in `docs/validation-log.md`.
 | Existing tmux session | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
 | Existing Zellij session | Not run | Not run | Not run | Not run | Not run | Not run | Not run | Not run | TODO |
 
+## Thin-Layer Validation
+
+Use these rows to confirm NoMux behaves as a convenience layer around native
+Zellij instead of hiding or replacing it.
+
+| Thin-layer behavior | Linux terminal | SSH | Nested mux | Small terminal | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| Native Zellij tab/status bars visible | Not run | Not run | Not run | Not run | Pending validation |
+| NoMux menu keyboard path | Not run | Not run | Not run | Not run | Pending validation |
+| NoMux menu mouse path | Not run | Not run | Not run | Not run | Pending validation |
+| Native Zellij session manager launcher | Not run | Not run | Not run | Not run | Pending validation |
+| Native Zellij layout manager launcher | Not run | Not run | Not run | Not run | Pending validation |
+| Workspace compatibility alias | Not run | Not run | Not run | Not run | Pending validation |
+| Missing Zellij guidance | Not run | Not run | Not run | Not run | Pending validation |
+| No nested session inside Zellij | Not run | Not run | Not run | Not run | Pending validation |
+
 ## Core Flow
 
 - Fresh install with no metadata: `nomux`

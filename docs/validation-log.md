@@ -2658,3 +2658,13 @@ Observed UX caveat:
   - `cargo test --test layout_resolution`: Pass.
 - Attached-terminal validation is still required for exact visual spacing after
   install.
+
+## 2026-06-05 Thin-Layer Dogfood Gate
+
+- Added required dogfood rows for native Zellij bars, NoMux keyboard/mouse menu
+  paths, native session/layout manager launchers, workspace compatibility,
+  missing-Zellij guidance, and nested-session avoidance.
+- Updated the app-shell mouse probe to verify native Zellij tab/status bars stay
+  visible and native managers are launched from the NoMux menu.
+- Status: automated document/script checks are expected to pass; attached
+  terminal mouse validation remains a manual evidence item.

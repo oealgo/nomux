@@ -104,7 +104,12 @@ fn app_shell_e2e_probe_self_test_documents_scope() {
     assert!(stdout.contains("first-click behavior"));
     assert!(stdout.contains("mouse split geometry"));
     assert!(stdout.contains("tab visibility"));
-    assert!(stdout.contains("workspace manager"));
+    assert!(stdout.contains("native Zellij managers"));
+    assert!(stdout.contains("Zellij Sessions..."));
+    assert!(stdout.contains("Zellij Layouts..."));
+    assert!(stdout.contains("New Session"));
+    assert!(stdout.contains("Leave running"));
+    assert!(stdout.contains("Kill session"));
 }
 
 #[test]
@@ -239,6 +244,34 @@ fn dogfood_matrix_requires_app_shell_and_install_evidence() {
     let release_gate = fs::read_to_string("scripts/manual/release_gate.sh").unwrap();
     assert!(release_gate.contains("App-shell plugin"));
     assert!(release_gate.contains("Install behavior"));
+}
+
+#[test]
+fn dogfood_matrix_requires_thin_layer_validation_rows() {
+    let matrix = fs::read_to_string("docs/dogfood-matrix.md").unwrap();
+
+    for row in [
+        "Native Zellij tab/status bars visible",
+        "NoMux menu keyboard path",
+        "NoMux menu mouse path",
+        "Native Zellij session manager launcher",
+        "Native Zellij layout manager launcher",
+        "Workspace compatibility alias",
+        "Missing Zellij guidance",
+        "No nested session inside Zellij",
+    ] {
+        assert!(matrix.contains(row), "missing validation row: {row}");
+    }
+}
+
+#[test]
+fn plugin_mouse_probe_checks_native_bars_and_native_managers() {
+    let probe = fs::read_to_string("scripts/manual/plugin_mouse_probe.md").unwrap();
+    assert!(probe.contains("native Zellij tab bar is visible"));
+    assert!(probe.contains("native Zellij status bar is visible"));
+    assert!(probe.contains("click `Session -> Zellij Sessions...`"));
+    assert!(probe.contains("click `Layout -> Zellij Layouts...`"));
+    assert!(probe.contains("keyboard fallback works without mouse"));
 }
 
 #[test]
@@ -697,17 +730,20 @@ fn app_shell_plugin_readme_documents_dispatch_matrix() {
 fn plugin_mouse_probe_checklist_names_required_human_observations() {
     let checklist = fs::read_to_string("scripts/manual/plugin_mouse_probe.md").unwrap();
 
+    assert!(checklist.contains("native Zellij tab bar is visible"));
+    assert!(checklist.contains("native Zellij status bar is visible"));
+    assert!(checklist.contains("press `Alt+M`; confirm NoMux menu opens"));
     assert!(checklist.contains("click `Help` selects the Help menu"));
-    assert!(
-        checklist.contains("click `Session -> Workspaces...` opens a large workspace-manager pane")
-    );
-    assert!(checklist.contains("kill all except current"));
+    assert!(checklist.contains("click `Session -> Zellij Sessions...`"));
+    assert!(checklist.contains("click `Layout -> Zellij Layouts...`"));
+    assert!(checklist.contains("keyboard fallback works without mouse"));
+    assert!(checklist.contains("NoMux menu does not hide native tab/session status"));
+    assert!(checklist.contains("`nomux workspaces` still opens the compatibility metadata view"));
     assert!(checklist.contains("click `Pane` shows New, Split, Focus, Zoom, and Close operations"));
     assert!(checklist.contains("click `Pane -> Close pane` asks for confirmation"));
-    assert!(checklist.contains("click `Commands -> Command palette` loads configured command"));
+    assert!(checklist.contains("click `Commands`; if no saved commands exist"));
     assert!(checklist.contains("safe configured commands open in a new command pane"));
     assert!(checklist.contains("saved prompt rows insert text"));
-    assert!(checklist.contains("`Alt+M` opens menu navigation"));
     assert!(checklist.contains("arrows move category/row selection"));
     assert!(checklist.contains("Enter activates the selected item"));
     assert!(checklist.contains("Esc closes dropdown"));

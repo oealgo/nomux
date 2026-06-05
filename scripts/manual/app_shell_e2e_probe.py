@@ -46,6 +46,10 @@ def assert_layout_contains_app_shell(workspace):
     layout = layout_path.read_text()
     if "pane name=\"nomux-app-shell\" size=2 borderless=true" not in layout:
         raise AssertionError(f"layout {layout_path} does not contain two-row app shell plugin")
+    if "zellij:tab-bar" not in layout:
+        raise AssertionError(f"layout {layout_path} does not contain native Zellij tab bar")
+    if "zellij:status-bar" not in layout:
+        raise AssertionError(f"layout {layout_path} does not contain native Zellij status bar")
     print(f"layout ok: two-row app-shell plugin in {layout_path}")
 
 
@@ -165,9 +169,9 @@ def case_workspace_manager(session):
     cleanup_session(session)
     run(["nomux", "new", "--detach", session])
     print(f"In another terminal run: nomux attach {session}")
-    print("Open Session -> Workspaces..., run Refresh, then close the manager with Q.")
-    print("Confirm the manager opened in a floating pane and did not hide the top menu row.")
-    print("Press Enter here only after the manager opened, refreshed, and closed correctly.")
+    print("Open Session -> Zellij Sessions..., then close the native manager.")
+    print("Confirm the native Zellij manager opened and did not hide native tab/status bars.")
+    print("Press Enter here only after the manager opened and closed correctly.")
     try:
         input()
         assert_layout_contains_app_shell(session)
@@ -209,10 +213,18 @@ def main():
     )
     args = parser.parse_args()
     if args.self_test:
+        required = [
+            "Zellij Sessions...",
+            "Zellij Layouts...",
+            "New Session",
+            "Leave running",
+            "Kill session",
+        ]
         print(
             "app_shell_e2e_probe verifies app-shell render, first-click behavior, "
-            "mouse split geometry, tab visibility, workspace manager, and cleanup"
+            "mouse split geometry, tab visibility, native Zellij managers, and cleanup"
         )
+        print("required labels: " + ", ".join(required))
         return
     require_tools()
     print(f"Live probe case={args.case} session={args.session}")
