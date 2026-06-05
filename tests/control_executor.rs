@@ -349,8 +349,8 @@ fn action_bar_shortens_to_fit_width_and_ascii_mode() {
     let wide = render_action_bar(&actions, 180, GlyphMode::Unicode);
     assert!(wide.contains("Session | Pane | Tabs | Layout | Commands | Help"));
     assert!(wide.contains("[F10] Leave"));
-    assert!(wide.contains("nomux = switch workspace"));
-    assert!(wide.contains("nomux new = new workspace"));
+    assert!(wide.contains("nomux = choose session"));
+    assert!(wide.contains("nomux new = new session"));
     assert!(wide.contains("[F1/?] Help"));
     assert!(wide.contains("[F2] New"));
     assert!(wide.contains("[F3] Split→"));

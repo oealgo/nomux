@@ -2779,11 +2779,15 @@ fn print_workspaces_manager_rows(
         }
     });
 
-    println!("NoMux Workspaces                                      [Q] Close");
+    println!("NoMux Session Metadata                               [Q] Close");
+    println!("Compatibility view: Zellij owns live sessions. NoMux metadata adds friendly names, last-used order, and cleanup hints.");
+    println!(
+        "Open the native manager from Session -> Zellij Sessions... or Zellij's session mode."
+    );
     println!("current: {}", current.unwrap_or("unknown"));
     if table.rows.is_empty() {
         println!();
-        println!("No workspaces found.");
+        println!("No NoMux session metadata found.");
     }
 
     let groups = [
@@ -2838,15 +2842,16 @@ fn print_workspace_manager_row(
         (false, true) => "> ",
         (false, false) => "  ",
     };
-    let pane_summary = row.pane_summary.as_deref().unwrap_or("unknown");
     println!(
-        "{marker}[{}] {}  {}  {}  {}",
+        "{marker}[{}] {}  {}  {}",
         index + 1,
         row.name,
         row.state_label,
-        row.panes,
-        pane_summary
+        row.panes
     );
+    if let Some(detail) = row.pane_detail_text() {
+        println!("      {detail}");
+    }
     if let Some(project_path) = &row.project_path {
         println!("      Project: {project_path}");
     }
@@ -3052,12 +3057,8 @@ fn print_lobby_interactive(table: &SessionPickerTable) {
 }
 
 fn print_lobby_session_numbered(index: usize, row: &SessionPickerRow) {
-    let pane_summary = row.pane_summary.as_deref().unwrap_or("unknown");
     println!();
-    println!(
-        "[{index}] {}  {}  {}  {}",
-        row.name, row.state_label, row.panes, pane_summary
-    );
+    println!("[{index}] {}  {}  {}", row.name, row.state_label, row.panes);
     print_lobby_session_details(row);
 }
 
@@ -3100,16 +3101,15 @@ fn run_lobby_choice(
 }
 
 fn print_lobby_session(row: &SessionPickerRow) {
-    let pane_summary = row.pane_summary.as_deref().unwrap_or("unknown");
     println!();
-    println!(
-        "{}  {}  {}  {}",
-        row.name, row.state_label, row.panes, pane_summary
-    );
+    println!("{}  {}  {}", row.name, row.state_label, row.panes);
     print_lobby_session_details(row);
 }
 
 fn print_lobby_session_details(row: &SessionPickerRow) {
+    if let Some(detail) = row.pane_detail_text() {
+        println!("  {detail}");
+    }
     if let Some(project_path) = &row.project_path {
         println!("  Project: {project_path}");
     }
@@ -3129,7 +3129,7 @@ fn print_lobby_session_details(row: &SessionPickerRow) {
 
 fn print_sessions(sessions: &[WorkspaceSummary]) {
     if sessions.is_empty() {
-        println!("No NoMux workspaces found.");
+        println!("No NoMux session metadata found.");
         return;
     }
 
@@ -3202,13 +3202,13 @@ fn print_session_guidance(sessions: &[WorkspaceSummary]) {
         .iter()
         .any(|session| session.state == ReconciledState::ExitedBackendSession)
     {
-        println!("Exited workspaces are not running; attach to resurrect them or kill them to remove the backend session.");
+        println!("Exited sessions are not running; attach to resurrect them or kill them to remove the backend session.");
     }
     if sessions
         .iter()
         .any(|session| session.state == ReconciledState::StaleMetadata)
     {
-        println!("Stale workspace metadata can be removed with `nomux cleanup <name> --yes`.");
+        println!("Stale session metadata can be removed with `nomux cleanup <name> --yes`.");
     }
     if sessions
         .iter()

@@ -47,7 +47,7 @@ fn sessions_succeeds_with_no_metadata_even_when_backend_is_missing() {
         .env("PATH", "")
         .assert()
         .success()
-        .stdout(contains("No NoMux workspaces found."))
+        .stdout(contains("No NoMux session metadata found."))
         .stderr(contains("Backend warning:"))
         .stderr(contains("nomux doctor"));
 }
@@ -252,7 +252,7 @@ fn sessions_show_exited_backend_sessions_without_calling_them_running() {
         .success()
         .stdout(contains("exited\texited\tsimple\tnomux-exited"))
         .stdout(contains("exited\trunning").not())
-        .stdout(contains("Exited workspaces are not running; attach to resurrect them or kill them to remove the backend session."));
+        .stdout(contains("Exited sessions are not running; attach to resurrect them or kill them to remove the backend session."));
 }
 
 #[test]
@@ -369,6 +369,24 @@ fn help_uses_sessions_as_primary_term_and_marks_workspaces_compatibility() {
         .stdout(contains(
             "Use `nomux sessions` for the primary session view",
         ));
+}
+
+#[test]
+fn workspaces_command_is_clearly_compatibility_metadata_view() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .args(["workspaces"])
+        .assert()
+        .success()
+        .stdout(contains("NoMux Session Metadata"))
+        .stdout(contains("Compatibility view"))
+        .stdout(contains("session metadata"))
+        .stdout(contains("Zellij owns live sessions"))
+        .stdout(contains("Zellij Sessions"));
 }
 
 #[test]
@@ -519,8 +537,8 @@ fn default_lobby_orders_attachable_rows_before_recovery_rows() {
 
     let running_index = stdout.find("z-running  running").unwrap();
     let exited_index = stdout.find("a-exited  exited").unwrap();
-    let stale_index = stdout.find("b-stale  stale").unwrap();
-    let unmanaged_index = stdout.find("nomux-unmanaged  unmanaged").unwrap();
+    let stale_index = stdout.find("b-stale  stale metadata").unwrap();
+    let unmanaged_index = stdout.find("nomux-unmanaged  native backend").unwrap();
 
     assert!(running_index < exited_index);
     assert!(exited_index < stale_index);
@@ -1222,7 +1240,7 @@ fn visible_controls_have_cli_and_help_fallbacks() {
         .stdout(contains("nomux action layout 2x1|1x2|2x2"))
         .stdout(contains("F10 Leave Running"))
         .stdout(contains("Return later with: nomux"))
-        .stdout(contains("Workspaces"))
+        .stdout(contains("Compatibility"))
         .stdout(contains("nomux workspaces"))
         .stdout(contains("nomux attach <name>"))
         .stdout(contains("New Tab"))
@@ -1651,8 +1669,8 @@ fn action_bar_renders_discoverable_actions() {
         .success()
         .stdout(contains("NoMux"))
         .stdout(contains("Session | Pane | Tabs | Layout | Commands | Help"))
-        .stdout(contains("nomux = switch workspace"))
-        .stdout(contains("nomux new = new workspace"))
+        .stdout(contains("nomux = choose session"))
+        .stdout(contains("nomux new = new session"))
         .stdout(contains("[F1/?] Help"))
         .stdout(contains("[F3] Split"))
         .stdout(contains("[F4] Split"))
@@ -1696,7 +1714,7 @@ fn screenshot_asset_uses_current_visible_control_labels() {
     assert!(screenshot.contains("Session | Pane | Tabs | Layout | Commands | Help"));
     assert!(screenshot.contains("F2 New Pane"));
     assert!(screenshot.contains("F10 Leave"));
-    assert!(screenshot.contains("nomux new = new workspace"));
+    assert!(screenshot.contains("nomux new = new session"));
     assert!(!screenshot.contains("F2 New  "));
     assert!(!screenshot.contains("F6 Close  "));
     assert!(!screenshot.contains("F10 Detach"));
@@ -3032,13 +3050,15 @@ fn workspaces_command_shows_full_manager_with_current_workspace_and_actions() {
         .env("PATH", fake_zellij.path())
         .assert()
         .success()
-        .stdout(contains("NoMux Workspaces"))
+        .stdout(contains("NoMux Session Metadata"))
+        .stdout(contains("Compatibility view"))
         .stdout(contains("[Q] Close"))
         .stdout(contains("current: keep"))
         .stdout(contains("* [1] keep"))
         .stdout(contains("running"))
         .stdout(contains("[2] old"))
-        .stdout(contains("stale"))
+        .stdout(contains("stale metadata"))
+        .stdout(contains("Last known panes"))
         .stdout(contains("[number] Select"))
         .stdout(contains("[Enter/S] Switch"))
         .stdout(contains("[N] New"))
@@ -3157,7 +3177,7 @@ fn workspaces_interactive_a_refreshes_after_killing_other_workspaces() {
         .split("Killed 1 workspace")
         .nth(1)
         .expect("manager output after kill");
-    assert!(after_kill.contains("NoMux Workspaces"));
+    assert!(after_kill.contains("NoMux Session Metadata"));
     assert!(after_kill.contains("*> [1] keep  running"));
     assert!(!after_kill.contains("old  running"));
     assert!(!old_path.exists());
@@ -3191,8 +3211,8 @@ fn workspaces_interactive_cleanup_stale_refreshes_manager() {
         .nth(1)
         .expect("manager output after cleanup");
     assert!(
-        after_cleanup.contains("NoMux Workspaces")
-            && after_cleanup.contains("No workspaces found."),
+        after_cleanup.contains("NoMux Session Metadata")
+            && after_cleanup.contains("No NoMux session metadata found."),
         "stdout after cleanup:\n{after_cleanup}"
     );
     assert!(!stale_path.exists());
@@ -3229,7 +3249,8 @@ fn workspaces_interactive_k_kills_selected_workspace_after_confirmation() {
         .nth(1)
         .expect("manager output after selected kill");
     assert!(
-        after_kill.contains("NoMux Workspaces") && after_kill.contains("No workspaces found."),
+        after_kill.contains("NoMux Session Metadata")
+            && after_kill.contains("No NoMux session metadata found."),
         "stdout after kill:\n{after_kill}"
     );
     assert!(!old_path.exists());

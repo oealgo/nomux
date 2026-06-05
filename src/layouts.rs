@@ -220,7 +220,7 @@ pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
 }
 "#;
 
-const QUICK_ACTION_BAR: &str = r#"if command -v nomux >/dev/null 2>&1; then nomux action bar --watch; else printf '%s\n' 'NoMux  Session | Pane | Tabs | Layout | Commands | Help' '[F10] Leave  [F1] Help  [F2] New  [F3] Split>  [F4] Splitv  nomux = switch workspace'; tail -f /dev/null; fi"#;
+const QUICK_ACTION_BAR: &str = r#"if command -v nomux >/dev/null 2>&1; then nomux action bar --watch; else printf '%s\n' 'NoMux  Session | Pane | Tabs | Layout | Commands | Help' '[F10] Leave  [F1] Help  [F2] New  [F3] Split>  [F4] Splitv  nomux = choose session'; tail -f /dev/null; fi"#;
 
 const QUICK_2X1_LAYOUT: &str = r#"layout {
     pane size=1 borderless=true {

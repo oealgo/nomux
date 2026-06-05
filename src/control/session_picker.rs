@@ -152,6 +152,24 @@ impl From<WorkspaceSummary> for SessionPickerRow {
     }
 }
 
+impl SessionPickerRow {
+    pub fn pane_detail_text(&self) -> Option<String> {
+        match self.state {
+            SessionPickerState::Running => self
+                .pane_summary
+                .as_ref()
+                .map(|summary| format!("Panes: {summary}")),
+            SessionPickerState::Exited | SessionPickerState::Stale => {
+                let summary = self.pane_summary.as_deref().unwrap_or(self.panes.as_str());
+                Some(format!("Last known panes: {summary}"))
+            }
+            SessionPickerState::Unmanaged => {
+                Some("Native Zellij session without NoMux metadata.".to_string())
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionPickerState {
     Running,
@@ -174,8 +192,8 @@ impl SessionPickerState {
         match self {
             Self::Running => "running",
             Self::Exited => "exited",
-            Self::Stale => "stale",
-            Self::Unmanaged => "unmanaged",
+            Self::Stale => "stale metadata",
+            Self::Unmanaged => "native backend",
         }
     }
 }

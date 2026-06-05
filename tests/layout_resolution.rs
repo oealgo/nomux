@@ -57,7 +57,9 @@ fn builtin_layout_uses_plugin_app_shell_when_artifact_exists() {
     );
     assert!(
         layout.find("pane name=\"shell\"").unwrap()
-            < layout.find("plugin location=\"zellij:status-bar\"").unwrap()
+            < layout
+                .find("plugin location=\"zellij:status-bar\"")
+                .unwrap()
     );
     assert!(!layout.contains("nomux action bar --watch"));
 }
@@ -250,7 +252,7 @@ fn quick_layouts_are_materialized_into_nomux_home() {
     assert!(grid.contains("plugin location=\"zellij:tab-bar\""));
     assert!(grid.contains("plugin location=\"zellij:status-bar\""));
     assert!(grid.contains("Session | Pane | Tabs | Layout | Commands | Help"));
-    assert!(grid.contains("nomux = switch workspace"));
+    assert!(grid.contains("nomux = choose session"));
     assert!(!grid.contains("F6 Close |"));
 }
 

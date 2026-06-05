@@ -238,11 +238,21 @@ fn picker_rows_distinguish_resurrect_cleanup_and_backend_inspection() {
             command: "nomux cleanup stale --yes".to_string()
         }
     );
+    assert_eq!(table.rows[1].state_label, "stale metadata");
+    assert_eq!(
+        table.rows[1].pane_detail_text().as_deref(),
+        Some("Last known panes: shell")
+    );
     assert_eq!(
         table.rows[2].primary_action,
         SessionPickerAction::InspectBackend {
             command: "zellij attach nomux-unmanaged".to_string()
         }
+    );
+    assert_eq!(table.rows[2].state_label, "native backend");
+    assert_eq!(
+        table.rows[2].pane_detail_text().as_deref(),
+        Some("Native Zellij session without NoMux metadata.")
     );
 }
 

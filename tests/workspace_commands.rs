@@ -1,6 +1,7 @@
 use nomux::{
     backend::{Backend, BackendSession, SplitDirection},
     commands::workspace::{DefaultAction, WorkspaceManager},
+    control::session_picker::SessionPickerTable,
     metadata::{read_metadata, write_metadata, PaneKind, PaneMetadata, ReconciledState},
 };
 use std::{
@@ -346,6 +347,30 @@ fn sessions_include_metadata_backed_pane_summary() {
         sessions[0].pane_summary,
         Some("shell, tests: cargo test".to_string())
     );
+}
+
+#[test]
+fn metadata_summary_does_not_claim_stale_panes_are_live_state() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let setup_manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let metadata = setup_manager
+        .create_workspace("dev".to_string(), "simple".to_string(), true)
+        .unwrap();
+
+    let manager = WorkspaceManager::new(MockBackend::default(), temp_dir.path());
+    let sessions = manager.sessions().unwrap();
+    let table = SessionPickerTable::from_summaries(sessions);
+    let row = table
+        .rows
+        .iter()
+        .find(|row| row.backend_session == metadata.backend_session)
+        .expect("stale metadata row");
+
+    assert_eq!(row.state_label, "stale metadata");
+    assert!(row
+        .pane_detail_text()
+        .expect("pane detail")
+        .contains("Last known panes"));
 }
 
 #[test]

@@ -86,7 +86,7 @@ fn menu_categories_line(prefix: &str) -> String {
 
 fn menu_categories_line_with_session_commands(prefix: &str) -> String {
     format!(
-        "{}  nomux = switch workspace  nomux new = new workspace",
+        "{}  nomux = choose session  nomux new = new session",
         menu_categories_line(prefix)
     )
 }

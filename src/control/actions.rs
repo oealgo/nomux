@@ -132,12 +132,12 @@ pub fn essential_actions() -> Vec<ActionLabel> {
         },
         ActionLabel {
             label: "Detach",
-            description: "Leave the workspace running in the background with F10 in NoMux sessions",
+            description: "Leave the session running in the background with F10 in NoMux sessions",
             dangerous: false,
         },
         ActionLabel {
             label: "Help",
-            description: "Show NoMux actions for this workspace",
+            description: "Show NoMux actions for this session",
             dangerous: false,
         },
     ]
