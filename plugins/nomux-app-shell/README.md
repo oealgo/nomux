@@ -55,7 +55,7 @@ Current integrated behavior:
 - subscribes to live Zellij tab, pane, and mode state,
 - shows a compact right-aligned tab indicator such as `Tab 1/1 shell` or
   `Tab 2/5 server` on the menu row when tab data is known,
-- keeps workspace/pane status and common actions on the visible detail row
+- keeps session/pane status and common actions on the visible detail row
   without rendering full tab lists in idle mode,
 - lets users click the tab indicator to open a floating `nomux tabs
   --interactive` manager, and click `+ Tab`, `Split >`, `Split v`, `Prev`,
@@ -63,18 +63,19 @@ Current integrated behavior:
 - exposes direct layout actions for `2 columns`, `2 rows`, `2x2 grid`, and
   `Reset`; these apply exact tab shapes, while `Split >` and `Split v` add
   panes without replacing the current shape,
-- uses `Workspaces...` and `Leave running` language for session actions,
-- opens the full `nomux workspaces` manager in a large floating terminal pane
-  so many running/recent/stale workspaces can be inspected and managed,
-- exposes a confirmed `Kill workspace` action for stopping and exiting the
-  current workspace,
+- uses `Zellij Sessions...`, `New Session`, `Leave running`, and `Kill session`
+  language for session actions,
+- opens Zellij's native session manager from the Session menu and Zellij's
+  native layout manager from the Layout menu,
+- exposes a confirmed `Kill session` action for stopping and exiting the
+  current NoMux session,
 - renders clickable close-pane and close-tab confirmation buttons,
 - directly dispatches proven/simple Zellij actions such as detach, focus next,
   zoom, and tab navigation, and uses targeted command bridges where the action
   must preserve the app shell or a specific terminal-pane target,
-- keeps a compact Session picker implementation available internally, but the
-  default Session menu opens the larger workspace manager because it scales
-  better for many workspaces,
+- keeps a compact NoMux metadata session picker implementation available for
+  compatibility paths, while the default Session menu delegates broad
+  switching/reconnect flows to Zellij's native session manager,
 - loads a Commands picker from `nomux action menu --json --plugin-release`,
   opens configured commands in a new command pane, and inserts saved prompt
   text through stdin,
@@ -133,10 +134,11 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Top-row tab indicator | opens a floating pane with `zellij action new-pane --floating --close-on-exit -- nomux tabs --interactive` | RunCommands | press `Q` in the manager to close it, or select a tab and press Enter | Opening tab manager |
 | Tabs -> Close Tab... | direct Zellij plugin API after clickable confirmation | ChangeApplicationState | `[Cancel]` or `[Close tab]` | Close tab dispatched |
 | Layout -> 2 columns/2 rows/2x2 grid/Reset | narrow `nomux action --workspace <current> layout <shape>` bridge using the configured app-shell surface; applies an exact active-tab shape instead of retaining extra terminals | RunCommands | none | Layout changed or actionable failure |
-| Session -> Leave running | direct Zellij plugin API | ChangeApplicationState | none | Left workspace running |
-| Session -> Workspaces... | opens a floating pane with `zellij action new-pane --floating --close-on-exit -- nomux workspaces --current <workspace>` | RunCommands | if the current workspace is unknown, the manager opens without the `--current` marker; press `Q` in the manager to close it | Opening workspace manager |
-| Session -> Kill workspace... | narrow `nomux kill <current-workspace> --yes` bridge | RunCommands | `[Cancel]` or `[Kill workspace]` | Kills and exits the current workspace, or reports an actionable failure |
-| Session -> New workspace | narrow `nomux new --detach` bridge; unnamed CLI creation picks a unique default such as `project-2` when `project` already exists | RunCommands | none | Could not create workspace |
+| Session -> Zellij Sessions... | native Zellij manager bridge: `zellij action launch-or-focus-plugin --floating --move-to-focused-tab zellij:session-manager` | RunCommands | none | Could not open Zellij session manager |
+| Session -> Leave running | direct Zellij plugin API | ChangeApplicationState | none | Left session running |
+| Session -> Kill session... | narrow `nomux kill <current-session> --yes` compatibility bridge | RunCommands | `[Cancel]` or `[Kill session]` | Kills and exits the current session, or reports an actionable failure |
+| Session -> New Session | narrow `nomux new --detach` bridge; unnamed CLI creation picks a unique default such as `project-2` when `project` already exists | RunCommands | none | Could not create session |
+| Layout -> Zellij Layouts... | native Zellij manager bridge: `zellij action launch-or-focus-plugin --floating --move-to-focused-tab zellij:layout-manager` | RunCommands | none | Could not open Zellij layout manager |
 | Help -> Help | internal plugin panel | none | none | Help unavailable |
 | User-defined commands | plugin runs `nomux action menu --json --plugin-release`, renders Commands rows, and opens configured commands in a command pane | RunCommands + OpenTerminalsOrPlugins | config `confirm = true` requires Enter confirmation | Could not load commands |
 | Saved prompts | plugin renders saved prompt rows and writes selected prompt text to stdin | WriteToStdin | none | Could not load commands |
@@ -163,11 +165,11 @@ Manual attached validation confirmed on 2026-06-02 that the top app shell
 renders in a real Zellij client, `Alt+M` opens the menu from shell focus, menu
 mouse clicks reach the plugin after the app-shell pane is focused, the Session
 picker loads NoMux sessions, and `F10` detaches. The 2026-06-03 UX update must
-be revalidated in a live attached client for workspace name visibility,
+be revalidated in a live attached client for session metadata visibility,
 one-tab status, compact tab-indicator updates after opening multiple tabs,
 clicking the tab indicator to open the floating tab manager, clicking `+ Tab`,
 direct layout actions, reset layout, non-normal mode display,
-workspace picker switch/new/refresh controls,
+native Zellij session and layout manager launch,
 leave/reconnect wording, and confirmation buttons. Resize and
 terminal-specific copy behavior remain manual follow-up checks. Run:
 

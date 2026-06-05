@@ -4,24 +4,31 @@
       "label": "Session",
       "items": [
         {
-          "label": "Switch Workspace...",
+          "label": "Zellij Sessions...",
           "plugin_release": {
-            "availability": "hint_only",
-            "hint": "Run: nomux"
+            "availability": "enabled",
+            "hint": "Opens Zellij's native session manager"
           }
         },
         {
-          "label": "New Workspace...",
+          "label": "New Session",
           "plugin_release": {
-            "availability": "unsupported_for_plugin",
-            "hint": "Use Session -> New workspace in the app shell or run: nomux new [name]"
+            "availability": "enabled",
+            "hint": "Use Session -> New Session in the app shell or run: nomux new [name]"
           }
         },
         {
           "label": "Leave Running",
           "plugin_release": {
             "availability": "hint_only",
-            "hint": "Press F10 to leave the workspace running"
+            "hint": "Press F10 to leave the session running"
+          }
+        },
+        {
+          "label": "Kill Session...",
+          "plugin_release": {
+            "availability": "confirmation_required",
+            "hint": "Requires confirmation before killing the current session"
           }
         }
       ]
@@ -52,10 +59,22 @@
       ]
     },
     {
+      "label": "Layout",
+      "items": [
+        {
+          "label": "Zellij Layouts...",
+          "plugin_release": {
+            "availability": "enabled",
+            "hint": "Opens Zellij's native layout manager"
+          }
+        }
+      ]
+    },
+    {
       "label": "Commands",
       "items": [
         {
-          "label": "Saved Commands",
+          "label": "No saved commands configured",
           "plugin_release": {
             "availability": "hint_only",
             "hint": "Run: nomux command pick"

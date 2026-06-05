@@ -22,10 +22,10 @@ const CATEGORIES: [Category; 6] = [
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MenuAction {
-    AttachSwitchHint,
-    NewWorkspace,
+    OpenNativeSessionManager,
+    NewSession,
     Detach,
-    KillWorkspaceConfirm,
+    KillSessionConfirm,
     NewPane,
     SplitRight,
     SplitDown,
@@ -40,6 +40,7 @@ enum MenuAction {
     Layout2Rows,
     Layout2x2,
     LayoutReset,
+    OpenNativeLayoutManager,
     CommandPaletteHint,
     Help,
 }
@@ -59,7 +60,7 @@ enum Mode {
     HintOpen,
     ConfirmClosePane,
     ConfirmCloseTab,
-    ConfirmKillWorkspace,
+    ConfirmKillSession,
     SessionPicker,
     CommandPicker,
     ConfirmCommand,
@@ -217,14 +218,14 @@ impl Category {
         match self {
             Self::Session => &[
                 MenuItem {
-                    label: "Workspaces...",
+                    label: "Zellij Sessions...",
                     key: "",
-                    action: MenuAction::AttachSwitchHint,
+                    action: MenuAction::OpenNativeSessionManager,
                 },
                 MenuItem {
-                    label: "New workspace",
+                    label: "New Session",
                     key: "",
-                    action: MenuAction::NewWorkspace,
+                    action: MenuAction::NewSession,
                 },
                 MenuItem {
                     label: "Leave running",
@@ -232,9 +233,9 @@ impl Category {
                     action: MenuAction::Detach,
                 },
                 MenuItem {
-                    label: "Kill workspace",
+                    label: "Kill session",
                     key: "",
-                    action: MenuAction::KillWorkspaceConfirm,
+                    action: MenuAction::KillSessionConfirm,
                 },
             ],
             Self::Pane => &[
@@ -286,28 +287,35 @@ impl Category {
                     action: MenuAction::PrevTab,
                 },
             ],
-            Self::Layout => &[MenuItem {
-                label: "Single / reset",
-                key: "",
-                action: MenuAction::LayoutReset,
-            },
-            MenuItem {
-                label: "2 columns",
-                key: "",
-                action: MenuAction::Layout2Columns,
-            },
-            MenuItem {
-                label: "2 rows",
-                key: "",
-                action: MenuAction::Layout2Rows,
-            },
-            MenuItem {
-                label: "2x2 grid",
-                key: "",
-                action: MenuAction::Layout2x2,
-            }],
+            Self::Layout => &[
+                MenuItem {
+                    label: "Zellij Layouts...",
+                    key: "",
+                    action: MenuAction::OpenNativeLayoutManager,
+                },
+                MenuItem {
+                    label: "Single / reset",
+                    key: "",
+                    action: MenuAction::LayoutReset,
+                },
+                MenuItem {
+                    label: "2 columns",
+                    key: "",
+                    action: MenuAction::Layout2Columns,
+                },
+                MenuItem {
+                    label: "2 rows",
+                    key: "",
+                    action: MenuAction::Layout2Rows,
+                },
+                MenuItem {
+                    label: "2x2 grid",
+                    key: "",
+                    action: MenuAction::Layout2x2,
+                },
+            ],
             Self::Commands => &[MenuItem {
-                label: "Command palette",
+                label: "No saved commands configured",
                 key: "nomux action palette",
                 action: MenuAction::CommandPaletteHint,
             }],
@@ -451,9 +459,9 @@ impl NomuxAppShell {
             }
             return false;
         }
-        if self.mode == Mode::ConfirmKillWorkspace {
+        if self.mode == Mode::ConfirmKillSession {
             if key.bare_key == BareKey::Enter {
-                self.execute(MenuAction::KillWorkspaceConfirm);
+                self.execute(MenuAction::KillSessionConfirm);
                 return true;
             }
             return false;
@@ -594,19 +602,21 @@ impl NomuxAppShell {
                 return true;
             }
         }
-        if detail_row_click && self.mode == Mode::ConfirmKillWorkspace {
-            let prompt = self.confirmation_line("Kill current workspace?", "Kill workspace");
+        if detail_row_click && self.mode == Mode::ConfirmKillSession {
+            let prompt = self.confirmation_line("Kill current session?", "Kill session");
             if within_label(&prompt, "[Cancel]", *column) {
                 self.mode = Mode::Idle;
                 self.status = "Kill cancelled.".to_string();
                 return true;
             }
-            if within_label(&prompt, "[Kill workspace]", *column) {
-                self.execute(MenuAction::KillWorkspaceConfirm);
+            if within_label(&prompt, "[Kill session]", *column) {
+                self.execute(MenuAction::KillSessionConfirm);
                 return true;
             }
         }
-        if detail_row_click && self.mode == Mode::MenuOpen && CATEGORIES[self.category] == Category::Tabs
+        if detail_row_click
+            && self.mode == Mode::MenuOpen
+            && CATEGORIES[self.category] == Category::Tabs
         {
             if let Some(hotspot) = self
                 .tabs_menu_hotspots()
@@ -682,20 +692,44 @@ impl NomuxAppShell {
             }
             Some("new-workspace") => {
                 if exit_code == Some(0) {
-                    self.status = "Workspace created. Loading workspaces...".to_string();
+                    self.status = "Session created. Loading sessions...".to_string();
                     self.load_sessions();
                 } else {
                     let message = String::from_utf8_lossy(&stderr);
-                    self.hint(&format!("Could not create workspace: {}", message.trim()));
+                    self.hint(&format!("Could not create session: {}", message.trim()));
                 }
                 true
             }
             Some("kill-workspace") => {
                 if exit_code == Some(0) {
-                    self.hint("Workspace kill command completed.");
+                    self.hint("Session kill command completed.");
                 } else {
                     let message = String::from_utf8_lossy(&stderr);
-                    self.hint(&format!("Could not kill workspace: {}", message.trim()));
+                    self.hint(&format!("Could not kill session: {}", message.trim()));
+                }
+                true
+            }
+            Some("native-session-manager") => {
+                if exit_code == Some(0) {
+                    self.hint("Zellij session manager opened.");
+                } else {
+                    let message = String::from_utf8_lossy(&stderr);
+                    self.hint(&format!(
+                        "Could not open Zellij session manager: {}",
+                        message.trim()
+                    ));
+                }
+                true
+            }
+            Some("native-layout-manager") => {
+                if exit_code == Some(0) {
+                    self.hint("Zellij layout manager opened.");
+                } else {
+                    let message = String::from_utf8_lossy(&stderr);
+                    self.hint(&format!(
+                        "Could not open Zellij layout manager: {}",
+                        message.trim()
+                    ));
                 }
                 true
             }
@@ -795,7 +829,7 @@ impl NomuxAppShell {
         match parse_command_rows(&json) {
             Ok(rows) if rows.is_empty() => {
                 self.command_rows.clear();
-                self.hint("No configured commands or saved prompts found.");
+                self.hint("No saved commands configured.");
             }
             Ok(rows) => {
                 self.command_rows = rows;
@@ -811,22 +845,22 @@ impl NomuxAppShell {
 
     fn execute(&mut self, action: MenuAction) {
         match action {
-            MenuAction::AttachSwitchHint => self.open_workspace_manager(),
-            MenuAction::NewWorkspace => {
+            MenuAction::OpenNativeSessionManager => self.open_native_session_manager(),
+            MenuAction::NewSession => {
                 let mut context = BTreeMap::new();
                 context.insert("nomux".to_string(), "new-workspace".to_string());
                 dispatch_run_command(&["nomux", "new", "--detach"], context);
-                self.hint("Starting a new workspace. Use Workspaces... when it appears.");
+                self.hint("Starting a new session. Use Zellij Sessions... to switch.");
             }
             MenuAction::Detach => {
                 dispatch_detach();
-                self.hint("Left workspace running. Reopen with `nomux`.");
+                self.hint("Left session running. Reopen with `nomux`.");
             }
-            MenuAction::KillWorkspaceConfirm if self.mode != Mode::ConfirmKillWorkspace => {
-                self.mode = Mode::ConfirmKillWorkspace;
-                self.status = self.confirmation_line("Kill current workspace?", "Kill workspace");
+            MenuAction::KillSessionConfirm if self.mode != Mode::ConfirmKillSession => {
+                self.mode = Mode::ConfirmKillSession;
+                self.status = self.confirmation_line("Kill current session?", "Kill session");
             }
-            MenuAction::KillWorkspaceConfirm => self.kill_current_workspace(),
+            MenuAction::KillSessionConfirm => self.kill_current_session(),
             MenuAction::NewPane => self.new_pane_near_terminal(),
             MenuAction::SplitRight => self.split_pane("right", "F3"),
             MenuAction::SplitDown => self.split_pane("down", "F4"),
@@ -883,6 +917,7 @@ impl NomuxAppShell {
             MenuAction::Layout2Rows => self.apply_layout("1x2", "2 rows"),
             MenuAction::Layout2x2 => self.apply_layout("2x2", "2x2 grid"),
             MenuAction::LayoutReset => self.apply_layout("reset", "reset"),
+            MenuAction::OpenNativeLayoutManager => self.open_native_layout_manager(),
             MenuAction::CommandPaletteHint => self.load_commands(),
             MenuAction::Help => {
                 let help = self.contextual_help_text();
@@ -906,42 +941,24 @@ impl NomuxAppShell {
         dispatch_run_command(&["nomux", "sessions", "--json"], context);
     }
 
-    fn open_workspace_manager(&mut self) {
-        let command = self.workspace_manager_command();
+    fn open_native_session_manager(&mut self) {
+        let command = native_session_manager_command();
 
         let mut context = BTreeMap::new();
-        context.insert("nomux".to_string(), "workspace-manager".to_string());
+        context.insert("nomux".to_string(), "native-session-manager".to_string());
         dispatch_run_command_owned(&command, context);
         self.mode = Mode::HintOpen;
-        if let Some(workspace) = &self.workspace_name {
-            self.status = format!("Opening workspace manager for {workspace}.");
-        } else {
-            self.status = "Opening workspace manager.".to_string();
-        }
+        self.status = "Opening Zellij session manager.".to_string();
     }
 
-    fn workspace_manager_command(&self) -> Vec<String> {
-        let mut command = vec![
-            "zellij".to_string(),
-            "action".to_string(),
-            "new-pane".to_string(),
-            "--floating".to_string(),
-            "--close-on-exit".to_string(),
-            "--width".to_string(),
-            "90%".to_string(),
-            "--height".to_string(),
-            "80%".to_string(),
-            "--name".to_string(),
-            "NoMux Workspaces".to_string(),
-            "--".to_string(),
-            "nomux".to_string(),
-            "workspaces".to_string(),
-        ];
-        if let Some(workspace) = &self.workspace_name {
-            command.push("--current".to_string());
-            command.push(workspace.clone());
-        }
-        command
+    fn open_native_layout_manager(&mut self) {
+        let command = native_layout_manager_command();
+
+        let mut context = BTreeMap::new();
+        context.insert("nomux".to_string(), "native-layout-manager".to_string());
+        dispatch_run_command_owned(&command, context);
+        self.mode = Mode::HintOpen;
+        self.status = "Opening Zellij layout manager.".to_string();
     }
 
     fn tab_manager_command(&self) -> Vec<String> {
@@ -1029,7 +1046,7 @@ impl NomuxAppShell {
             HotspotAction::SessionActivate => self.activate_selected_session(),
             HotspotAction::SessionPrev => self.move_session_selection(-1),
             HotspotAction::SessionNext => self.move_session_selection(1),
-            HotspotAction::SessionNew => self.execute(MenuAction::NewWorkspace),
+            HotspotAction::SessionNew => self.execute(MenuAction::NewSession),
             HotspotAction::SessionRefresh => self.load_sessions(),
             HotspotAction::CloseTab => self.execute(MenuAction::CloseTabConfirm),
         }
@@ -1037,7 +1054,11 @@ impl NomuxAppShell {
 
     fn update_pane_state(&mut self, manifest: PaneManifest) {
         let tab_position = self.active_tab_position.unwrap_or(0);
-        let panes = manifest.panes.get(&tab_position).cloned().unwrap_or_default();
+        let panes = manifest
+            .panes
+            .get(&tab_position)
+            .cloned()
+            .unwrap_or_default();
         let terminal_panes: Vec<_> = panes
             .iter()
             .filter(|pane| !pane.is_plugin && !pane.is_suppressed)
@@ -1085,12 +1106,14 @@ impl NomuxAppShell {
             return;
         };
         dispatch_split(pane_id, "right");
-        self.hint(&format!("Opening a new pane next to terminal pane {pane_id}."));
+        self.hint(&format!(
+            "Opening a new pane next to terminal pane {pane_id}."
+        ));
     }
 
-    fn kill_current_workspace(&mut self) {
+    fn kill_current_session(&mut self) {
         let Some(workspace) = self.workspace_name.clone() else {
-            self.hint("No NoMux workspace name is configured.");
+            self.hint("No NoMux session name is configured.");
             return;
         };
         let mut context = BTreeMap::new();
@@ -1104,7 +1127,7 @@ impl NomuxAppShell {
             ],
             context,
         );
-        self.hint(&format!("Killing workspace {workspace}."));
+        self.hint(&format!("Killing session {workspace}."));
     }
 
     fn move_session_selection(&mut self, delta: isize) {
@@ -1129,7 +1152,10 @@ impl NomuxAppShell {
                 row.command.join(" ")
             ));
         } else {
-            self.hint(&format!("Clean up stale workspace: {}", row.command.join(" ")));
+            self.hint(&format!(
+                "Clean up stale workspace: {}",
+                row.command.join(" ")
+            ));
         }
     }
 
@@ -1205,8 +1231,10 @@ impl NomuxAppShell {
             } => {
                 self.mode = Mode::ConfirmCommand;
                 self.status = format!("Run {}? Enter confirms, Esc cancels", row.label);
-                self.command_rows[self.selected_command].action =
-                    CommandAction::UserCommand { command, confirm: false };
+                self.command_rows[self.selected_command].action = CommandAction::UserCommand {
+                    command,
+                    confirm: false,
+                };
             }
             CommandAction::UserCommand { command, .. } => {
                 dispatch_user_command(&command);
@@ -1448,7 +1476,7 @@ impl NomuxAppShell {
 
     fn contextual_help_text(&self) -> String {
         if self.tabs.len() > 1 {
-            "Tab indicator shows the active tab. Open Tabs for switching. + Tab opens a tab. Leave F10 keeps the workspace running.".to_string()
+            "Tab indicator shows the active tab. Open Tabs for switching. + Tab opens a tab. Leave F10 keeps the session running.".to_string()
         } else if self.mode == Mode::MenuOpen {
             "Arrows move. Enter selects. Esc closes menu. Click menu items when focused."
                 .to_string()
@@ -1513,29 +1541,47 @@ impl NomuxAppShell {
                     segment.danger = true;
                 });
             }
-            Mode::ConfirmKillWorkspace => {
-                let text = self.confirmation_line("Kill current workspace?", "Kill workspace");
+            Mode::ConfirmKillSession => {
+                let text = self.confirmation_line("Kill current session?", "Kill session");
                 push_segment(&mut segments, 1, row, &text, |segment| {
                     segment.danger = true;
                 });
             }
             Mode::SessionPicker => {
-                push_segment(&mut segments, 1, row, &self.session_picker_line(), |segment| {
-                    segment.accent = true;
-                });
+                push_segment(
+                    &mut segments,
+                    1,
+                    row,
+                    &self.session_picker_line(),
+                    |segment| {
+                        segment.accent = true;
+                    },
+                );
             }
             Mode::CommandPicker => {
-                push_segment(&mut segments, 1, row, &self.command_picker_line(), |segment| {
-                    segment.accent = true;
-                });
+                push_segment(
+                    &mut segments,
+                    1,
+                    row,
+                    &self.command_picker_line(),
+                    |segment| {
+                        segment.accent = true;
+                    },
+                );
             }
             Mode::ConfirmCommand => {
                 push_segment(&mut segments, 1, row, "Run command?", |segment| {
                     segment.danger = true;
                 });
-                push_segment(&mut segments, 15, row, "Enter confirms, Esc cancels", |segment| {
-                    segment.dim = true;
-                });
+                push_segment(
+                    &mut segments,
+                    15,
+                    row,
+                    "Enter confirms, Esc cancels",
+                    |segment| {
+                        segment.dim = true;
+                    },
+                );
             }
             Mode::Idle | Mode::HintOpen => {
                 let text = if self.mode == Mode::Idle {
@@ -1571,7 +1617,7 @@ impl NomuxAppShell {
                     item.action,
                     MenuAction::ClosePaneConfirm
                         | MenuAction::CloseTabConfirm
-                        | MenuAction::KillWorkspaceConfirm
+                        | MenuAction::KillSessionConfirm
                 );
                 segment.dim = !selected;
             });
@@ -1843,7 +1889,9 @@ fn category_at_column(column: usize) -> Option<usize> {
 fn item_at_column(items: &[MenuItem], column: usize) -> Option<usize> {
     let mut pos = 0usize;
     for (index, item) in items.iter().enumerate() {
-        let width = item.label.chars().count() + item.key.chars().count() + usize::from(!item.key.is_empty());
+        let width = item.label.chars().count()
+            + item.key.chars().count()
+            + usize::from(!item.key.is_empty());
         if (pos..pos + width + 2).contains(&column) {
             return Some(index);
         }
@@ -1881,6 +1929,28 @@ fn split_new_pane_command(direction: &'static str) -> Vec<String> {
         "--near-current-pane".to_string(),
         "--direction".to_string(),
         direction.to_string(),
+    ]
+}
+
+fn native_session_manager_command() -> Vec<String> {
+    vec![
+        "zellij".to_string(),
+        "action".to_string(),
+        "launch-or-focus-plugin".to_string(),
+        "--floating".to_string(),
+        "--move-to-focused-tab".to_string(),
+        "zellij:session-manager".to_string(),
+    ]
+}
+
+fn native_layout_manager_command() -> Vec<String> {
+    vec![
+        "zellij".to_string(),
+        "action".to_string(),
+        "launch-or-focus-plugin".to_string(),
+        "--floating".to_string(),
+        "--move-to-focused-tab".to_string(),
+        "zellij:layout-manager".to_string(),
     ]
 }
 
@@ -2018,7 +2088,9 @@ fn short_tab_name(name: &str) -> String {
 
 fn within_label(line: &str, label: &str, column: usize) -> bool {
     line.find(label)
-        .map(|start| (STATUS_ROW_X + start..STATUS_ROW_X + start + label.chars().count()).contains(&column))
+        .map(|start| {
+            (STATUS_ROW_X + start..STATUS_ROW_X + start + label.chars().count()).contains(&column)
+        })
         .unwrap_or(false)
 }
 
@@ -2646,9 +2718,7 @@ mod tests {
     fn keyboard_opens_menu_and_selects_categories() {
         let mut plugin = NomuxAppShell::default();
 
-        assert!(plugin.handle_key(
-            &KeyWithModifier::new(BareKey::Char('m')).with_alt_modifier()
-        ));
+        assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Char('m')).with_alt_modifier()));
         assert_eq!(plugin.mode, Mode::MenuOpen);
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Right)));
 
@@ -2689,8 +2759,10 @@ mod tests {
         assert!(segments.first().unwrap().fills_row);
         assert!(segments
             .iter()
-            .any(|segment| segment.text.contains("Workspaces...")));
-        assert!(segments.iter().any(|segment| segment.text.contains("F10") && segment.dim));
+            .any(|segment| segment.text.contains("Zellij Sessions...")));
+        assert!(segments
+            .iter()
+            .any(|segment| segment.text.contains("F10") && segment.dim));
     }
 
     #[test]
@@ -2783,10 +2855,7 @@ mod tests {
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
 
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert_eq!(
-            plugin.status,
-            "Opening a new pane next to terminal pane 2."
-        );
+        assert_eq!(plugin.status, "Opening a new pane next to terminal pane 2.");
     }
 
     #[test]
@@ -2801,18 +2870,12 @@ mod tests {
 
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert_eq!(
-            plugin.status,
-            "Split right: focused terminal -> new pane."
-        );
+        assert_eq!(plugin.status, "Split right: focused terminal -> new pane.");
 
         plugin.mode = Mode::MenuOpen;
         plugin.item = 2;
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
-        assert_eq!(
-            plugin.status,
-            "Split down: focused terminal -> new pane."
-        );
+        assert_eq!(plugin.status, "Split down: focused terminal -> new pane.");
     }
 
     #[test]
@@ -2894,10 +2957,7 @@ mod tests {
         assert!(plugin.handle_mouse(&Mouse::LeftClick(1, hotspot.start)));
 
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert_eq!(
-            plugin.status,
-            "Split right: focused terminal -> new pane."
-        );
+        assert_eq!(plugin.status, "Split right: focused terminal -> new pane.");
     }
 
     #[test]
@@ -2970,6 +3030,7 @@ mod tests {
 
         let line = plugin.items_line();
 
+        assert!(line.contains("Zellij Layouts..."));
         assert!(line.contains("Single / reset"));
         assert!(line.contains("2 columns"));
         assert!(line.contains("2 rows"));
@@ -2987,10 +3048,11 @@ mod tests {
 
         let line = plugin.items_line();
 
-        assert!(line.contains("Workspaces..."));
-        assert!(line.contains("New workspace"));
+        assert!(line.contains("Zellij Sessions..."));
+        assert!(line.contains("New Session"));
         assert!(line.contains("Leave running F10"));
-        assert!(line.contains("Kill workspace"));
+        assert!(line.contains("Kill session"));
+        assert!(!line.contains("Workspaces..."));
         assert!(!line.contains("Detach current session"));
     }
 
@@ -3005,12 +3067,12 @@ mod tests {
         };
 
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
-        assert!(plugin.status.contains("Kill current workspace?"));
-        assert!(plugin.status.contains("[Kill workspace]"));
+        assert!(plugin.status.contains("Kill current session?"));
+        assert!(plugin.status.contains("[Kill session]"));
 
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert_eq!(plugin.status, "Killing workspace danger-zone.");
+        assert_eq!(plugin.status, "Killing session danger-zone.");
     }
 
     #[test]
@@ -3026,18 +3088,18 @@ mod tests {
         assert!(plugin.handle_key(&KeyWithModifier::new(BareKey::Enter)));
 
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert_eq!(plugin.status, "No NoMux workspace name is configured.");
+        assert_eq!(plugin.status, "No NoMux session name is configured.");
     }
 
     #[test]
     fn new_workspace_action_creates_detached_workspace_without_nested_attach() {
         let mut plugin = NomuxAppShell::default();
 
-        plugin.execute(MenuAction::NewWorkspace);
+        plugin.execute(MenuAction::NewSession);
 
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert!(plugin.status.contains("Starting a new workspace"));
-        assert!(plugin.status.contains("Workspaces..."));
+        assert!(plugin.status.contains("Starting a new session"));
+        assert!(plugin.status.contains("Zellij Sessions..."));
     }
 
     #[test]
@@ -3202,19 +3264,19 @@ mod tests {
     #[test]
     fn kill_workspace_confirmation_has_clickable_cancel_and_kill_buttons() {
         let mut plugin = NomuxAppShell {
-            mode: Mode::ConfirmKillWorkspace,
+            mode: Mode::ConfirmKillSession,
             workspace_name: Some("danger-zone".to_string()),
             last_cols: 100,
             ..Default::default()
         };
-        let line = plugin.confirmation_line("Kill current workspace?", "Kill workspace");
-        let kill_column = line.find("[Kill workspace]").expect("kill button") + 1;
+        let line = plugin.confirmation_line("Kill current session?", "Kill session");
+        let kill_column = line.find("[Kill session]").expect("kill button") + 1;
 
         assert!(line.contains("[Cancel]"));
-        assert!(line.contains("[Kill workspace]"));
+        assert!(line.contains("[Kill session]"));
         assert!(plugin.handle_mouse(&Mouse::LeftClick(1, kill_column)));
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert_eq!(plugin.status, "Killing workspace danger-zone.");
+        assert_eq!(plugin.status, "Killing session danger-zone.");
     }
 
     #[test]
@@ -3329,7 +3391,7 @@ mod tests {
     }
 
     #[test]
-    fn menu_item_click_opens_workspace_manager_pane() {
+    fn menu_item_click_opens_native_session_manager() {
         let mut plugin = NomuxAppShell {
             mode: Mode::MenuOpen,
             category: 0,
@@ -3340,12 +3402,11 @@ mod tests {
         assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 5)));
 
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert!(plugin.status.contains("Opening workspace manager"));
-        assert!(plugin.status.contains("os"));
+        assert!(plugin.status.contains("Opening Zellij session manager"));
     }
 
     #[test]
-    fn one_based_menu_item_click_opens_workspace_manager_pane() {
+    fn one_based_menu_item_click_opens_native_session_manager() {
         let mut plugin = NomuxAppShell {
             mode: Mode::MenuOpen,
             category: 0,
@@ -3356,25 +3417,44 @@ mod tests {
         assert!(plugin.handle_mouse(&Mouse::LeftClick(1, 5)));
 
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert!(plugin.status.contains("Opening workspace manager"));
+        assert!(plugin.status.contains("Opening Zellij session manager"));
     }
 
     #[test]
-    fn workspace_manager_command_closes_floating_pane_on_exit() {
-        let command = NomuxAppShell {
-            workspace_name: Some("os".to_string()),
-            ..Default::default()
-        }
-        .workspace_manager_command();
+    fn native_session_manager_command_opens_zellij_manager_as_floating_plugin() {
+        let command = native_session_manager_command();
 
         assert!(command.contains(&"--floating".to_string()));
-        assert!(command.contains(&"--close-on-exit".to_string()));
+        assert!(command.contains(&"--move-to-focused-tab".to_string()));
         assert_eq!(
-            command
-                .windows(2)
-                .find(|window| window[0] == "--current")
-                .map(|window| window[1].as_str()),
-            Some("os")
+            command,
+            vec![
+                "zellij",
+                "action",
+                "launch-or-focus-plugin",
+                "--floating",
+                "--move-to-focused-tab",
+                "zellij:session-manager"
+            ]
+        );
+    }
+
+    #[test]
+    fn native_layout_manager_command_opens_zellij_manager_as_floating_plugin() {
+        let command = native_layout_manager_command();
+
+        assert!(command.contains(&"--floating".to_string()));
+        assert!(command.contains(&"--move-to-focused-tab".to_string()));
+        assert_eq!(
+            command,
+            vec![
+                "zellij",
+                "action",
+                "launch-or-focus-plugin",
+                "--floating",
+                "--move-to-focused-tab",
+                "zellij:layout-manager"
+            ]
         );
     }
 
