@@ -185,7 +185,7 @@ fn mouse_mode_label(mode: &MouseMode) -> &'static str {
 fn metadata_summary(paths: &NomuxPaths, backend_sessions: Option<&[BackendSession]>) -> String {
     if !paths.metadata_dir.exists() {
         return format!(
-            "missing, will create on first workspace at {}",
+            "missing, will create on first managed session at {}",
             paths.metadata_dir.display()
         );
     }
@@ -212,14 +212,14 @@ fn metadata_summary(paths: &NomuxPaths, backend_sessions: Option<&[BackendSessio
                     .count();
                 if stale_count > 0 {
                     return format!(
-                        "ok at {} ({count} workspace files, stale={stale_count}; run `nomux cleanup <name> --yes`)",
+                        "ok at {} ({count} session metadata files, stale={stale_count}; run `nomux cleanup <name> --yes`)",
                         paths.metadata_dir.display()
                     );
                 }
             }
 
             format!(
-                "ok at {} ({count} workspace files)",
+                "ok at {} ({count} session metadata files)",
                 paths.metadata_dir.display()
             )
         }

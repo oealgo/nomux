@@ -1124,6 +1124,8 @@ fn doctor_reports_stale_metadata_with_cleanup_hint() {
         .success()
         .stdout(contains("Metadata:"))
         .stdout(contains("stale=1"))
+        .stdout(contains("session metadata files"))
+        .stdout(contains("workspace files").not())
         .stdout(contains("nomux cleanup <name> --yes"));
 }
 
@@ -1192,7 +1194,9 @@ fn contextual_help_exposes_demo_workspace() {
         .stdout(contains("Demo"))
         .stdout(contains("nomux demo"))
         .stdout(contains("nomux attach demo"))
-        .stdout(contains("layout"));
+        .stdout(contains("layout"))
+        .stdout(contains("app shell"))
+        .stdout(contains("action helper").not());
 }
 
 #[test]

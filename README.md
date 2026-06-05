@@ -280,7 +280,7 @@ nomux layout list
 nomux layout preview dev
 ```
 
-Inside a workspace, `F9` opens the layout help panel. `Alt+1`, `Alt+2`, and
+Inside a NoMux session, `F9` opens the layout help panel. `Alt+1`, `Alt+2`, and
 `Alt+4` try to apply side-by-side, stacked, and grid layouts when the installed
 Zellij supports runtime layout override. If those keys do not arrive in your
 terminal, use the CLI fallback:
@@ -442,7 +442,7 @@ Live focus and terminal-specific mouse behavior still need attached-terminal
 validation.
 
 For app-shell development and tests, the shared menu model can be exported as
-JSON without opening a workspace:
+JSON without opening a session:
 
 ```bash
 nomux action menu --json
@@ -458,7 +458,7 @@ over-promising click behavior.
 ## Palette
 
 `palette` is the broad, keyboard-first discovery surface for users who remember
-only `nomux`. It fuzzy-searches core actions, running workspaces, saved
+only `nomux`. It fuzzy-searches core actions, running sessions, saved
 commands, configured workflow entries, saved prompts, pane presets, built-in
 layouts, and help topics. Rows show the type, label, and exact command or
 recovery text.
@@ -471,7 +471,7 @@ nomux palette --run logs --workspace my-workspace
 ```
 
 `--run` executes matching saved commands, pane presets, safe action rows,
-workspace attach rows, help topics, and layout previews through the same code
+session attach rows, help topics, and layout previews through the same code
 paths as their explicit commands. Configured workflow entries and saved prompts
 are handled by the app-shell Commands menu when the plugin is installed.
 

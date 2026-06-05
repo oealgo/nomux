@@ -2744,7 +2744,7 @@ Commands:
 Installed artifacts:
 
 - CLI: `/home/os/.cargo/bin/nomux`,
-  `9db1175afe7fbb83283ba58e72691669d3db4422bf4c84771c1dbb54fe0b5f2c`.
+  `889ac8abdd9798852f01d82fc47f20427433e3f9fc4d54ebb5333e3f427c41f4`.
 - App-shell plugin:
   `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`,
   `ac4e1b64b10e2b901551151476565d59bb3ed9a99ea4f9a9d0a2f1cc8aca8521`.
@@ -2764,6 +2764,9 @@ Behavior checks:
   them as floating plugins on the focused tab with `--move-to-focused-tab`.
 - Public wording: PASS in README/manual tests. User-facing copy now uses
   "session" as the primary term and keeps "workspace" as compatibility metadata.
+- Follow-up copy audit: PASS. README no longer uses primary "workspace" wording
+  for in-session layout help, app-shell JSON export, or palette attach rows;
+  `nomux doctor` reports "session metadata files"; demo help says "app shell."
 
 Not run:
 

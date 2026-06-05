@@ -180,6 +180,14 @@ fn readme_describes_current_app_shell_layout_without_workspace_first_copy() {
     assert!(!readme.contains("server/tests panes and action-help pane"));
     assert!(!readme.contains("monitor workspace plus action-help pane"));
     assert!(!readme.contains("Start a guided sample workspace"));
+    assert!(!readme.contains("Inside a workspace"));
+    assert!(!readme.contains("JSON without opening a workspace"));
+    assert!(!readme.contains("running workspaces, saved"));
+    assert!(!readme.contains("workspace attach rows"));
+    assert!(readme.contains("Inside a NoMux session"));
+    assert!(readme.contains("JSON without opening a session"));
+    assert!(readme.contains("running sessions, saved"));
+    assert!(readme.contains("session attach rows"));
 }
 
 #[test]

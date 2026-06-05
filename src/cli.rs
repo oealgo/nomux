@@ -911,7 +911,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux demo");
             println!("  nomux demo --detach");
             println!("  nomux attach demo");
-            println!("  Starts a sample session with a shell, monitor, notes, and action helper.");
+            println!("  Starts a sample session with a shell, monitor, notes, and app shell.");
             println!(
                 "  Use it to try the menu, pane splits, tabs, layouts, detach, and reconnect flow."
             );
