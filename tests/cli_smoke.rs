@@ -353,6 +353,33 @@ fn default_inside_zellij_does_not_start_nested_workspace() {
 }
 
 #[test]
+fn help_uses_sessions_as_primary_term_and_marks_workspaces_compatibility() {
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("--help")
+        .assert()
+        .success()
+        .stdout(contains("Friendly terminal sessions"));
+
+    let mut workspaces = Command::cargo_bin("nomux").unwrap();
+    workspaces
+        .args(["help", "workspaces"])
+        .assert()
+        .success()
+        .stdout(contains("compatibility"))
+        .stdout(contains("Use `nomux sessions` for the primary session view"));
+}
+
+#[test]
+fn sessions_help_mentions_native_zellij_session_manager() {
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["help", "sessions"])
+        .assert()
+        .success()
+        .stdout(contains("Zellij session manager"))
+        .stdout(contains("NoMux metadata is only a friendly annotation"));
+}
+
+#[test]
 fn default_non_interactive_empty_state_shows_onboarding_without_starting() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some(""));

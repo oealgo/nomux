@@ -41,7 +41,7 @@ use serde::Serialize;
 #[command(
     name = "nomux",
     version,
-    about = "Friendly terminal workspaces without mux pain",
+    about = "Friendly terminal sessions without mux pain",
     disable_help_subcommand = true
 )]
 pub struct Cli {
@@ -719,6 +719,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
     match topic.unwrap_or("topics") {
         "topics" => {
             println!("NoMux help topics");
+            println!("  sessions  Session list, native Zellij managers, and metadata notes");
             println!("  actions   Pane actions, F-keys, and confirmation behavior");
             println!("  commands  Saved/custom command workflows");
             println!("  panes     Saved pane presets");
@@ -729,6 +730,26 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  layouts   Built-in layouts and workspace starts");
             println!("  demo      Start a guided sample workspace");
             println!("  config    User/project config precedence");
+            println!("  workspaces Compatibility help for old workspace commands");
+            Ok(())
+        }
+        "sessions" => {
+            println!("Sessions");
+            println!("  nomux");
+            println!("  nomux sessions");
+            println!("  nomux attach <name>");
+            println!("  nomux new <name>");
+            println!("  nomux doctor");
+            println!("Zellij session manager owns rich native session switching, resurrection, and cleanup.");
+            println!("NoMux metadata is only a friendly annotation for names, last-used order, layout hints, and cleanup guidance.");
+            println!("Compatibility: older `nomux workspaces` commands still work, but sessions are the primary public language.");
+            Ok(())
+        }
+        "workspaces" => {
+            println!("Workspaces compatibility");
+            println!("Use `nomux sessions` for the primary session view.");
+            println!("`nomux workspaces` is kept as a compatibility alias for NoMux-managed session metadata.");
+            println!("For native live session management, use Zellij's session manager from inside Zellij.");
             Ok(())
         }
         "actions" => {
@@ -746,7 +767,8 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  F9 Layouts        nomux action layouts");
             println!("  Apply Layout      nomux action layout 2x1|1x2|2x2");
             println!("  F10 Leave Running Return later with: nomux");
-            println!("  Workspaces        nomux workspaces");
+            println!("  Sessions          nomux sessions");
+            println!("  Compatibility     nomux workspaces");
             println!("  Attach by name    nomux attach <name>");
             println!("  New Tab           nomux action new-tab");
             println!("  Next Tab          nomux action next-tab");
@@ -896,7 +918,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
         }
         other => {
             anyhow::bail!(
-                "unknown help topic '{other}'; available topics: actions, commands, panes, palette, tabs, terminal, layouts, demo, config"
+                "unknown help topic '{other}'; available topics: sessions, actions, commands, panes, palette, tabs, terminal, layouts, demo, config, workspaces"
             )
         }
     }
