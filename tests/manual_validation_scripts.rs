@@ -125,6 +125,41 @@ fn readme_leads_with_one_command_install_without_cargo_requirement() {
 }
 
 #[test]
+fn readme_positions_nomux_as_thin_beginner_layer() {
+    let readme = fs::read_to_string("README.md").unwrap();
+
+    let headline = "beginner-friendly terminal session manager";
+    let powered = "built as a convenience layer on top of Zellij";
+    let adds = "What NoMux Adds";
+    let zellij_owns = "What Zellij Still Owns";
+    let compatibility = "Compatibility Note";
+
+    assert!(readme.contains(headline));
+    assert!(readme.contains(powered));
+    assert!(readme.contains(adds));
+    assert!(readme.contains(zellij_owns));
+    assert!(readme.contains(compatibility));
+    assert!(readme.contains("NoMux is not a new terminal multiplexer engine."));
+    assert!(readme.contains("nomux workspaces"));
+    assert!(readme.contains("kept as a compatibility alias"));
+
+    let cargo_index = readme.find("Cargo").unwrap_or(usize::MAX);
+    let quick_start_index = readme.find("## Quick Start").expect("quick start section");
+    assert!(
+        quick_start_index < cargo_index,
+        "source-build details must not lead the README"
+    );
+}
+
+#[test]
+fn screenshot_copy_uses_sessions_not_workspaces_as_primary_term() {
+    let svg = fs::read_to_string("docs/assets/nomux-screenshot.svg").unwrap();
+    assert!(svg.contains("sessions"));
+    assert!(!svg.contains("terminal workspace screenshot"));
+    assert!(!svg.contains("Reconnect to what is already alive, or start a new workspace."));
+}
+
+#[test]
 fn zellij_ownership_matrix_records_native_entry_points_and_nomux_decisions() {
     let matrix = fs::read_to_string("docs/zellij-ownership-matrix.md").unwrap();
 

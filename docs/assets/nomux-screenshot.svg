@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 1120 680" role="img" aria-labelledby="title desc">
-  <title id="title">NoMux terminal workspace screenshot</title>
-  <desc id="desc">A terminal window showing NoMux running workspaces, reconnect commands, and visible function-key actions.</desc>
+  <title id="title">NoMux terminal session screenshot</title>
+  <desc id="desc">A terminal window showing NoMux sessions, reconnect commands, and visible menu actions.</desc>
   <rect width="1120" height="680" rx="18" fill="#101317"/>
   <rect x="24" y="24" width="1072" height="632" rx="12" fill="#171b20" stroke="#303942" stroke-width="2"/>
   <circle cx="58" cy="55" r="8" fill="#ff5f56"/>
@@ -11,7 +11,7 @@
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="24">
     <text x="64" y="118" fill="#d7e1ea">$ nomux</text>
     <text x="64" y="166" fill="#f7fafc">NoMux Sessions</text>
-    <text x="64" y="202" fill="#8fa3b5">Reconnect to what is already alive, or start a new workspace.</text>
+    <text x="64" y="202" fill="#8fa3b5">Reconnect to what is already alive, or start a new session.</text>
 
     <rect x="60" y="236" width="1000" height="64" rx="8" fill="#202833"/>
     <text x="86" y="276" fill="#f7fafc">dev</text>
@@ -35,8 +35,8 @@
     <text x="170" y="504" fill="#d7e1ea">nomux attach dev</text>
     <text x="64" y="548" fill="#8fa3b5">New:</text>
     <text x="170" y="548" fill="#d7e1ea">nomux new app</text>
-    <text x="64" y="592" fill="#8fa3b5">Inside a workspace:</text>
+    <text x="64" y="592" fill="#8fa3b5">Inside a session:</text>
     <text x="330" y="592" fill="#d7e1ea">Session | Pane | Tabs | Layout | Commands | Help</text>
-    <text x="330" y="628" fill="#d7e1ea">F10 Leave  F2 New Pane  nomux new = new workspace</text>
+    <text x="330" y="628" fill="#d7e1ea">F10 Leave  F2 New Pane  nomux new = new session</text>
   </g>
 </svg>

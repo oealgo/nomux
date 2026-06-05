@@ -14,7 +14,7 @@ terminal multiplexer engine; NoMux adds a simpler command surface, visible
 in-session actions, safer destructive prompts, and help you can discover from
 `nomux` instead of from memory.
 
-![NoMux terminal workspace screenshot](docs/assets/nomux-screenshot.svg)
+![NoMux terminal session screenshot](docs/assets/nomux-screenshot.svg)
 
 ## Install
 
@@ -23,6 +23,106 @@ Install NoMux with one command from a public release:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh
 ```
+
+NoMux uses `zellij` as its terminal session engine. The installer checks
+whether `zellij` is on your `PATH` and points you to the next step if it is
+missing.
+
+After install:
+
+```bash
+nomux doctor
+nomux
+```
+
+## Quick Start
+
+Create or reconnect:
+
+```bash
+nomux
+nomux demo
+nomux new dev
+nomux attach dev
+nomux sessions
+```
+
+Try the demo:
+
+```bash
+nomux demo
+```
+
+The demo opens a shell, a notes pane, and a sample log so you can try Split,
+Tabs, Session actions, and Leave without setting up anything first.
+
+First run shows the basic flow directly:
+
+```text
+NoMux keeps terminal sessions running.
+
+Start:
+  nomux new dev
+
+Later:
+  nomux
+  nomux attach dev
+
+Inside a session:
+  [F1/?] Help    [F9] Layouts    [F10] Leave
+  nomux          Attach or switch later
+  nomux new      Start another session
+```
+
+Inside a NoMux-created session, visible actions are available through a small
+menu and function keys:
+
+```text
+NoMux  Session | Pane | Tab | Layout | Commands | Help
+Menu Alt+M  Leave F10  + Tab  Split >  Split v  Layout
+```
+
+Need help from anywhere:
+
+```bash
+nomux help
+nomux action help
+nomux doctor
+```
+
+## What NoMux Adds
+
+- **Reconnect without hunting.** Run `nomux` and see what is still alive,
+  stale, exited, or managed by the backend.
+- **Use panes without memorizing backend shortcuts.** NoMux-created sessions
+  show visible actions like new pane, split, close, focus, zoom, and detach.
+- **Keep long-running work alive.** Dev servers, logs, tests, shells, data jobs,
+  and AI coding tools can keep running after you detach or disconnect.
+- **Stay terminal-native.** It works in normal terminals and is designed for SSH
+  workflows.
+- **Avoid destructive surprises.** Kill, cleanup, and close-pane operations
+  explain what will happen and require explicit confirmation.
+- **Beginner-friendly entry point.** `nomux` gives you a simple way to start,
+  reconnect, diagnose setup, and find common controls.
+
+NoMux is not an AI-agent launcher. AI tools are just commands inside panes, the
+same as shells, logs, tests, REPLs, and servers.
+
+## What Zellij Still Owns
+
+NoMux is not a new terminal multiplexer engine. Zellij owns the actual session
+runtime, panes, tabs, layouts, mouse resize/focus behavior, session manager,
+layout manager, resurrection, remote/watch/share features, and low-level CLI
+actions. NoMux adds friendlier launch, visible controls, safer prompts, and
+onboarding around those native Zellij capabilities.
+
+## Compatibility Note
+
+Older NoMux builds used the word `workspace` for managed sessions. Commands
+such as `nomux workspaces` are kept as a compatibility alias while the public
+language moves toward sessions and native Zellij managers.
+
+## Install Details
 
 The installer downloads a prebuilt `nomux` binary and the clickable app-shell
 plugin from GitHub Releases. It places `nomux` in `~/.local/bin` and installs
@@ -55,33 +155,6 @@ curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.s
 Source install requires Rust/Cargo/Git/rustup and builds both the CLI and the
 app-shell plugin.
 
-NoMux uses `zellij` as its terminal session engine. The installer checks
-whether `zellij` is on your `PATH` and points you to the next step if it is
-missing.
-
-After install:
-
-```bash
-nomux doctor
-nomux
-```
-
-## Why Use It?
-
-- **Reconnect without hunting.** Run `nomux` and see what is still alive,
-  stale, exited, or managed by the backend.
-- **Use panes without memorizing backend shortcuts.** NoMux-created sessions
-  show visible actions like new pane, split, close, focus, zoom, and detach.
-- **Keep long-running work alive.** Dev servers, logs, tests, shells, data jobs,
-  and AI coding tools can keep running after you detach or disconnect.
-- **Stay terminal-native.** It works in normal terminals and is designed for SSH
-  workflows.
-- **Avoid destructive surprises.** Kill, cleanup, and close-pane operations
-  explain what will happen and require explicit confirmation.
-
-NoMux is not an AI-agent launcher. AI tools are just commands inside panes, the
-same as shells, logs, tests, REPLs, and servers.
-
 ## Who It Is For
 
 - Developers who use SSH and want workspaces to survive disconnects.
@@ -91,71 +164,10 @@ same as shells, logs, tests, REPLs, and servers.
 - Anyone who likes the idea of tmux or Zellij but does not want to remember the
   usual hidden shortcut language on day one.
 
-## Quick Start
-
-Create or reconnect:
-
-```bash
-nomux
-nomux demo
-nomux new dev
-nomux attach dev
-nomux sessions
-nomux workspaces
-```
-
-Try the demo:
-
-```bash
-nomux demo
-```
-
-The demo opens a shell, a notes pane, and a sample log so you can try Split,
-Tabs, Session actions, and Leave without setting up anything first.
-
-First run shows the basic flow directly:
-
-```text
-NoMux keeps terminal sessions running.
-
-Start:
-  nomux new dev
-
-Later:
-  nomux
-  nomux attach dev
-
-Inside a session:
-  [F1/?] Help    [F9] Layouts    [F10] Leave
-  nomux          Attach or switch later
-  nomux new      Start another session
-```
-
-Start a detached monitor workspace:
+Start a detached monitor session:
 
 ```bash
 nomux start monitor --detach
-```
-
-Inside a NoMux-created workspace, visible actions are available through
-function keys:
-
-```text
-NoMux  Session | Pane | Tabs | Layout | Commands | Help                         Tab 1/1 shell
-Menu Alt+M  Leave F10  + Tab  Split >  Split v  Layout  |  1 pane: shell
-```
-
-The top row also shows the current tab, for example `Tab 1/1 shell` or
-`Tab 2/5 server`. Click that label to open the tab manager. The tab manager is
-a floating pane with one row per tab, so tab switching stays readable without
-crowding the normal action row.
-
-Need help from anywhere:
-
-```bash
-nomux help
-nomux action help
-nomux doctor
 ```
 
 Clean up deliberately:
