@@ -223,6 +223,9 @@ pub const NOMUX_ZELLIJ_CONFIG: &str = r#"keybinds {
 const QUICK_ACTION_BAR: &str = r#"if command -v nomux >/dev/null 2>&1; then nomux action bar --watch; else printf '%s\n' 'NoMux  Session | Pane | Tabs | Layout | Commands | Help' '[F10] Leave  [F1] Help  [F2] New  [F3] Split>  [F4] Splitv  nomux = switch workspace'; tail -f /dev/null; fi"#;
 
 const QUICK_2X1_LAYOUT: &str = r#"layout {
+    pane size=1 borderless=true {
+        plugin location="zellij:tab-bar"
+    }
     pane split_direction="vertical" {
         pane name="left"
         pane name="right"
@@ -230,10 +233,16 @@ const QUICK_2X1_LAYOUT: &str = r#"layout {
     pane size=2 borderless=true command="sh" {
         args "-lc" "__NOMUX_ACTION_BAR__"
     }
+    pane size=1 borderless=true {
+        plugin location="zellij:status-bar"
+    }
 }
 "#;
 
 const QUICK_1X2_LAYOUT: &str = r#"layout {
+    pane size=1 borderless=true {
+        plugin location="zellij:tab-bar"
+    }
     pane split_direction="horizontal" {
         pane name="top"
         pane name="bottom"
@@ -241,10 +250,16 @@ const QUICK_1X2_LAYOUT: &str = r#"layout {
     pane size=2 borderless=true command="sh" {
         args "-lc" "__NOMUX_ACTION_BAR__"
     }
+    pane size=1 borderless=true {
+        plugin location="zellij:status-bar"
+    }
 }
 "#;
 
 const QUICK_2X2_LAYOUT: &str = r#"layout {
+    pane size=1 borderless=true {
+        plugin location="zellij:tab-bar"
+    }
     pane split_direction="vertical" {
         pane split_direction="horizontal" {
             pane name="top-left"
@@ -257,6 +272,9 @@ const QUICK_2X2_LAYOUT: &str = r#"layout {
     }
     pane size=2 borderless=true command="sh" {
         args "-lc" "__NOMUX_ACTION_BAR__"
+    }
+    pane size=1 borderless=true {
+        plugin location="zellij:status-bar"
     }
 }
 "#;
@@ -676,17 +694,61 @@ fn replace_action_bar_pane_with_top_plugin(
 ) -> String {
     let stripped = strip_action_bar_pane(contents);
     let plugin = plugin_app_shell_pane(wasm_path, size, context);
+    insert_after_native_tab_bar(&stripped, &plugin)
+}
+
+fn insert_after_native_tab_bar(contents: &str, insertion: &str) -> String {
     let mut output = Vec::new();
     let mut inserted = false;
-    for line in stripped.lines() {
+    let mut tab_bar_depth: Option<usize> = None;
+
+    for line in contents.lines() {
         output.push(line);
-        if !inserted && line.trim() == "layout {" {
-            output.extend(plugin.lines());
+        if inserted {
+            continue;
+        }
+
+        if let Some(depth) = tab_bar_depth.as_mut() {
+            *depth += line.matches('{').count();
+            *depth = depth.saturating_sub(line.matches('}').count());
+            if *depth == 0 {
+                output.extend(insertion.lines());
+                inserted = true;
+            }
+            continue;
+        }
+
+        if line.contains("plugin location=\"zellij:tab-bar\"") {
+            output.extend(insertion.lines());
             inserted = true;
+            continue;
+        }
+
+        if line.trim().starts_with("pane")
+            && line.contains("borderless=true")
+            && !line.contains("command=")
+        {
+            tab_bar_depth = Some(
+                line.matches('{')
+                    .count()
+                    .saturating_sub(line.matches('}').count()),
+            );
         }
     }
     if !inserted {
-        output.extend(plugin.lines());
+        let mut fallback = Vec::new();
+        let mut fallback_inserted = false;
+        for line in contents.lines() {
+            fallback.push(line);
+            if !fallback_inserted && line.trim() == "layout {" {
+                fallback.extend(insertion.lines());
+                fallback_inserted = true;
+            }
+        }
+        if !fallback_inserted {
+            fallback.extend(insertion.lines());
+        }
+        return format!("{}\n", fallback.join("\n"));
     }
     format!("{}\n", output.join("\n"))
 }

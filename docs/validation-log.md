@@ -2647,3 +2647,14 @@ Observed UX caveat:
 - Reviewed official Zellij docs listed in `docs/zellij-ownership-matrix.md`.
 - Decision: NoMux wraps native managers/actions and owns only launcher, menu,
   safety prompts, docs, doctor/install, and optional saved commands/prompts.
+
+## 2026-06-05 Native Zellij Bars Contract
+
+- Generated and checked-in NoMux layouts include native Zellij `tab-bar` and
+  `status-bar` panes by default.
+- NoMux app shell is a guide/menu layer, not the primary tab/status renderer.
+- Automated checks run:
+  - `cargo test --test layout_contract`: Pass.
+  - `cargo test --test layout_resolution`: Pass.
+- Attached-terminal validation is still required for exact visual spacing after
+  install.

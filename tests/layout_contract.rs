@@ -4,6 +4,8 @@ fn built_in_layouts_show_nomux_action_help_pane() {
         let layout_path = format!("layouts/{layout_name}.kdl");
         let layout = std::fs::read_to_string(&layout_path).expect("read layout");
 
+        assert!(layout.contains("zellij:tab-bar"), "{layout_name}");
+        assert!(layout.contains("zellij:status-bar"), "{layout_name}");
         assert!(layout.contains("nomux action bar --watch"), "{layout_name}");
         assert!(
             layout.contains("Session | Pane | Tabs | Layout | Commands | Help"),

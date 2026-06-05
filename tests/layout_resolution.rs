@@ -39,6 +39,8 @@ fn builtin_layout_uses_plugin_app_shell_when_artifact_exists() {
     let layout = std::fs::read_to_string(layout_path).unwrap();
 
     assert!(layout.contains("pane name=\"nomux-app-shell\" size=2 borderless=true"));
+    assert!(layout.contains("plugin location=\"zellij:tab-bar\""));
+    assert!(layout.contains("plugin location=\"zellij:status-bar\""));
     assert!(layout.contains(&format!(
         "plugin location=\"file:{}\"",
         plugin_path.display()
@@ -46,14 +48,22 @@ fn builtin_layout_uses_plugin_app_shell_when_artifact_exists() {
     assert!(layout.contains("nomux action menu --json --plugin-release"));
     assert!(layout.contains("pane name=\"shell\""));
     assert!(
+        layout.find("plugin location=\"zellij:tab-bar\"").unwrap()
+            < layout.find("pane name=\"nomux-app-shell\"").unwrap()
+    );
+    assert!(
         layout.find("pane name=\"nomux-app-shell\"").unwrap()
             < layout.find("pane name=\"shell\"").unwrap()
+    );
+    assert!(
+        layout.find("pane name=\"shell\"").unwrap()
+            < layout.find("plugin location=\"zellij:status-bar\"").unwrap()
     );
     assert!(!layout.contains("nomux action bar --watch"));
 }
 
 #[test]
-fn plugin_app_shell_layouts_keep_exactly_two_rows() {
+fn plugin_app_shell_layouts_keep_native_bars_and_one_nomux_menu() {
     let temp_dir = tempfile::tempdir().unwrap();
     let paths = NomuxPaths::from_home(temp_dir.path().to_path_buf());
     let plugin_path = layouts::app_shell_plugin_path(&paths);
@@ -78,6 +88,14 @@ fn plugin_app_shell_layouts_keep_exactly_two_rows() {
         );
         assert!(
             layout.contains("pane name=\"nomux-app-shell\" size=2 borderless=true"),
+            "{layout_name}"
+        );
+        assert!(
+            layout.contains("plugin location=\"zellij:tab-bar\""),
+            "{layout_name}"
+        );
+        assert!(
+            layout.contains("plugin location=\"zellij:status-bar\""),
             "{layout_name}"
         );
         assert!(
@@ -229,6 +247,8 @@ fn quick_layouts_are_materialized_into_nomux_home() {
     let grid = std::fs::read_to_string(&quick.grid).unwrap();
     assert!(grid.contains("pane split_direction=\"vertical\""));
     assert!(grid.contains("pane split_direction=\"horizontal\""));
+    assert!(grid.contains("plugin location=\"zellij:tab-bar\""));
+    assert!(grid.contains("plugin location=\"zellij:status-bar\""));
     assert!(grid.contains("Session | Pane | Tabs | Layout | Commands | Help"));
     assert!(grid.contains("nomux = switch workspace"));
     assert!(!grid.contains("F6 Close |"));
@@ -250,6 +270,8 @@ fn quick_layouts_use_plugin_app_shell_when_artifact_exists() {
     let grid = std::fs::read_to_string(quick.grid).unwrap();
 
     assert!(grid.contains("pane name=\"nomux-app-shell\" size=2 borderless=true"));
+    assert!(grid.contains("plugin location=\"zellij:tab-bar\""));
+    assert!(grid.contains("plugin location=\"zellij:status-bar\""));
     assert!(grid.contains(&format!(
         "plugin location=\"file:{}\"",
         plugin_path.display()
@@ -267,6 +289,8 @@ fn quick_layouts_can_omit_action_bar_pane() {
     let grid = std::fs::read_to_string(&quick.grid).unwrap();
 
     assert!(grid.contains("pane name=\"top-left\""));
+    assert!(grid.contains("plugin location=\"zellij:tab-bar\""));
+    assert!(grid.contains("plugin location=\"zellij:status-bar\""));
     assert!(!grid.contains("nomux action bar"));
     assert!(!grid.contains("pane size=2 borderless=true command=\"sh\""));
 }

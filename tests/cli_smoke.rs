@@ -366,7 +366,9 @@ fn help_uses_sessions_as_primary_term_and_marks_workspaces_compatibility() {
         .assert()
         .success()
         .stdout(contains("compatibility"))
-        .stdout(contains("Use `nomux sessions` for the primary session view"));
+        .stdout(contains(
+            "Use `nomux sessions` for the primary session view",
+        ));
 }
 
 #[test]
@@ -899,7 +901,10 @@ fn palette_run_detach_dispatches_native_zellij_action() {
         .env("NOMUX_HOME", home.path())
         .env("PATH", fake_zellij.path())
         .env("ZELLIJ", "0")
-        .env("NOMUX_FAKE_ZELLIJ_LOG", fake_zellij.path().join("zellij.log"))
+        .env(
+            "NOMUX_FAKE_ZELLIJ_LOG",
+            fake_zellij.path().join("zellij.log"),
+        )
         .assert()
         .success()
         .stdout(contains("Action applied to running"));

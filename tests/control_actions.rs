@@ -41,6 +41,12 @@ fn detach_description_names_nomux_binding() {
 
 #[test]
 fn native_manager_actions_have_plain_language_labels() {
-    assert_eq!(actions::Action::OpenNativeSessionManager.label(), "Zellij Sessions");
-    assert_eq!(actions::Action::OpenNativeLayoutManager.label(), "Zellij Layouts");
+    assert_eq!(
+        actions::Action::OpenNativeSessionManager.label(),
+        "Zellij Sessions"
+    );
+    assert_eq!(
+        actions::Action::OpenNativeLayoutManager.label(),
+        "Zellij Layouts"
+    );
 }
