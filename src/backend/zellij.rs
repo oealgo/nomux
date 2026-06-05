@@ -126,6 +126,32 @@ impl ZellijBackend {
         Ok(())
     }
 
+    pub fn open_native_session_manager(&self, _session: &str) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "launch-or-focus-plugin", "zellij:session-manager"])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!(
+                "zellij session manager could not be opened with launch-or-focus-plugin; use Ctrl-o then w in Zellij"
+            );
+        }
+        Ok(())
+    }
+
+    pub fn open_native_layout_manager(&self, _session: &str) -> anyhow::Result<()> {
+        let status = self
+            .command()
+            .args(["action", "launch-or-focus-plugin", "zellij:layout-manager"])
+            .status()?;
+        if !status.success() {
+            anyhow::bail!(
+                "zellij layout manager could not be opened with launch-or-focus-plugin; use Ctrl-o then l in Zellij if your Zellij version supports it"
+            );
+        }
+        Ok(())
+    }
+
     pub fn detach_current_client(&self, _session: &str) -> anyhow::Result<()> {
         let status = self.command().args(["action", "detach"]).status()?;
         if !status.success() {

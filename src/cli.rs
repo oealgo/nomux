@@ -2146,6 +2146,8 @@ fn plugin_enabled_control_action(action: &Action) -> bool {
     matches!(
         action,
         Action::Help
+            | Action::OpenNativeSessionManager
+            | Action::OpenNativeLayoutManager
             | Action::NewShell
             | Action::Split(_)
             | Action::ToggleZoom
@@ -2160,6 +2162,8 @@ fn plugin_enabled_control_action(action: &Action) -> bool {
 fn action_export_name(action: &Action) -> String {
     match action {
         Action::OpenActions => "actions".to_string(),
+        Action::OpenNativeSessionManager => "open_native_session_manager".to_string(),
+        Action::OpenNativeLayoutManager => "open_native_layout_manager".to_string(),
         Action::NewShell => "new_shell".to_string(),
         Action::RunCommand(_) => "run_command".to_string(),
         Action::Split(SplitDirection::Right) => "split_right".to_string(),
@@ -2185,6 +2189,8 @@ fn action_export_name(action: &Action) -> String {
 fn action_cli_hint(action: &Action) -> String {
     match action {
         Action::OpenActions => "nomux action layouts".to_string(),
+        Action::OpenNativeSessionManager => "zellij session manager".to_string(),
+        Action::OpenNativeLayoutManager => "zellij layout manager".to_string(),
         Action::NewShell => "nomux action new-shell".to_string(),
         Action::RunCommand(command) => {
             if command.is_empty() {

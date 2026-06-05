@@ -109,12 +109,12 @@ fn session_menu() -> MenuCategory {
         shortcut: Some(ShortcutHint::new("Alt+S")),
         items: vec![
             item(
-                "Workspaces...",
+                "Zellij Sessions...",
                 None,
-                Some("workspaces"),
-                Some(MenuAction::SessionLobby),
+                Some("sessions"),
+                Some(MenuAction::Control(Action::OpenNativeSessionManager)),
             ),
-            item("New Workspace...", None, Some("new workspace"), None),
+            item("New Session", None, Some("new session"), None),
             item(
                 "Leave Running",
                 Some("F10"),
@@ -122,9 +122,9 @@ fn session_menu() -> MenuCategory {
                 Some(MenuAction::Control(Action::Detach)),
             ),
             item_with_danger(
-                "Kill Workspace...",
+                "Kill Session...",
                 None,
-                Some("kill workspace"),
+                Some("kill session"),
                 Some(MenuAction::KillWorkspace),
                 DangerLevel::Destructive,
             ),
@@ -236,6 +236,12 @@ fn layout_menu() -> MenuCategory {
         shortcut: Some(ShortcutHint::new("Alt+L")),
         items: vec![
             item(
+                "Zellij Layouts...",
+                None,
+                Some("layouts"),
+                Some(MenuAction::Control(Action::OpenNativeLayoutManager)),
+            ),
+            item(
                 "Single / Reset",
                 None,
                 Some("layout reset"),
@@ -270,12 +276,19 @@ fn layout_menu() -> MenuCategory {
 }
 
 fn commands_menu(user_entries: &[MenuEntry], saved_prompts: &[SavedPrompt]) -> MenuCategory {
-    let mut items = vec![item(
-        "Saved Commands",
-        None,
-        Some("commands"),
-        Some(MenuAction::CommandPicker),
-    )];
+    let mut items = if user_entries.is_empty() && saved_prompts.is_empty() {
+        vec![item_disabled(
+            "No saved commands configured",
+            "Add [[menu_entries]] or [[saved_prompts]] in config",
+        )]
+    } else {
+        vec![item(
+            "Saved Commands",
+            None,
+            Some("commands"),
+            Some(MenuAction::CommandPicker),
+        )]
+    };
     items.extend(user_entries.iter().map(user_command_item));
     items.extend(saved_prompts.iter().map(saved_prompt_item));
 
@@ -283,6 +296,17 @@ fn commands_menu(user_entries: &[MenuEntry], saved_prompts: &[SavedPrompt]) -> M
         label: "Commands",
         shortcut: Some(ShortcutHint::new("Alt+C")),
         items,
+    }
+}
+
+fn item_disabled(label: &'static str, reason: &'static str) -> MenuItem {
+    MenuItem {
+        label: label.to_string(),
+        shortcut: None,
+        palette_query: None,
+        action: None,
+        danger: DangerLevel::Safe,
+        disabled_reason: Some(reason),
     }
 }
 

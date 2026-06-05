@@ -13,6 +13,8 @@ pub enum ActionOutcome {
 }
 
 pub trait ActionBackend {
+    fn open_native_session_manager(&self, session: &str) -> anyhow::Result<()>;
+    fn open_native_layout_manager(&self, session: &str) -> anyhow::Result<()>;
     fn new_shell(&self, session: &str) -> anyhow::Result<()>;
     fn run_command(&self, session: &str, command: &[String]) -> anyhow::Result<()>;
     fn split(&self, session: &str, direction: SplitDirection) -> anyhow::Result<()>;
@@ -44,6 +46,14 @@ pub fn execute_action<B: ActionBackend>(
 ) -> anyhow::Result<ActionOutcome> {
     match action {
         Action::OpenActions | Action::Help => Ok(ActionOutcome::Help(essential_actions())),
+        Action::OpenNativeSessionManager => {
+            backend.open_native_session_manager(session)?;
+            Ok(ActionOutcome::Performed)
+        }
+        Action::OpenNativeLayoutManager => {
+            backend.open_native_layout_manager(session)?;
+            Ok(ActionOutcome::Performed)
+        }
         Action::Cancel => Ok(ActionOutcome::Cancelled),
         Action::NewShell => {
             backend.new_shell(session)?;
@@ -132,6 +142,14 @@ pub fn execute_action<B: ActionBackend>(
 }
 
 impl ActionBackend for ZellijBackend {
+    fn open_native_session_manager(&self, session: &str) -> anyhow::Result<()> {
+        self.open_native_session_manager(session)
+    }
+
+    fn open_native_layout_manager(&self, session: &str) -> anyhow::Result<()> {
+        self.open_native_layout_manager(session)
+    }
+
     fn new_shell(&self, session: &str) -> anyhow::Result<()> {
         self.new_shell_pane(session)
     }

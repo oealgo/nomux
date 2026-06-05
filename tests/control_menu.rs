@@ -28,21 +28,11 @@ fn menu_labels_use_user_language_and_have_recovery_hints() {
 
     for category in &menu.categories {
         assert!(
-            !category.label.to_ascii_lowercase().contains("zellij"),
-            "backend jargon in category {}",
-            category.label
-        );
-        assert!(
             category.shortcut.is_some(),
             "category {} needs keyboard accelerator",
             category.label
         );
         for item in &category.items {
-            assert!(
-                !item.label.to_ascii_lowercase().contains("zellij"),
-                "backend jargon in item {}",
-                item.label
-            );
             assert!(
                 item.shortcut.is_some()
                     || item.palette_query.is_some()
@@ -101,26 +91,28 @@ fn pane_menu_maps_core_items_to_existing_actions() {
 }
 
 #[test]
-fn session_menu_exposes_workspace_manager_entry_for_reconnect() {
+fn session_menu_prefers_native_zellij_sessions_over_workspaces() {
     let menu = default_menu_bar();
     let session = menu.category("Session").expect("Session category");
 
+    assert!(session.item("Zellij Sessions...").is_some());
+    assert!(session.item("New Session").is_some());
+    assert!(session.item("Leave Running").is_some());
+    assert!(session.item("Kill Session...").is_some());
+    assert!(session.item("Workspaces...").is_none());
+    assert!(session.item("New Workspace...").is_none());
+    assert!(session.item("Kill Workspace...").is_none());
     assert_eq!(
         session
-            .item("Workspaces...")
+            .item("Zellij Sessions...")
             .and_then(|item| item.action.as_ref()),
-        Some(&MenuAction::SessionLobby)
+        Some(&MenuAction::Control(Action::OpenNativeSessionManager))
     );
-    assert!(
-        session.item("Attach / Reconnect").is_none(),
-        "use picker language that also covers switching from inside a session"
-    );
-    assert!(session.item("Leave Running").is_some());
     let kill = session
-        .item("Kill Workspace...")
-        .expect("session menu should expose whole-workspace kill");
+        .item("Kill Session...")
+        .expect("session menu should expose whole-session kill");
     assert_eq!(kill.danger, DangerLevel::Destructive);
-    assert_eq!(kill.palette_query.as_deref(), Some("kill workspace"));
+    assert_eq!(kill.palette_query.as_deref(), Some("kill session"));
 }
 
 #[test]
@@ -169,6 +161,12 @@ fn layout_commands_and_help_have_runnable_mappings() {
 
     assert_eq!(
         layout
+            .item("Zellij Layouts...")
+            .and_then(|item| item.action.as_ref()),
+        Some(&MenuAction::Control(Action::OpenNativeLayoutManager))
+    );
+    assert_eq!(
+        layout
             .item("2 Columns")
             .and_then(|item| item.action.as_ref()),
         Some(&MenuAction::Layout("2x1"))
@@ -191,14 +189,34 @@ fn layout_commands_and_help_have_runnable_mappings() {
     );
     assert_eq!(
         commands
-            .item("Saved Commands")
-            .and_then(|item| item.action.as_ref()),
-        Some(&MenuAction::CommandPicker)
+            .item("No saved commands configured")
+            .and_then(|item| item.disabled_reason),
+        Some("Add [[menu_entries]] or [[saved_prompts]] in config")
     );
     assert_eq!(
         help.item("Help").and_then(|item| item.action.as_ref()),
         Some(&MenuAction::Control(Action::Help))
     );
+}
+
+#[test]
+fn layout_menu_prefers_native_layout_manager() {
+    let menu = default_menu_bar();
+    let layout = menu.category("Layout").unwrap();
+
+    assert!(layout.item("Zellij Layouts...").is_some());
+    assert!(layout.item("2 Columns").is_some());
+    assert!(layout.item("2 Rows").is_some());
+    assert!(layout.item("2x2 Grid").is_some());
+}
+
+#[test]
+fn commands_menu_has_honest_empty_state_without_configured_commands() {
+    let menu = default_menu_bar();
+    let commands = menu.category("Commands").unwrap();
+
+    assert!(commands.item("No saved commands configured").is_some());
+    assert!(commands.item("Saved Commands").is_none());
 }
 
 #[test]
@@ -301,7 +319,7 @@ fn default_menu_bar_stays_built_in_only_without_config_entries() {
     let menu = default_menu_bar();
     let commands = menu.category("Commands").expect("Commands category");
 
-    assert!(commands.item("Saved Commands").is_some());
+    assert!(commands.item("No saved commands configured").is_some());
     assert_eq!(commands.items.len(), 1);
 }
 

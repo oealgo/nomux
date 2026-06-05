@@ -3,6 +3,8 @@ use crate::backend::{PaneDirection, ResizeAmount, SplitDirection};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
     OpenActions,
+    OpenNativeSessionManager,
+    OpenNativeLayoutManager,
     NewShell,
     RunCommand(Vec<String>),
     Split(SplitDirection),
@@ -24,6 +26,34 @@ pub enum Action {
     Detach,
     Help,
     Cancel,
+}
+
+impl Action {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::OpenActions | Self::Help => "Help",
+            Self::OpenNativeSessionManager => "Zellij Sessions",
+            Self::OpenNativeLayoutManager => "Zellij Layouts",
+            Self::NewShell => "New shell",
+            Self::RunCommand(_) => "Run command",
+            Self::Split(SplitDirection::Right) => "Split right",
+            Self::Split(SplitDirection::Down) => "Split down",
+            Self::Resize { .. } => "Resize pane",
+            Self::ToggleZoom => "Zoom pane",
+            Self::FocusNextPane => "Focus next",
+            Self::FocusPreviousPane => "Focus previous",
+            Self::MoveFocus(_) => "Move focus",
+            Self::ClosePane => "Close pane",
+            Self::RenamePane(_) => "Rename pane",
+            Self::NewTab => "New tab",
+            Self::NextTab => "Next tab",
+            Self::PreviousTab => "Previous tab",
+            Self::CloseTab => "Close tab",
+            Self::RenameTab(_) => "Rename tab",
+            Self::Detach => "Detach",
+            Self::Cancel => "Cancel",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

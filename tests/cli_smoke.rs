@@ -1559,16 +1559,20 @@ text = "Review this diff."
         .find(|category| category["label"] == "Session")
         .expect("Session category");
     let session_items = session["items"].as_array().unwrap();
-    let attach = session_items
+    let native_sessions = session_items
         .iter()
-        .find(|item| item["label"] == "Workspaces...")
+        .find(|item| item["label"] == "Zellij Sessions...")
         .unwrap();
     let detach = session_items
         .iter()
         .find(|item| item["label"] == "Leave Running")
         .unwrap();
-    assert_eq!(attach["plugin_release"]["availability"], "enabled");
-    assert!(attach["plugin_release"]["hint"].is_null());
+    assert_eq!(
+        native_sessions["action"]["command"],
+        "open_native_session_manager"
+    );
+    assert_eq!(native_sessions["plugin_release"]["availability"], "enabled");
+    assert!(native_sessions["plugin_release"]["hint"].is_null());
     assert_eq!(detach["plugin_release"]["availability"], "enabled");
     assert!(detach["plugin_release"]["hint"].is_null());
 

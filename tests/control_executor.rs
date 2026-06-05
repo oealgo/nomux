@@ -20,6 +20,20 @@ impl MockActionBackend {
 }
 
 impl ActionBackend for MockActionBackend {
+    fn open_native_session_manager(&self, session: &str) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("native-sessions:{session}"));
+        Ok(())
+    }
+
+    fn open_native_layout_manager(&self, session: &str) -> anyhow::Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("native-layouts:{session}"));
+        Ok(())
+    }
+
     fn new_shell(&self, session: &str) -> anyhow::Result<()> {
         self.calls.borrow_mut().push(format!("new:{session}"));
         Ok(())
@@ -152,6 +166,28 @@ fn executor_dispatches_safe_actions() {
             "new:s1".to_string(),
             "split:s1:Right".to_string(),
             "run:s1:cargo,test".to_string()
+        ]
+    );
+}
+
+#[test]
+fn executor_dispatches_native_manager_actions() {
+    let backend = MockActionBackend::default();
+
+    assert_eq!(
+        execute_action(&backend, "s1", Action::OpenNativeSessionManager, false).unwrap(),
+        ActionOutcome::Performed
+    );
+    assert_eq!(
+        execute_action(&backend, "s1", Action::OpenNativeLayoutManager, false).unwrap(),
+        ActionOutcome::Performed
+    );
+
+    assert_eq!(
+        backend.calls(),
+        vec![
+            "native-sessions:s1".to_string(),
+            "native-layouts:s1".to_string()
         ]
     );
 }

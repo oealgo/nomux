@@ -38,3 +38,9 @@ fn detach_description_names_nomux_binding() {
 
     assert!(detach.description.contains("F10"));
 }
+
+#[test]
+fn native_manager_actions_have_plain_language_labels() {
+    assert_eq!(actions::Action::OpenNativeSessionManager.label(), "Zellij Sessions");
+    assert_eq!(actions::Action::OpenNativeLayoutManager.label(), "Zellij Layouts");
+}
