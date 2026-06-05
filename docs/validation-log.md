@@ -2668,3 +2668,55 @@ Observed UX caveat:
   visible and native managers are launched from the NoMux menu.
 - Status: automated document/script checks are expected to pass; attached
   terminal mouse validation remains a manual evidence item.
+
+## 2026-06-05 Thin Zellij Layer Verification
+
+Commands:
+
+- `cargo fmt --check`: PASS
+- `cargo test`: PASS
+- `cargo clippy --all-targets -- -D warnings`: PASS
+- `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml`: PASS
+- `cargo clippy --manifest-path plugins/nomux-app-shell/Cargo.toml --all-targets -- -D warnings`: PASS
+- `cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release`: PASS
+- `./install.sh --dry-run`: PASS
+- `./install.sh --from-source --source-dir . --dry-run`: PASS
+- `./install.sh --from-source --source-dir .`: PASS
+- `nomux --version`: PASS, `nomux 0.1.16`
+- `nomux doctor`: PASS
+- `python3 scripts/manual/app_shell_e2e_probe.py --case render --session nomux-thin-layer-render-1780665630`: PASS
+- `NOMUX_PLUGIN_LAYOUT_PROBE_TIMEOUT=3 scripts/manual/plugin_layout_probe.sh --session nomux-thin-layer-layout-1780665641`: PASS
+
+Installed artifacts:
+
+- CLI: `/home/os/.cargo/bin/nomux`,
+  `f91f79e41ff219cfd7ee2f366b642336cbe804a798414547a9c53469559fca07`.
+- App-shell plugin:
+  `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`,
+  `09b521324c0cb425a4d914f7e462801dc03d469dfbe0c2ab06c9120da104dc6e`.
+- Zellij: `zellij 0.44.3`.
+
+Attached-terminal smoke:
+
+- Native Zellij tab/status bars visible: PASS in bounded layout probe; attached
+  human visual check NOT RUN.
+- NoMux menu keyboard path: PASS in plugin unit tests; attached human `Alt+M`
+  check NOT RUN.
+- NoMux menu mouse path: NOT RUN, because this shell cannot generate a human
+  click into an attached terminal client.
+- Native session manager launcher: PASS in plugin unit tests; attached human
+  menu activation NOT RUN.
+- Native layout manager launcher: PASS in plugin unit tests; attached human
+  menu activation NOT RUN.
+- F10 leave/reconnect: covered by CLI/action tests; attached human keypress NOT
+  RUN.
+
+Notes:
+
+- `nomux doctor` reports native Zellij detach, session manager, layout manager,
+  and mouse resize as available. It also states that NoMux does not silently
+  install or replace Zellij.
+- Bounded render validation confirmed generated layout includes the two-row
+  NoMux app shell plus native `zellij:tab-bar` and `zellij:status-bar`.
+- Full mouse delivery, focus return, and copy/selection behavior remain manual
+  terminal-client validation items in `scripts/manual/plugin_mouse_probe.md`.

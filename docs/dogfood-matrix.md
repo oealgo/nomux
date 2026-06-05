@@ -88,14 +88,14 @@ Zellij instead of hiding or replacing it.
 
 | Thin-layer behavior | Linux terminal | SSH | Nested mux | Small terminal | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| Native Zellij tab/status bars visible | Not run | Not run | Not run | Not run | Pending validation |
-| NoMux menu keyboard path | Not run | Not run | Not run | Not run | Pending validation |
-| NoMux menu mouse path | Not run | Not run | Not run | Not run | Pending validation |
-| Native Zellij session manager launcher | Not run | Not run | Not run | Not run | Pending validation |
-| Native Zellij layout manager launcher | Not run | Not run | Not run | Not run | Pending validation |
-| Workspace compatibility alias | Not run | Not run | Not run | Not run | Pending validation |
-| Missing Zellij guidance | Not run | Not run | Not run | Not run | Pending validation |
-| No nested session inside Zellij | Not run | Not run | Not run | Not run | Pending validation |
+| Native Zellij tab/status bars visible | Partial pass: bounded layout probe | Not run | Not run | Not run | [2026-06-05 Thin Zellij Layer Verification](validation-log.md#2026-06-05-thin-zellij-layer-verification) |
+| NoMux menu keyboard path | Partial pass: plugin unit tests | Not run | Not run | Not run | [2026-06-05 Thin Zellij Layer Verification](validation-log.md#2026-06-05-thin-zellij-layer-verification) |
+| NoMux menu mouse path | Not run | Not run | Not run | Not run | [2026-06-05 Thin Zellij Layer Verification](validation-log.md#2026-06-05-thin-zellij-layer-verification) |
+| Native Zellij session manager launcher | Partial pass: plugin unit tests | Not run | Not run | Not run | [2026-06-05 Thin Zellij Layer Verification](validation-log.md#2026-06-05-thin-zellij-layer-verification) |
+| Native Zellij layout manager launcher | Partial pass: plugin unit tests | Not run | Not run | Not run | [2026-06-05 Thin Zellij Layer Verification](validation-log.md#2026-06-05-thin-zellij-layer-verification) |
+| Workspace compatibility alias | Pass: CLI tests | Not run | Not run | Not run | [2026-06-05 Thin Zellij Layer Verification](validation-log.md#2026-06-05-thin-zellij-layer-verification) |
+| Missing Zellij guidance | Pass: CLI/install tests | Not run | Not run | Not run | [2026-06-05 Thin Zellij Layer Verification](validation-log.md#2026-06-05-thin-zellij-layer-verification) |
+| No nested session inside Zellij | Pass: CLI tests | Not run | Not run | Not run | [2026-06-05 Thin Zellij Layer Verification](validation-log.md#2026-06-05-thin-zellij-layer-verification) |
 
 ## Core Flow
 

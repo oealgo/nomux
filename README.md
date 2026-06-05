@@ -201,27 +201,29 @@ shown by `nomux sessions`; the backend session uses a stable `nomux-<uuid>`
 name. This metadata is a convenience layer for friendlier names, clear cleanup
 messages, and known layout/pane summaries. Zellij remains the session engine.
 
-For day-to-day session management, use:
+For day-to-day session management inside NoMux, use the app-shell `Session`
+menu and open `Zellij Sessions...` for the native Zellij session manager. From
+a normal shell, use:
+
+```bash
+nomux
+nomux sessions
+```
+
+The older workspace commands remain as compatibility metadata tools for
+friendlier names, cleanup, and migration. They are no longer the primary
+in-session UI:
 
 ```bash
 nomux workspaces
-```
-
-It shows running, recent/exited, stale, and unmanaged sessions in one manager
-view. The current session is marked when NoMux knows it. From that view users
-can switch, create a new session, see exact kill/cleanup commands, refresh the
-list, clean stale metadata, or close every other running/exited NoMux session:
-
-```bash
 nomux workspaces kill-others --current <workspace> --yes
 nomux workspaces cleanup-stale --yes
 nomux workspaces kill <workspace> --yes
 nomux workspaces switch <workspace>
 ```
 
-Inside the app-shell plugin, `Session -> Workspaces...` currently opens this
-manager in a large floating terminal pane so it can show many sessions instead of
-squeezing them into the two-line top menu.
+That compatibility view shows running, recent/exited, stale, and unmanaged
+sessions, and marks the current session when NoMux knows it.
 
 States shown by `nomux sessions`:
 
@@ -552,10 +554,10 @@ app-shell plugin is the clickable path when its WASM artifact is installed.
 Without that artifact, NoMux automatically keeps the compact fallback UI.
 
 When the app-shell plugin is installed, the `Session` menu exposes
-`Workspaces...`, `New workspace`, `Leave running`, and confirmed
-`Kill workspace` actions. `Workspaces...` opens the full `nomux workspaces`
-manager in a large pane for switching, bulk cleanup, and closing other
-workspaces.
+`Zellij Sessions...`, `New Session`, `Leave running`, and confirmed
+`Kill session` actions. `Zellij Sessions...` launches the native Zellij session
+manager; `nomux workspaces` remains available from the CLI as a compatibility
+metadata view.
 
 The app-shell top row includes a compact tab indicator when tab data is known.
 Click `Tab N/M name` to open `nomux tabs --interactive` in a floating pane.
