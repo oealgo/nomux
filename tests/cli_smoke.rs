@@ -30,6 +30,27 @@ fn doctor_prints_actionable_sections() {
 }
 
 #[test]
+fn doctor_reports_zellij_capabilities_and_no_silent_backend_install() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_version("zellij 0.44.3");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.arg("doctor")
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .assert()
+        .success()
+        .stdout(contains("Zellij version: zellij 0.44.3"))
+        .stdout(contains("native detach: available"))
+        .stdout(contains("native session manager: available"))
+        .stdout(contains("native layout manager: available"))
+        .stdout(contains("native mouse resize: available"))
+        .stdout(contains(
+            "NoMux does not silently install or replace Zellij",
+        ));
+}
+
+#[test]
 fn version_subcommand_prints_package_version() {
     let mut cmd = Command::cargo_bin("nomux").unwrap();
     cmd.arg("version")
@@ -3605,6 +3626,21 @@ fn fake_zellij_dir_with_log(list_sessions_output: Option<&str>) -> tempfile::Tem
         format!(
             "#!/bin/sh\nif [ -n \"$NOMUX_FAKE_ZELLIJ_LOG\" ]; then\n  printf '%s\\n' \"$*\" >> \"$NOMUX_FAKE_ZELLIJ_LOG\"\nfi\nif [ \"$1\" = \"--config\" ]; then\n  shift 2\nfi\nif [ \"$1\" = \"list-sessions\" ]; then\n  printf '%s' '{}'\n  exit 0\nfi\nif [ \"$1\" = \"action\" ] && [ \"$2\" = \"--help\" ]; then\n  printf '%s' \"$NOMUX_FAKE_ZELLIJ_ACTION_HELP\"\n  exit 0\nfi\nexit 0\n",
             output
+        ),
+    )
+    .unwrap();
+    make_executable(&binary);
+    dir
+}
+
+fn fake_zellij_dir_with_version(version: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = dir.path().join("zellij");
+    std::fs::write(
+        &binary,
+        format!(
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\n  printf '%s\\n' '{}'\n  exit 0\nfi\nif [ \"$1\" = \"list-sessions\" ]; then\n  exit 0\nfi\nexit 0\n",
+            version
         ),
     )
     .unwrap();

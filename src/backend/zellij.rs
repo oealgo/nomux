@@ -15,6 +15,7 @@ pub enum ZellijCapability {
     ActionDetach,
     ActionSwitchSession,
     ActionListTabs,
+    SessionManager,
     LayoutManager,
     MouseResize,
 }
@@ -25,6 +26,7 @@ impl ZellijVersion {
             ZellijCapability::ActionDetach
             | ZellijCapability::ActionSwitchSession
             | ZellijCapability::ActionListTabs
+            | ZellijCapability::SessionManager
             | ZellijCapability::LayoutManager
             | ZellijCapability::MouseResize => self.at_least(0, 44, 0),
         }

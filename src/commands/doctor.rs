@@ -1,5 +1,8 @@
 use crate::{
-    backend::{zellij::ZellijBackend, Backend, BackendSession},
+    backend::{
+        zellij::{ZellijBackend, ZellijCapability},
+        Backend, BackendSession,
+    },
     config::{load_config_with_project, MouseMode},
     layouts::app_shell_plugin_path,
     metadata::read_metadata,
@@ -11,6 +14,7 @@ use std::{env, fs, path::PathBuf};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DoctorReport {
     pub zellij: String,
+    pub zellij_capabilities: Vec<String>,
     pub config: String,
     pub app_shell: String,
     pub mouse: String,
@@ -20,9 +24,18 @@ pub struct DoctorReport {
 
 pub fn build_report() -> DoctorReport {
     let backend = ZellijBackend::new("zellij");
-    let zellij = match backend.version() {
-        Ok(version) => format!("found {version}"),
-        Err(err) => format!("not usable: {err}"),
+    let (zellij, zellij_capabilities) = match backend.version() {
+        Ok(version) => {
+            let parsed = crate::backend::zellij::parse_zellij_version(&version);
+            (
+                format!("found {version}"),
+                zellij_capability_lines(Some(&version), parsed),
+            )
+        }
+        Err(err) => (
+            format!("not usable: {err}"),
+            zellij_capability_lines(None, None),
+        ),
     };
 
     let backend_sessions = backend.list_sessions().ok();
@@ -41,11 +54,58 @@ pub fn build_report() -> DoctorReport {
 
     DoctorReport {
         zellij,
+        zellij_capabilities,
         config,
         app_shell,
         mouse,
         metadata,
         terminal: terminal_summary(),
+    }
+}
+
+fn zellij_capability_lines(
+    version: Option<&str>,
+    parsed: Option<crate::backend::zellij::ZellijVersion>,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    lines.push(format!(
+        "Zellij version: {}",
+        version.unwrap_or("unavailable")
+    ));
+    lines.push(format!(
+        "native detach: {}",
+        capability_label(parsed, ZellijCapability::ActionDetach)
+    ));
+    lines.push(format!(
+        "native session manager: {}",
+        capability_label(parsed, ZellijCapability::SessionManager)
+    ));
+    lines.push(format!(
+        "native layout manager: {}",
+        capability_label(parsed, ZellijCapability::LayoutManager)
+    ));
+    lines.push(format!(
+        "native mouse resize: {}",
+        capability_label(parsed, ZellijCapability::MouseResize)
+    ));
+    lines.push("NoMux does not silently install or replace Zellij.".to_string());
+    if version.is_none() {
+        lines.push(
+            "Install or update Zellij from official docs: https://zellij.dev/documentation/installation.html"
+                .to_string(),
+        );
+    }
+    lines
+}
+
+fn capability_label(
+    version: Option<crate::backend::zellij::ZellijVersion>,
+    capability: ZellijCapability,
+) -> &'static str {
+    match version {
+        Some(version) if version.supports(capability) => "available",
+        Some(_) => "unavailable",
+        None => "unknown",
     }
 }
 
@@ -211,6 +271,9 @@ fn terminal_summary() -> String {
 
 pub fn print_report(report: &DoctorReport) {
     println!("Zellij: {}", report.zellij);
+    for line in &report.zellij_capabilities {
+        println!("{line}");
+    }
     println!("Config: {}", report.config);
     println!("App Shell: {}", report.app_shell);
     println!("Mouse: {}", report.mouse);

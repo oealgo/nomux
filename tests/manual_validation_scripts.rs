@@ -80,6 +80,19 @@ fn install_script_source_mode_builds_cli_and_app_shell_plugin() {
 }
 
 #[test]
+fn install_script_documents_zellij_dependency_without_silent_install() {
+    let script = fs::read_to_string("install.sh").unwrap();
+    assert!(script.contains("zellij"));
+    assert!(script.contains("NoMux uses Zellij as its terminal session engine"));
+    assert!(script.contains("https://zellij.dev/documentation/installation.html"));
+    assert!(!script.contains("--with-zellij"));
+
+    let readme = fs::read_to_string("README.md").unwrap();
+    assert!(readme.contains("NoMux does not silently install or replace Zellij"));
+    assert!(readme.contains("official Zellij install"));
+}
+
+#[test]
 fn app_shell_e2e_probe_self_test_documents_scope() {
     let output = std::process::Command::new("python3")
         .args(["scripts/manual/app_shell_e2e_probe.py", "--self-test"])
@@ -668,11 +681,11 @@ fn app_shell_plugin_readme_documents_dispatch_matrix() {
     assert!(readme.contains("clickable confirmation"));
     assert!(readme.contains("[Close pane]"));
     assert!(readme.contains("Session -> Leave running"));
-    assert!(readme.contains("Left workspace running"));
-    assert!(readme.contains("Session -> Workspaces..."));
-    assert!(readme.contains("Session -> New workspace"));
-    assert!(readme.contains("nomux workspaces"));
-    assert!(readme.contains("floating pane"));
+    assert!(readme.contains("Left session running"));
+    assert!(readme.contains("Session -> Zellij Sessions..."));
+    assert!(readme.contains("Session -> New Session"));
+    assert!(readme.contains("Layout -> Zellij Layouts..."));
+    assert!(readme.contains("launch-or-focus-plugin"));
     assert!(readme.contains("User-defined commands"));
     assert!(readme.contains("nomux action menu --json --plugin-release"));
     assert!(readme.contains("config `confirm = true` requires Enter confirmation"));

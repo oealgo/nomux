@@ -26,7 +26,9 @@ curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.s
 
 NoMux uses `zellij` as its terminal session engine. The installer checks
 whether `zellij` is on your `PATH` and points you to the next step if it is
-missing.
+missing. NoMux does not silently install or replace Zellij; use the
+[official Zellij install docs](https://zellij.dev/documentation/installation.html)
+if `nomux doctor` reports that Zellij is unavailable.
 
 After install:
 

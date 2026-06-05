@@ -255,8 +255,12 @@ else
   cat >&2 <<'MSG'
 
 NoMux is installed, but Zellij was not found on PATH.
-NoMux uses Zellij as its backend. Install Zellij with your package manager, for example:
-  brew install zellij
+NoMux uses Zellij as its terminal session engine.
+Zellij was not found on PATH.
+Install Zellij from the official docs:
+  https://zellij.dev/documentation/installation.html
+Then run:
+  nomux doctor
 MSG
 fi
 
