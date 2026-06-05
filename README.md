@@ -1,18 +1,18 @@
 # NoMux
 
-**NoMux is a visible dashboard for your terminal workspaces: the useful power
-of a terminal multiplexer, without the secret-handshake shortcuts.**
+**NoMux is a beginner-friendly terminal session manager: persistent panes,
+tabs, reconnects, and visible controls without the secret-handshake shortcuts.**
 
 If you have ever left a dev server, log tail, test run, SSH shell, REPL, or AI
 coding tool running somewhere and then had to remember how to get back to it,
-NoMux is for you. It keeps terminal workspaces alive and makes the important
-operations visible: reconnect, split, open a pane, close a pane, detach, clean
-up, or inspect what is still running.
+NoMux is for you. It keeps terminal sessions alive and makes the important
+operations visible: reconnect, split, open a pane, close a pane, leave work
+running, clean up, or inspect what is still alive.
 
-NoMux runs on top of Zellij, but it adds a simpler command surface with running
-workspace summaries, exact attach commands, visible in-session actions, safer
-destructive operations, and help you can discover from `nomux` instead of from
-memory.
+NoMux is built as a convenience layer on top of Zellij. Zellij provides the
+terminal multiplexer engine; NoMux adds a simpler command surface, visible
+in-session actions, safer destructive prompts, and help you can discover from
+`nomux` instead of from memory.
 
 ![NoMux terminal workspace screenshot](docs/assets/nomux-screenshot.svg)
 
@@ -55,8 +55,9 @@ curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.s
 Source install requires Rust/Cargo/Git/rustup and builds both the CLI and the
 app-shell plugin.
 
-NoMux uses `zellij` as its backend. The installer checks whether `zellij` is on
-your `PATH` and points you to the next step if it is missing.
+NoMux uses `zellij` as its terminal session engine. The installer checks
+whether `zellij` is on your `PATH` and points you to the next step if it is
+missing.
 
 After install:
 
@@ -67,8 +68,8 @@ nomux
 
 ## Why Use It?
 
-- **Reconnect without hunting.** Run `nomux` and see the workspaces that are
-  still alive, stale, exited, or unmanaged.
+- **Reconnect without hunting.** Run `nomux` and see what is still alive,
+  stale, exited, or managed by the backend.
 - **Use panes without memorizing backend shortcuts.** NoMux-created sessions
   show visible actions like new pane, split, close, focus, zoom, and detach.
 - **Keep long-running work alive.** Dev servers, logs, tests, shells, data jobs,
@@ -88,7 +89,7 @@ same as shells, logs, tests, REPLs, and servers.
   side by side.
 - Researchers and operators who keep long-running terminal jobs alive.
 - Anyone who likes the idea of tmux or Zellij but does not want to remember the
-  usual hidden shortcut language.
+  usual hidden shortcut language on day one.
 
 ## Quick Start
 
@@ -110,12 +111,12 @@ nomux demo
 ```
 
 The demo opens a shell, a notes pane, and a sample log so you can try Split,
-Tabs, Workspaces, and Leave without setting up a project.
+Tabs, Session actions, and Leave without setting up anything first.
 
 First run shows the basic flow directly:
 
 ```text
-NoMux keeps terminal workspaces running.
+NoMux keeps terminal sessions running.
 
 Start:
   nomux new dev
@@ -124,10 +125,10 @@ Later:
   nomux
   nomux attach dev
 
-Inside a workspace:
+Inside a session:
   [F1/?] Help    [F9] Layouts    [F10] Leave
   nomux          Attach or switch later
-  nomux new      Start another workspace
+  nomux new      Start another session
 ```
 
 Start a detached monitor workspace:
@@ -165,39 +166,37 @@ nomux kill <workspace> --yes
 ```
 
 Running `nomux` with no sessions shows the start path. With one running NoMux
-workspace it reconnects. With multiple, stale, exited, or unmanaged workspaces
-it shows a lobby-style list with exact attach, resurrect, cleanup, or backend
+session it reconnects. With multiple, stale, exited, or unmanaged sessions it
+shows a lobby-style list with exact attach, resurrect, cleanup, or backend
 inspection commands.
 
 ## Current Status
 
-NoMux is an early MVP. It can create, list, attach, kill, and clean up NoMux
-workspaces, and it writes metadata under `NOMUX_HOME` or the platform data
-directory. It uses `zellij` from `PATH`.
+NoMux is an early MVP. It can create, list, attach, kill, and clean up managed
+terminal sessions, and it writes small local metadata under `NOMUX_HOME` or the
+platform data directory. It uses `zellij` from `PATH`.
 
 NoMux-created sessions use a generated Zellij config with visible F-key
-bindings for common actions, including `[F10] Leave` to leave the workspace
-running. The CLI command `nomux action detach` intentionally reports unsupported
-because current Zellij releases do not expose detach through `zellij action`; press
-`F10` in a NoMux-created session instead.
+bindings for common actions, including `[F10] Leave` to leave the session
+running.
 
-## Workspaces
+## Sessions And Metadata
 
-NoMux stores one JSON metadata file per workspace. The workspace name is the
-friendly name shown by `nomux sessions`; the backend session uses a stable
-`nomux-<uuid>` name.
+NoMux stores one JSON metadata file per managed session. The friendly name is
+shown by `nomux sessions`; the backend session uses a stable `nomux-<uuid>`
+name. This metadata is a convenience layer for friendlier names, clear cleanup
+messages, and known layout/pane summaries. Zellij remains the session engine.
 
-For day-to-day workspace management, use:
+For day-to-day session management, use:
 
 ```bash
 nomux workspaces
 ```
 
-It shows running, recent/exited, stale, and unmanaged workspaces in one manager
-view. The current workspace is marked when NoMux knows it. From that view users
-can switch, create a new workspace, see exact kill/cleanup commands, refresh the
-list, clean stale metadata, or close every other running/exited NoMux
-workspace:
+It shows running, recent/exited, stale, and unmanaged sessions in one manager
+view. The current session is marked when NoMux knows it. From that view users
+can switch, create a new session, see exact kill/cleanup commands, refresh the
+list, clean stale metadata, or close every other running/exited NoMux session:
 
 ```bash
 nomux workspaces kill-others --current <workspace> --yes
@@ -206,8 +205,8 @@ nomux workspaces kill <workspace> --yes
 nomux workspaces switch <workspace>
 ```
 
-Inside the app-shell plugin, `Session -> Workspaces...` opens this manager in a
-large floating terminal pane so it can show many workspaces instead of
+Inside the app-shell plugin, `Session -> Workspaces...` currently opens this
+manager in a large floating terminal pane so it can show many sessions instead of
 squeezing them into the two-line top menu.
 
 States shown by `nomux sessions`:
@@ -592,10 +591,7 @@ attached client context, so they must be run from inside an attached NoMux
 session.
 
 Leaving is available as the visible `F10` binding in NoMux-created sessions.
-It detaches from Zellij while the workspace keeps running.
-`nomux action detach` intentionally reports unsupported because current Zellij
-releases
-does not expose detach through `zellij action`.
+It detaches from Zellij while the session keeps running.
 
 ## Development
 

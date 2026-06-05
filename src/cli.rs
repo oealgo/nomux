@@ -2516,11 +2516,11 @@ fn print_backend_warning(warning: Option<&str>) {
 }
 
 fn print_first_run_tip() {
-    println!("Tip: NoMux sessions show F-key actions. Press F10 to leave the workspace running.");
+    println!("Tip: NoMux sessions show F-key actions. Press F10 to leave the session running.");
 }
 
 fn print_start_screen() {
-    println!("NoMux keeps terminal workspaces running.");
+    println!("NoMux keeps terminal sessions running.");
     println!();
     println!("Start:");
     println!("  nomux new dev");
@@ -2529,7 +2529,7 @@ fn print_start_screen() {
     println!("  nomux");
     println!("  nomux attach dev");
     println!();
-    println!("Inside a workspace:");
+    println!("Inside a session:");
     println!("  F1 Help    F9 Layouts    F10 Leave");
     println!();
     println!("More starts:");

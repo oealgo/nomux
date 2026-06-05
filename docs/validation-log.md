@@ -2640,3 +2640,10 @@ Observed UX caveat:
 | Clippy review | `cargo clippy --all-targets -- -D warnings`; `cargo clippy --manifest-path plugins/nomux-app-shell/Cargo.toml --all-targets -- -D warnings` | Pass |
 | Final suite after review | `cargo fmt --check`; `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml`; `cargo test` | Pass: plugin tests `68`; root suite includes the additional tab parser edge-case test |
 | Reinstall after review | `cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release`; `cargo install --path . --force`; install plugin artifact; `nomux --version`; `nomux help tabs`; `nomux doctor`; `sha256sum ...` | Pass: installed `nomux 0.1.16`; CLI `cbfa4491286a70cfd0d05140cbeaac02add1f13d017d6b3c412b1d23b6c67b5e`; plugin `cff96e6b2683c2f34a2e798fdbbff1429451d1cd083363d04072b8830dc87f2a` |
+
+## 2026-06-05 Zellij Ownership Matrix
+
+- Captured local `zellij --version`: `zellij 0.44.3`.
+- Reviewed official Zellij docs listed in `docs/zellij-ownership-matrix.md`.
+- Decision: NoMux wraps native managers/actions and owns only launcher, menu,
+  safety prompts, docs, doctor/install, and optional saved commands/prompts.

@@ -364,7 +364,7 @@ fn default_non_interactive_empty_state_shows_onboarding_without_starting() {
         .env_remove("ZELLIJ_SESSION_NAME")
         .assert()
         .success()
-        .stdout(contains("NoMux keeps terminal workspaces running"))
+        .stdout(contains("NoMux keeps terminal sessions running"))
         .stdout(contains("Start:"))
         .stdout(contains("nomux new dev"))
         .stdout(contains("Later:"));
@@ -390,7 +390,7 @@ fn default_backend_unavailable_does_not_autostart_workspace() {
         .success()
         .stderr(contains("Backend warning"))
         .stderr(contains("nomux doctor"))
-        .stdout(contains("NoMux keeps terminal workspaces running"));
+        .stdout(contains("NoMux keeps terminal sessions running"));
 
     let sessions = std::fs::read_dir(home.path().join("workspaces"));
     assert!(
@@ -643,7 +643,7 @@ fn first_run_hint_names_owned_detach_binding() {
         .stdout(contains("nomux start monitor --detach"))
         .stdout(contains("nomux doctor"))
         .stdout(contains("F-key actions"))
-        .stdout(contains("F10 to leave the workspace running"))
+        .stdout(contains("F10 to leave the session running"))
         .stdout(is_match("Ctrl-o").unwrap().not());
 }
 
@@ -657,12 +657,12 @@ fn default_empty_state_shows_onboarding_workflow() {
         .env("PATH", fake_zellij.path())
         .assert()
         .success()
-        .stdout(contains("NoMux keeps terminal workspaces running"))
+        .stdout(contains("NoMux keeps terminal sessions running"))
         .stdout(contains("Start:"))
         .stdout(contains("nomux new dev"))
         .stdout(contains("Later:"))
         .stdout(contains("nomux attach dev"))
-        .stdout(contains("Inside a workspace:"))
+        .stdout(contains("Inside a session:"))
         .stdout(contains("F1 Help"))
         .stdout(contains("F9 Layouts"))
         .stdout(contains("F10 Leave"))

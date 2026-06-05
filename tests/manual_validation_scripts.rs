@@ -125,6 +125,37 @@ fn readme_leads_with_one_command_install_without_cargo_requirement() {
 }
 
 #[test]
+fn zellij_ownership_matrix_records_native_entry_points_and_nomux_decisions() {
+    let matrix = fs::read_to_string("docs/zellij-ownership-matrix.md").unwrap();
+
+    assert!(matrix.contains("# Zellij Ownership Matrix"));
+    assert!(matrix.contains("Reviewed against Zellij"));
+    assert!(matrix.contains("https://zellij.dev/news/remote-sessions-windows-cli/"));
+    assert!(matrix.contains("https://zellij.dev/documentation/cli-actions"));
+    assert!(matrix.contains("https://zellij.dev/documentation/session-manager-alias.html"));
+    assert!(matrix.contains("https://zellij.dev/documentation/status-bar-alias"));
+
+    for feature in [
+        "Session manager",
+        "Layout manager",
+        "Detach",
+        "Switch session",
+        "Pane split/focus/resize",
+        "Tabs",
+        "Mouse resize/focus",
+        "Watch/share/read-only",
+        "NoMux menu",
+        "NoMux metadata",
+    ] {
+        assert!(matrix.contains(feature), "missing feature row: {feature}");
+    }
+
+    for decision in ["Native", "Wrap", "NoMux-owned", "Remove/demote"] {
+        assert!(matrix.contains(decision), "missing decision: {decision}");
+    }
+}
+
+#[test]
 fn release_workflow_packages_binary_plugin_and_readme() {
     let workflow = fs::read_to_string(".github/workflows/release.yml").unwrap();
     assert!(workflow.contains("cargo test --locked"));
