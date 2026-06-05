@@ -131,7 +131,13 @@ impl ZellijBackend {
     pub fn open_native_session_manager(&self, _session: &str) -> anyhow::Result<()> {
         let status = self
             .command()
-            .args(["action", "launch-or-focus-plugin", "zellij:session-manager"])
+            .args([
+                "action",
+                "launch-or-focus-plugin",
+                "--floating",
+                "--move-to-focused-tab",
+                "zellij:session-manager",
+            ])
             .status()?;
         if !status.success() {
             anyhow::bail!(
@@ -144,7 +150,13 @@ impl ZellijBackend {
     pub fn open_native_layout_manager(&self, _session: &str) -> anyhow::Result<()> {
         let status = self
             .command()
-            .args(["action", "launch-or-focus-plugin", "zellij:layout-manager"])
+            .args([
+                "action",
+                "launch-or-focus-plugin",
+                "--floating",
+                "--move-to-focused-tab",
+                "zellij:layout-manager",
+            ])
             .status()?;
         if !status.success() {
             anyhow::bail!(

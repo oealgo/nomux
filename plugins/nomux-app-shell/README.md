@@ -137,7 +137,7 @@ surface and uses narrow command execution only for the shared NoMux JSON models.
 | Session -> Zellij Sessions... | native Zellij manager bridge: `zellij action launch-or-focus-plugin --floating --move-to-focused-tab zellij:session-manager` | RunCommands | none | Could not open Zellij session manager |
 | Session -> Leave running | direct Zellij plugin API | ChangeApplicationState | none | Left session running |
 | Session -> Kill session... | narrow `nomux kill <current-session> --yes` compatibility bridge | RunCommands | `[Cancel]` or `[Kill session]` | Kills and exits the current session, or reports an actionable failure |
-| Session -> New Session | narrow `nomux new --detach` bridge; unnamed CLI creation picks a unique default such as `project-2` when `project` already exists | RunCommands | none | Could not create session |
+| Session -> New Session | narrow `nomux new --switch` bridge; unnamed CLI creation picks a unique default such as `session-2` when `session` already exists, then switches the current Zellij client | RunCommands | none | Could not create session |
 | Layout -> Zellij Layouts... | native Zellij manager bridge: `zellij action launch-or-focus-plugin --floating --move-to-focused-tab zellij:layout-manager` | RunCommands | none | Could not open Zellij layout manager |
 | Help -> Help | internal plugin panel | none | none | Help unavailable |
 | User-defined commands | plugin runs `nomux action menu --json --plugin-release`, renders Commands rows, and opens configured commands in a command pane | RunCommands + OpenTerminalsOrPlugins | config `confirm = true` requires Enter confirmation | Could not load commands |

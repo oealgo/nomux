@@ -246,9 +246,15 @@ Zellij instead of hiding or replacing it.
   and prints the exact `--yes` command.
 - Running workspace cleanup refuses and points to `nomux kill`.
 
-## Known MVP Limitation To Re-Test
+## Known Manual Re-Test Items
 
 `F10` detach is provided through NoMux-generated Zellij config and must be
-manually validated in real terminals. The CLI command `nomux action detach`
-still reports unsupported because Zellij 0.43.1 does not expose detach through
-`zellij action`.
+manually validated in real terminals after release packaging or Zellij upgrades.
+`nomux doctor` should report native detach availability on current Zellij
+versions; if it does not, the visible menu/status copy must fall back to the
+exact supported keyboard path.
+
+Mouse click delivery, focus return after floating managers, terminal-emulator
+copy behavior, and native mouse resize remain attached-terminal checks. Unit and
+bounded layout probes cover command dispatch and placement, but they cannot
+prove those terminal-client interactions.

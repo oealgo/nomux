@@ -107,7 +107,7 @@ pub const BUILTIN_LAYOUTS: &[BuiltinLayout] = &[
     },
     BuiltinLayout {
         name: "demo",
-        description: "guided demo workspace",
+        description: "guided demo session",
         contents: include_str!("../layouts/demo.kdl"),
         panes: &[
             BuiltinPane {
@@ -138,7 +138,7 @@ pub const BUILTIN_LAYOUTS: &[BuiltinLayout] = &[
     },
     BuiltinLayout {
         name: "monitor",
-        description: "detached monitor workspace",
+        description: "detached monitor session",
         contents: include_str!("../layouts/monitor.kdl"),
         panes: &[
             BuiltinPane {

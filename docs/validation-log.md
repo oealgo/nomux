@@ -2720,3 +2720,54 @@ Notes:
   NoMux app shell plus native `zellij:tab-bar` and `zellij:status-bar`.
 - Full mouse delivery, focus return, and copy/selection behavior remain manual
   terminal-client validation items in `scripts/manual/plugin_mouse_probe.md`.
+
+## 2026-06-05 Session-First UX Hardening
+
+Commands:
+
+- `cargo fmt --check`: PASS
+- `cargo test`: PASS
+- `cargo clippy --all-targets -- -D warnings`: PASS
+- `cargo test --manifest-path plugins/nomux-app-shell/Cargo.toml`: PASS
+- `cargo clippy --manifest-path plugins/nomux-app-shell/Cargo.toml --all-targets -- -D warnings`: PASS
+- `cargo build --manifest-path plugins/nomux-app-shell/Cargo.toml --target wasm32-wasip1 --release`: PASS
+- `./install.sh --dry-run`: PASS
+- `./install.sh --from-source --source-dir . --dry-run`: PASS
+- `./install.sh --from-source --source-dir .`: PASS
+- `nomux --version`: PASS, `nomux 0.1.16`
+- `nomux doctor`: PASS
+- `nomux | sed -n '1,80p'`: PASS, running sessions are shown first and 21
+  recovery sessions are collapsed behind `nomux sessions` / `nomux workspaces`.
+- `python3 scripts/manual/app_shell_e2e_probe.py --case render --session nomux-ux-hardening-render-1780671180`: PASS
+- `NOMUX_PLUGIN_LAYOUT_PROBE_TIMEOUT=3 scripts/manual/plugin_layout_probe.sh --session nomux-ux-hardening-layout-1780671180`: PASS
+
+Installed artifacts:
+
+- CLI: `/home/os/.cargo/bin/nomux`,
+  `9db1175afe7fbb83283ba58e72691669d3db4422bf4c84771c1dbb54fe0b5f2c`.
+- App-shell plugin:
+  `/home/os/.local/share/nomux/plugins/nomux_app_shell.wasm`,
+  `ac4e1b64b10e2b901551151476565d59bb3ed9a99ea4f9a9d0a2f1cc8aca8521`.
+- Zellij: `zellij 0.44.3`.
+
+Behavior checks:
+
+- Default `nomux`: PASS. Running sessions remain visible; stale/recovery rows no
+  longer flood the default lobby when attachable sessions exist.
+- `Session -> New Session`: PASS in app-shell unit coverage. It dispatches
+  `nomux new --switch` so an in-app new session switches the current client
+  instead of creating a detached session that is hard to find.
+- `nomux new --switch`: PASS in CLI smoke coverage for inside-Zellij switching.
+- `nomux new --detach --switch`: PASS in CLI smoke coverage. The parser rejects
+  the contradictory flags instead of guessing.
+- Native Zellij session/layout managers: PASS in CLI/plugin tests. NoMux launches
+  them as floating plugins on the focused tab with `--move-to-focused-tab`.
+- Public wording: PASS in README/manual tests. User-facing copy now uses
+  "session" as the primary term and keeps "workspace" as compatibility metadata.
+
+Not run:
+
+- Real human mouse clicks, terminal-emulator copy behavior, and focus return in
+  an attached desktop terminal. The automated probes verify layout and command
+  dispatch, but they cannot prove a user click path through the local terminal
+  emulator.

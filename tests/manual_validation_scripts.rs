@@ -170,6 +170,19 @@ fn readme_positions_nomux_as_thin_beginner_layer() {
 }
 
 #[test]
+fn readme_describes_current_app_shell_layout_without_workspace_first_copy() {
+    let readme = fs::read_to_string("README.md").unwrap();
+
+    assert!(readme.contains("native Zellij tab/status bars"));
+    assert!(readme.contains("clickable app-shell menu"));
+    assert!(readme.contains("Developers who use SSH and want sessions to survive disconnects."));
+    assert!(!readme.contains("shell pane plus a visible NoMux action-help pane"));
+    assert!(!readme.contains("server/tests panes and action-help pane"));
+    assert!(!readme.contains("monitor workspace plus action-help pane"));
+    assert!(!readme.contains("Start a guided sample workspace"));
+}
+
+#[test]
 fn screenshot_copy_uses_sessions_not_workspaces_as_primary_term() {
     let svg = fs::read_to_string("docs/assets/nomux-screenshot.svg").unwrap();
     assert!(svg.contains("sessions"));
@@ -717,6 +730,7 @@ fn app_shell_plugin_readme_documents_dispatch_matrix() {
     assert!(readme.contains("Left session running"));
     assert!(readme.contains("Session -> Zellij Sessions..."));
     assert!(readme.contains("Session -> New Session"));
+    assert!(readme.contains("nomux new --switch"));
     assert!(readme.contains("Layout -> Zellij Layouts..."));
     assert!(readme.contains("launch-or-focus-plugin"));
     assert!(readme.contains("User-defined commands"));

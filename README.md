@@ -159,7 +159,7 @@ app-shell plugin.
 
 ## Who It Is For
 
-- Developers who use SSH and want workspaces to survive disconnects.
+- Developers who use SSH and want sessions to survive disconnects.
 - People who run editors, dev servers, logs, tests, shells, and AI coding tools
   side by side.
 - Researchers and operators who keep long-running terminal jobs alive.
@@ -190,9 +190,12 @@ NoMux is an early MVP. It can create, list, attach, kill, and clean up managed
 terminal sessions, and it writes small local metadata under `NOMUX_HOME` or the
 platform data directory. It uses `zellij` from `PATH`.
 
-NoMux-created sessions use a generated Zellij config with visible F-key
-bindings for common actions, including `[F10] Leave` to leave the session
-running.
+NoMux-created sessions use native Zellij tab/status bars plus a clickable
+app-shell menu when the plugin is installed. The clickable app-shell menu keeps
+common session, pane, tab, layout, command, and help actions visible. If the
+plugin artifact is absent, NoMux falls back to a compact keyboard-first action
+strip. Both paths keep visible common actions, including `[F10] Leave` to leave
+the session running.
 
 ## Sessions And Metadata
 
@@ -261,13 +264,13 @@ warns that the focused pane command may terminate.
 Built-in layouts are materialized into `NOMUX_HOME/layouts` before Zellij is
 called:
 
-- `simple`: shell pane plus a visible NoMux action-help pane,
-- `default`: shell plus server/tests panes and action-help pane,
-- `dev`: editor/shell plus server/tests panes and action-help pane,
-- `monitor`: basic detached monitor workspace plus action-help pane,
-- `grid`: four shell panes plus action-help pane.
+- `simple`: one shell session with native Zellij bars and the NoMux app shell,
+- `default`: shell plus server/tests panes with the same app shell,
+- `dev`: editor/shell plus server/tests panes with the same app shell,
+- `monitor`: basic detached monitor session,
+- `grid`: four shell panes with the same app shell.
 
-`nomux start monitor --detach` creates a workspace named `monitor` and prints
+`nomux start monitor --detach` creates a session named `monitor` and prints
 the reconnect command.
 
 Preview available layouts:
@@ -526,7 +529,7 @@ Default in-session keys:
 - `Alt+1` / `Alt+2` / `Alt+4`: try side-by-side, stacked, or grid layouts when
   Zellij supports runtime layout override,
 - `Alt+Arrow`: focus a pane by direction,
-- `F10`: leave the workspace running.
+- `F10`: leave the session running.
 
 The same layout attempts are available from the shell. On Zellij versions
 without runtime layout override, NoMux prints a clear unsupported-version

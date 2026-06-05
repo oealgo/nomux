@@ -690,10 +690,9 @@ impl NomuxAppShell {
                 }
                 true
             }
-            Some("new-workspace") => {
+            Some("new-session-switch") => {
                 if exit_code == Some(0) {
-                    self.status = "Session created. Loading sessions...".to_string();
-                    self.load_sessions();
+                    self.hint("New session opened.");
                 } else {
                     let message = String::from_utf8_lossy(&stderr);
                     self.hint(&format!("Could not create session: {}", message.trim()));
@@ -848,9 +847,9 @@ impl NomuxAppShell {
             MenuAction::OpenNativeSessionManager => self.open_native_session_manager(),
             MenuAction::NewSession => {
                 let mut context = BTreeMap::new();
-                context.insert("nomux".to_string(), "new-workspace".to_string());
-                dispatch_run_command(&["nomux", "new", "--detach"], context);
-                self.hint("Starting a new session. Use Zellij Sessions... to switch.");
+                context.insert("nomux".to_string(), "new-session-switch".to_string());
+                dispatch_run_command(&["nomux", "new", "--switch"], context);
+                self.hint("Starting and switching to a new session.");
             }
             MenuAction::Detach => {
                 dispatch_detach();
@@ -2016,7 +2015,18 @@ fn dispatch_run_command(cmd: &[&str], context: BTreeMap<String, String>) {
 }
 
 #[cfg(test)]
-fn dispatch_run_command(_cmd: &[&str], _context: BTreeMap<String, String>) {}
+thread_local! {
+    static DISPATCHED_COMMANDS: std::cell::RefCell<Vec<Vec<String>>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+fn dispatch_run_command(cmd: &[&str], _context: BTreeMap<String, String>) {
+    DISPATCHED_COMMANDS.with(|commands| {
+        commands
+            .borrow_mut()
+            .push(cmd.iter().map(|part| (*part).to_string()).collect());
+    });
+}
 
 #[cfg(not(test))]
 fn dispatch_run_command_owned(cmd: &[String], context: BTreeMap<String, String>) {
@@ -2025,7 +2035,16 @@ fn dispatch_run_command_owned(cmd: &[String], context: BTreeMap<String, String>)
 }
 
 #[cfg(test)]
-fn dispatch_run_command_owned(_cmd: &[String], _context: BTreeMap<String, String>) {}
+fn dispatch_run_command_owned(cmd: &[String], _context: BTreeMap<String, String>) {
+    DISPATCHED_COMMANDS.with(|commands| {
+        commands.borrow_mut().push(cmd.to_vec());
+    });
+}
+
+#[cfg(test)]
+fn take_dispatched_commands() -> Vec<Vec<String>> {
+    DISPATCHED_COMMANDS.with(|commands| std::mem::take(&mut *commands.borrow_mut()))
+}
 
 #[cfg(not(test))]
 fn dispatch_switch_session(backend_session: &str) {
@@ -3092,14 +3111,18 @@ mod tests {
     }
 
     #[test]
-    fn new_workspace_action_creates_detached_workspace_without_nested_attach() {
+    fn new_session_action_creates_and_switches_to_session() {
+        let _ = take_dispatched_commands();
         let mut plugin = NomuxAppShell::default();
 
         plugin.execute(MenuAction::NewSession);
 
         assert_eq!(plugin.mode, Mode::HintOpen);
-        assert!(plugin.status.contains("Starting a new session"));
-        assert!(plugin.status.contains("Zellij Sessions..."));
+        assert!(plugin.status.contains("Starting and switching"));
+        assert_eq!(
+            take_dispatched_commands(),
+            vec![vec!["nomux", "new", "--switch"]]
+        );
     }
 
     #[test]

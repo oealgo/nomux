@@ -381,6 +381,16 @@ fn help_uses_sessions_as_primary_term_and_marks_workspaces_compatibility() {
         .success()
         .stdout(contains("Friendly terminal sessions"));
 
+    let mut topics = Command::cargo_bin("nomux").unwrap();
+    topics
+        .args(["help", "topics"])
+        .assert()
+        .success()
+        .stdout(contains("layouts   Built-in layouts and session starts"))
+        .stdout(contains("demo      Start a guided sample session"))
+        .stdout(contains("workspace starts").not())
+        .stdout(contains("sample workspace").not());
+
     let mut workspaces = Command::cargo_bin("nomux").unwrap();
     workspaces
         .args(["help", "workspaces"])
@@ -528,7 +538,7 @@ fn default_lobby_shows_recovery_commands_for_stale_and_exited_workspaces() {
 }
 
 #[test]
-fn default_lobby_orders_attachable_rows_before_recovery_rows() {
+fn default_lobby_collapses_recovery_rows_when_running_sessions_exist() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some(
         "nomux-z-running\nnomux-a-exited [Created 0s ago] (EXITED - attach to resurrect)\nnomux-unmanaged\n",
@@ -548,22 +558,20 @@ fn default_lobby_orders_attachable_rows_before_recovery_rows() {
     write_metadata(&metadata_dir.join(format!("{}.json", stale.id)), &stale).unwrap();
 
     let mut cmd = Command::cargo_bin("nomux").unwrap();
-    let assert = cmd
+    cmd
         .env("NOMUX_HOME", home.path())
         .env("PATH", fake_zellij.path())
         .assert()
         .success()
-        .stdout(contains("Inspect backend: zellij attach nomux-unmanaged"));
-    let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
-
-    let running_index = stdout.find("z-running  running").unwrap();
-    let exited_index = stdout.find("a-exited  exited").unwrap();
-    let stale_index = stdout.find("b-stale  stale metadata").unwrap();
-    let unmanaged_index = stdout.find("nomux-unmanaged  native backend").unwrap();
-
-    assert!(running_index < exited_index);
-    assert!(exited_index < stale_index);
-    assert!(stale_index < unmanaged_index);
+        .stdout(contains("z-running  running"))
+        .stdout(contains("Attach: nomux attach z-running"))
+        .stdout(contains(
+            "3 recovery sessions hidden; run `nomux sessions` or `nomux workspaces` to inspect them.",
+        ))
+        .stdout(contains("a-exited  exited").not())
+        .stdout(contains("b-stale  stale metadata").not())
+        .stdout(contains("nomux-unmanaged  native backend").not())
+        .stdout(contains("Inspect backend: zellij attach nomux-unmanaged").not());
 }
 
 #[test]
@@ -592,6 +600,40 @@ fn sessions_command_remains_plain_tabular_without_lobby_chrome() {
         .stdout(contains("Attach:").not())
         .stdout(contains("New:").not())
         .stdout(contains("Help:").not());
+}
+
+#[test]
+fn action_native_manager_launches_use_floating_focused_tab_flags() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
+    let log_path = fake_zellij.path().join("zellij.log");
+    let metadata_dir = home.path().join("workspaces");
+    let mut metadata = WorkspaceMetadata::new("running".to_string(), None, "simple".to_string());
+    metadata.backend_session = "nomux-running".to_string();
+    write_metadata(
+        &metadata_dir.join(format!("{}.json", metadata.id)),
+        &metadata,
+    )
+    .unwrap();
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .env("ZELLIJ", "1")
+        .env("ZELLIJ_SESSION_NAME", "nomux-running")
+        .args(["action", "--workspace", "running", "native-sessions"])
+        .assert()
+        .success()
+        .stdout(contains("Action applied to running"));
+
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(
+        log.contains(
+            "action launch-or-focus-plugin --floating --move-to-focused-tab zellij:session-manager"
+        ),
+        "zellij log:\n{log}"
+    );
 }
 
 #[test]
@@ -634,7 +676,7 @@ fn demo_command_starts_named_demo_workspace_detached() {
         .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
         .assert()
         .success()
-        .stdout(contains("Started NoMux demo workspace demo"))
+        .stdout(contains("Started NoMux demo session demo"))
         .stdout(contains("Attach with: nomux attach demo"));
 
     let metadata = only_workspace_metadata(home.path());
@@ -2304,7 +2346,7 @@ fn start_monitor_detached_uses_monitor_layout() {
         .env("PATH", fake_zellij.path())
         .assert()
         .success()
-        .stdout(contains("Started workspace monitor"))
+        .stdout(contains("Started session monitor"))
         .stdout(contains("nomux attach monitor"));
 
     let metadata = only_workspace_metadata(home.path());
@@ -2338,7 +2380,7 @@ fn new_workspace_uses_plugin_app_shell_when_artifact_is_installed() {
         .env("PATH", fake_zellij.path())
         .assert()
         .success()
-        .stdout(contains("Created workspace plugin-ui"))
+        .stdout(contains("Created session plugin-ui"))
         .stdout(contains("nomux attach plugin-ui"));
 
     let metadata = only_workspace_metadata(home.path());
@@ -2378,7 +2420,7 @@ fn unnamed_new_workspace_uses_unique_default_when_project_name_exists() {
         .env("PATH", fake_zellij.path())
         .assert()
         .success()
-        .stdout(contains(format!("Created workspace {project_name}-2")))
+        .stdout(contains(format!("Created session {project_name}-2")))
         .stdout(contains(format!(
             "Reconnect with: nomux attach {project_name}-2"
         )));
@@ -2395,8 +2437,48 @@ fn detached_create_quotes_reconnect_command() {
         .env("PATH", fake_zellij.path())
         .assert()
         .success()
-        .stdout(contains("Created workspace dev space"))
+        .stdout(contains("Created session dev space"))
         .stdout(contains("Reconnect with: nomux attach 'dev space'"));
+}
+
+#[test]
+fn new_switch_creates_session_and_switches_current_zellij_client() {
+    let home = tempfile::tempdir().unwrap();
+    let fake_zellij = fake_zellij_dir_with_log(Some(""));
+    let log_path = fake_zellij.path().join("zellij.log");
+
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["new", "--switch", "fresh"])
+        .env("NOMUX_HOME", home.path())
+        .env("PATH", fake_zellij.path())
+        .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
+        .env("ZELLIJ", "1")
+        .env("ZELLIJ_SESSION_NAME", "nomux-current")
+        .assert()
+        .success()
+        .stdout(contains("Created session fresh"))
+        .stdout(contains("Switched to session fresh"))
+        .stdout(contains("Reconnect with:").not());
+
+    let metadata = only_workspace_metadata(home.path());
+    assert_eq!(metadata.display_name, "fresh");
+    let log = std::fs::read_to_string(log_path).unwrap();
+    assert!(
+        log.contains(&format!(
+            "action switch-session {}",
+            metadata.backend_session
+        )),
+        "zellij log:\n{log}"
+    );
+}
+
+#[test]
+fn new_rejects_detach_and_switch_together() {
+    let mut cmd = Command::cargo_bin("nomux").unwrap();
+    cmd.args(["new", "--detach", "--switch", "confused"])
+        .assert()
+        .failure()
+        .stderr(contains("--detach").and(contains("--switch")));
 }
 
 #[test]
@@ -3435,7 +3517,7 @@ fn workspaces_switch_exited_workspace_uses_zellij_switch_inside_zellij() {
         .env("NOMUX_FAKE_ZELLIJ_LOG", &log_path)
         .assert()
         .success()
-        .stdout(contains("Switched to workspace old"));
+        .stdout(contains("Switched to session old"));
 
     let log = std::fs::read_to_string(log_path).unwrap();
     assert!(log.contains("action switch-session nomux-old"));

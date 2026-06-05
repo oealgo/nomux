@@ -167,7 +167,7 @@ fn project_config_path() -> PathBuf {
 fn mouse_summary(paths: &NomuxPaths) -> String {
     match load_config_with_project(&paths.config_path, &project_config_path()) {
         Ok(config) => format!(
-            "configured mouse mode: {}; live capture: unknown; press F12 inside a NoMux workspace to toggle it for the current client; fallback: set mouse = \"disabled\" if selection/copy is more important than click/drag pane control",
+            "configured mouse mode: {}; live capture: unknown; press F12 inside a NoMux session to toggle it for the current client; fallback: set mouse = \"disabled\" if selection/copy is more important than click/drag pane control",
             mouse_mode_label(&config.ui.mouse)
         ),
         Err(err) => format!("configured mouse mode: unknown; config invalid: {err:#}"),

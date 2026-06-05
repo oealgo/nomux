@@ -55,8 +55,10 @@ pub enum Command {
     New {
         #[arg(long)]
         layout: Option<String>,
-        #[arg(long)]
+        #[arg(long, conflicts_with = "switch")]
         detach: bool,
+        #[arg(long, conflicts_with = "detach")]
+        switch: bool,
         name: Option<String>,
     },
     Demo {
@@ -176,6 +178,8 @@ pub enum ActionCommand {
         label: String,
     },
     Detach,
+    NativeSessions,
+    NativeLayouts,
     Bar {
         #[arg(long)]
         width: Option<usize>,
@@ -331,6 +335,7 @@ pub fn run(cli: Cli) -> Result<()> {
         Some(Command::New {
             layout,
             detach,
+            switch,
             name,
         }) => {
             let name = match name {
@@ -364,13 +369,14 @@ pub fn run(cli: Cli) -> Result<()> {
                         .expect("config is loaded for workspace commands"),
                 )?,
             )?;
-            if !detach {
+            if !detach && !switch {
                 print_first_run_tip();
             }
+            let detached = detach || switch;
             let metadata = manager.create_workspace_with_action_bar(
                 name,
                 layout,
-                detach,
+                detached,
                 config
                     .as_ref()
                     .expect("config is loaded for workspace commands")
@@ -378,10 +384,18 @@ pub fn run(cli: Cli) -> Result<()> {
                     .show_action_bar,
             )?;
             println!(
-                "Created workspace {} ({})",
+                "Created session {} ({})",
                 metadata.display_name, metadata.backend_session
             );
-            if detach {
+            if switch {
+                if std::env::var_os("ZELLIJ").is_some() {
+                    backend.switch_session(&metadata.backend_session)?;
+                    println!("Switched to session {}", metadata.display_name);
+                } else {
+                    manager.attach_workspace(Some(&metadata.display_name))?;
+                    println!("Attached session {}", metadata.display_name);
+                }
+            } else if detach {
                 println!(
                     "Reconnect with: nomux attach {}",
                     quote_command_arg(&metadata.display_name)
@@ -400,7 +414,7 @@ pub fn run(cli: Cli) -> Result<()> {
         ),
         Some(Command::Attach { workspace }) => {
             let metadata = manager.attach_workspace(workspace.as_deref())?;
-            println!("Attached workspace {}", metadata.display_name);
+            println!("Attached session {}", metadata.display_name);
             Ok(())
         }
         Some(Command::Sessions { json }) => {
@@ -474,7 +488,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     .show_action_bar,
             )?;
             println!(
-                "Started workspace {} ({})",
+                "Started session {} ({})",
                 metadata.display_name, metadata.backend_session
             );
             if detach {
@@ -727,8 +741,8 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  palette   Search actions, sessions, commands, presets, layouts, and help");
             println!("  tabs      Current tab list and tab-manager actions");
             println!("  terminal  Terminal compatibility and fallback checks");
-            println!("  layouts   Built-in layouts and workspace starts");
-            println!("  demo      Start a guided sample workspace");
+            println!("  layouts   Built-in layouts and session starts");
+            println!("  demo      Start a guided sample session");
             println!("  config    User/project config precedence");
             println!("  workspaces Compatibility help for old workspace commands");
             Ok(())
@@ -768,6 +782,8 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  Apply Layout      nomux action layout 2x1|1x2|2x2");
             println!("  F10 Leave Running Return later with: nomux");
             println!("  Sessions          nomux sessions");
+            println!("  Zellij Sessions   nomux action native-sessions");
+            println!("  Zellij Layouts    nomux action native-layouts");
             println!("  Compatibility     nomux workspaces");
             println!("  Attach by name    nomux attach <name>");
             println!("  New Tab           nomux action new-tab");
@@ -883,7 +899,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux new --layout dev --detach");
             println!("  nomux new --layout grid --detach");
             println!("  nomux start monitor --detach");
-            println!("  F9 opens layout help inside a workspace");
+            println!("  F9 opens layout help inside a session");
             println!("  Alt+1 applies side-by-side, Alt+2 stacked, Alt+4 grid when Zellij supports runtime layout override");
             println!("  nomux action layout 2x1");
             println!("  nomux action layout 1x2");
@@ -895,9 +911,7 @@ fn print_help_topic(topic: Option<&str>) -> Result<()> {
             println!("  nomux demo");
             println!("  nomux demo --detach");
             println!("  nomux attach demo");
-            println!(
-                "  Starts a sample workspace with a shell, monitor, notes, and action helper."
-            );
+            println!("  Starts a sample session with a shell, monitor, notes, and action helper.");
             println!(
                 "  Use it to try the menu, pane splits, tabs, layouts, detach, and reconnect flow."
             );
@@ -1232,7 +1246,7 @@ fn run_palette_entry(
         }
         PaletteExecutable::AttachSession(name) => {
             let metadata = manager.attach_workspace(Some(name))?;
-            println!("Attached workspace {}", metadata.display_name);
+            println!("Attached session {}", metadata.display_name);
             Ok(())
         }
         PaletteExecutable::HelpTopic(topic) => print_help_topic(Some(topic)),
@@ -1867,6 +1881,8 @@ fn run_action(
         ActionCommand::ClosePane { yes } => (Action::ClosePane, yes),
         ActionCommand::Rename { label } => (Action::RenamePane(label), false),
         ActionCommand::Detach => (Action::Detach, false),
+        ActionCommand::NativeSessions => (Action::OpenNativeSessionManager, false),
+        ActionCommand::NativeLayouts => (Action::OpenNativeLayoutManager, false),
         ActionCommand::Bar { .. } => unreachable!("handled before workspace lookup"),
         ActionCommand::Layout { .. } => unreachable!("handled before action dispatch"),
         ActionCommand::Layouts => unreachable!("handled before workspace lookup"),
@@ -2108,7 +2124,7 @@ fn plugin_release_export(item: &MenuItem) -> PluginReleaseExport {
         },
         Some(MenuAction::KillWorkspace) => PluginReleaseExport {
             availability: "confirmation_required",
-            hint: Some("kills the current workspace from inside the app shell".to_string()),
+            hint: Some("kills the current session from inside the app shell".to_string()),
         },
         Some(MenuAction::CommandPicker) => PluginReleaseExport {
             availability: "enabled",
@@ -2408,7 +2424,7 @@ fn run_default(
 ) -> Result<()> {
     if std::env::var_os("ZELLIJ").is_some() {
         println!("You are already inside NoMux/Zellij.");
-        println!("Press F1 for help or F10 to leave a NoMux workspace.");
+        println!("Press F1 for help or F10 to leave a NoMux session.");
         return Ok(());
     }
     run_default_with_mode(paths, config, manager, default_runtime_mode())
@@ -2432,7 +2448,7 @@ fn run_default_with_mode(
             DefaultRuntimeMode::Interactive => {
                 let metadata =
                     create_default_workspace(paths, config, manager, default_workspace_name())?;
-                println!("Started workspace {}", metadata.display_name);
+                println!("Started session {}", metadata.display_name);
             }
             DefaultRuntimeMode::NonInteractive => {
                 print_start_screen();
@@ -2442,7 +2458,7 @@ fn run_default_with_mode(
         DefaultAction::Attach(name) => match mode {
             DefaultRuntimeMode::Interactive => {
                 let metadata = manager.attach_workspace(Some(&name))?;
-                println!("Attached workspace {}", metadata.display_name);
+                println!("Attached session {}", metadata.display_name);
             }
             DefaultRuntimeMode::NonInteractive => {
                 let sessions = manager.sessions()?;
@@ -2521,7 +2537,7 @@ fn run_demo(
         detach,
         config.ui.show_action_bar,
     )?;
-    println!("Started NoMux demo workspace {}", metadata.display_name);
+    println!("Started NoMux demo session {}", metadata.display_name);
     if detach {
         println!(
             "Attach with: nomux attach {}",
@@ -2595,7 +2611,7 @@ fn run_workspaces(
                 true,
                 config.ui.show_action_bar,
             )?;
-            println!("Created workspace {}", metadata.display_name);
+            println!("Created session {}", metadata.display_name);
             println!(
                 "Switch with: nomux workspaces switch {}",
                 quote_command_arg(&metadata.display_name)
@@ -2873,10 +2889,10 @@ fn switch_workspace_from_manager(
     let metadata = manager.attachable_workspace(Some(workspace))?;
     if std::env::var_os("ZELLIJ").is_some() {
         backend.switch_session(&metadata.backend_session)?;
-        println!("Switched to workspace {}", metadata.display_name);
+        println!("Switched to session {}", metadata.display_name);
     } else {
         manager.attach_workspace(Some(&metadata.display_name))?;
-        println!("Attached workspace {}", metadata.display_name);
+        println!("Attached session {}", metadata.display_name);
     }
     Ok(())
 }
@@ -3024,11 +3040,13 @@ fn run_lobby(
             if std::io::stdin().read_line(&mut input)? == 0 {
                 return Ok(());
             }
-            match parse_lobby_choice(&input, table.rows.len()) {
-                Ok(choice) => run_lobby_choice(paths, config, manager, &table.rows, choice),
+            let (visible_rows, _) = visible_lobby_rows(&table);
+            let rows: Vec<_> = visible_rows.into_iter().cloned().collect();
+            match parse_lobby_choice(&input, rows.len()) {
+                Ok(choice) => run_lobby_choice(paths, config, manager, &rows, choice),
                 Err(err) => {
                     eprintln!("{err}");
-                    eprintln!("Valid choices: Enter, 1-{}, n, d, ?, q", table.rows.len());
+                    eprintln!("Valid choices: Enter, 1-{}, n, d, ?, q", rows.len());
                     Ok(())
                 }
             }
@@ -3039,21 +3057,56 @@ fn run_lobby(
 fn print_lobby_commands(table: &SessionPickerTable, sessions: &[WorkspaceSummary]) {
     println!("NoMux Sessions");
     println!("Run one of the shown commands to continue.");
-    for row in &table.rows {
+    let (visible_rows, hidden_recovery_count) = visible_lobby_rows(table);
+    for row in visible_rows {
         print_lobby_session(row);
     }
+    print_hidden_recovery_summary(hidden_recovery_count);
     for line in SessionPickerTable::footer(SessionPickerFooterMode::Commands).lines {
         println!("{line}");
     }
-    print_session_guidance(sessions);
+    if hidden_recovery_count == 0 {
+        print_session_guidance(sessions);
+    }
 }
 
 fn print_lobby_interactive(table: &SessionPickerTable) {
     println!("NoMux Sessions");
-    for (index, row) in table.rows.iter().enumerate() {
+    let (visible_rows, hidden_recovery_count) = visible_lobby_rows(table);
+    for (index, row) in visible_rows.iter().enumerate() {
         print_lobby_session_numbered(index + 1, row);
     }
+    print_hidden_recovery_summary(hidden_recovery_count);
     println!("Enter/1 Attach   N New   D Doctor   ? Help   Q Quit");
+}
+
+fn visible_lobby_rows(table: &SessionPickerTable) -> (Vec<&SessionPickerRow>, usize) {
+    let running_rows: Vec<_> = table
+        .rows
+        .iter()
+        .filter(|row| row.state == SessionPickerState::Running)
+        .collect();
+    if running_rows.is_empty() {
+        return (table.rows.iter().collect(), 0);
+    }
+
+    let hidden = table.rows.len().saturating_sub(running_rows.len());
+    (running_rows, hidden)
+}
+
+fn print_hidden_recovery_summary(hidden_recovery_count: usize) {
+    if hidden_recovery_count == 0 {
+        return;
+    }
+    let noun = if hidden_recovery_count == 1 {
+        "session"
+    } else {
+        "sessions"
+    };
+    println!();
+    println!(
+        "{hidden_recovery_count} recovery {noun} hidden; run `nomux sessions` or `nomux workspaces` to inspect them."
+    );
 }
 
 fn print_lobby_session_numbered(index: usize, row: &SessionPickerRow) {
@@ -3073,7 +3126,7 @@ fn run_lobby_choice(
         LobbyChoice::Row(index) => match &rows[index].primary_action {
             SessionPickerAction::Attach { .. } | SessionPickerAction::Resurrect { .. } => {
                 let metadata = manager.attach_workspace(Some(&rows[index].name))?;
-                println!("Attached workspace {}", metadata.display_name);
+                println!("Attached session {}", metadata.display_name);
             }
             SessionPickerAction::Cleanup { .. } => {
                 println!(
@@ -3086,7 +3139,7 @@ fn run_lobby_choice(
         LobbyChoice::New => {
             let metadata =
                 create_default_workspace(paths, config, manager, default_workspace_name())?;
-            println!("Started workspace {}", metadata.display_name);
+            println!("Started session {}", metadata.display_name);
         }
         LobbyChoice::Doctor => {
             let report = nomux::commands::doctor::build_report();
