@@ -3,6 +3,54 @@ use anyhow::Context;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZellijVersion {
+    pub major: u32,
+    pub minor: u32,
+    pub patch: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZellijCapability {
+    ActionDetach,
+    ActionSwitchSession,
+    ActionListTabs,
+    LayoutManager,
+    MouseResize,
+}
+
+impl ZellijVersion {
+    pub fn supports(self, capability: ZellijCapability) -> bool {
+        match capability {
+            ZellijCapability::ActionDetach
+            | ZellijCapability::ActionSwitchSession
+            | ZellijCapability::ActionListTabs
+            | ZellijCapability::LayoutManager
+            | ZellijCapability::MouseResize => self.at_least(0, 44, 0),
+        }
+    }
+
+    fn at_least(self, major: u32, minor: u32, patch: u32) -> bool {
+        (self.major, self.minor, self.patch) >= (major, minor, patch)
+    }
+}
+
+pub fn parse_zellij_version(output: &str) -> Option<ZellijVersion> {
+    let version = output.trim().strip_prefix("zellij ")?;
+    let mut parts = version.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = parts
+        .next()
+        .and_then(|value| value.split_whitespace().next())
+        .and_then(|value| value.parse().ok())?;
+    Some(ZellijVersion {
+        major,
+        minor,
+        patch,
+    })
+}
+
 #[derive(Debug, Clone)]
 pub struct ZellijBackend {
     binary: String,
@@ -30,6 +78,17 @@ impl ZellijBackend {
             anyhow::bail!("zellij --version exited with {}", output.status);
         }
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    }
+
+    pub fn parsed_version(&self) -> anyhow::Result<Option<ZellijVersion>> {
+        Ok(parse_zellij_version(&self.version()?))
+    }
+
+    pub fn supports(&self, capability: ZellijCapability) -> anyhow::Result<bool> {
+        Ok(self
+            .parsed_version()?
+            .map(|version| version.supports(capability))
+            .unwrap_or(false))
     }
 
     pub fn new_shell_pane(&self, _session: &str) -> anyhow::Result<()> {
@@ -68,7 +127,13 @@ impl ZellijBackend {
     }
 
     pub fn detach_current_client(&self, _session: &str) -> anyhow::Result<()> {
-        anyhow::bail!("current Zellij releases do not expose a detach subcommand under `zellij action`; use the generated F10 keybinding inside a NoMux session")
+        let status = self.command().args(["action", "detach"]).status()?;
+        if !status.success() {
+            anyhow::bail!(
+                "zellij action detach exited with {status}; if this Zellij version does not support action detach, use the native detach keybinding"
+            );
+        }
+        Ok(())
     }
 
     pub fn resize_active_pane(

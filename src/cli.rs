@@ -1135,7 +1135,6 @@ enum PaletteExecutable {
     AttachSession(String),
     HelpTopic(String),
     LayoutPreview(String),
-    Instruction(String),
     ConfiguredWorkflow { label: String, confirm: bool },
     SavedPrompt(String),
     None,
@@ -1218,7 +1217,6 @@ fn run_palette_entry(
         PaletteExecutable::LayoutPreview(name) => {
             run_layout_command(LayoutCommand::Preview { name: name.clone() })
         }
-        PaletteExecutable::Instruction(instruction) => anyhow::bail!("{instruction}"),
         PaletteExecutable::ConfiguredWorkflow { label, confirm } => {
             if *confirm {
                 anyhow::bail!(
@@ -1486,10 +1484,8 @@ fn action_palette_entries() -> Vec<PaletteEntry> {
         PaletteEntry {
             kind: "action",
             label: "detach".to_string(),
-            command: "press F10 in a NoMux-created session".to_string(),
-            executable: PaletteExecutable::Instruction(
-                "press F10 in a NoMux-created session to detach; `nomux action detach` is unsupported by the current Zellij action API".to_string(),
-            ),
+            command: "nomux action detach".to_string(),
+            executable: PaletteExecutable::Action(ActionCommand::Detach),
         },
         PaletteEntry {
             kind: "action",

@@ -1,4 +1,7 @@
-use nomux::backend::{zellij::parse_list_sessions, zellij::ZellijBackend, Backend};
+use nomux::backend::{
+    zellij::{parse_list_sessions, parse_zellij_version, ZellijBackend, ZellijCapability},
+    Backend,
+};
 use std::path::Path;
 
 #[test]
@@ -53,6 +56,36 @@ fn list_sessions_treats_no_active_sessions_exit_as_empty() {
     let sessions = backend.list_sessions().unwrap();
 
     assert!(sessions.is_empty());
+}
+
+#[test]
+fn zellij_version_parser_extracts_semver_components() {
+    let version = parse_zellij_version("zellij 0.44.3").unwrap();
+    assert_eq!(version.major, 0);
+    assert_eq!(version.minor, 44);
+    assert_eq!(version.patch, 3);
+}
+
+#[test]
+fn zellij_version_parser_rejects_unknown_text() {
+    assert!(parse_zellij_version("not zellij").is_none());
+}
+
+#[test]
+fn zellij_044_reports_new_native_capabilities() {
+    let version = parse_zellij_version("zellij 0.44.0").unwrap();
+    assert!(version.supports(ZellijCapability::ActionDetach));
+    assert!(version.supports(ZellijCapability::ActionSwitchSession));
+    assert!(version.supports(ZellijCapability::ActionListTabs));
+    assert!(version.supports(ZellijCapability::LayoutManager));
+    assert!(version.supports(ZellijCapability::MouseResize));
+}
+
+#[test]
+fn zellij_043_keeps_layout_manager_version_gated() {
+    let version = parse_zellij_version("zellij 0.43.1").unwrap();
+    assert!(!version.supports(ZellijCapability::LayoutManager));
+    assert!(!version.supports(ZellijCapability::MouseResize));
 }
 
 fn fake_zellij_dir() -> tempfile::TempDir {

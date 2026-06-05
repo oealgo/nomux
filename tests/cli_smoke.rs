@@ -855,7 +855,7 @@ command = "tail -f app.log"
 }
 
 #[test]
-fn palette_run_detach_points_to_f10_instead_of_unsupported_action_api() {
+fn palette_run_detach_dispatches_native_zellij_action() {
     let home = tempfile::tempdir().unwrap();
     let fake_zellij = fake_zellij_dir_with_log(Some("nomux-running\n"));
     let metadata_dir = home.path().join("workspaces");
@@ -872,9 +872,13 @@ fn palette_run_detach_points_to_f10_instead_of_unsupported_action_api() {
         .env("NOMUX_HOME", home.path())
         .env("PATH", fake_zellij.path())
         .env("ZELLIJ", "0")
+        .env("NOMUX_FAKE_ZELLIJ_LOG", fake_zellij.path().join("zellij.log"))
         .assert()
-        .failure()
-        .stderr(contains("press F10 in a NoMux-created session to detach"));
+        .success()
+        .stdout(contains("Action applied to running"));
+
+    let log = std::fs::read_to_string(fake_zellij.path().join("zellij.log")).unwrap();
+    assert!(log.contains("action detach"));
 }
 
 #[test]
