@@ -21,7 +21,7 @@ memory.
 Install NoMux with one command from a public release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/oealgo/nomux/main/install.sh | sh
 ```
 
 The installer downloads a prebuilt `nomux` binary and the clickable app-shell
@@ -45,7 +45,7 @@ Supported release binaries:
 If you intentionally want to build from source:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oldrichsmejkal/nomux/main/install.sh | sh -s -- --from-source
+curl -fsSL https://raw.githubusercontent.com/oealgo/nomux/main/install.sh | sh -s -- --from-source
 ```
 
 Source install requires Rust/Cargo/Git/rustup and builds both the CLI and the

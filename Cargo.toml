@@ -2,6 +2,12 @@
 name = "nomux"
 version = "0.1.16"
 edition = "2021"
+description = "A terminal multiplexer with workspace awareness and saved layouts"
+license = "MIT"
+repository = "https://github.com/oealgo/nomux"
+homepage = "https://github.com/oealgo/nomux"
+readme = "README.md"
+keywords = ["terminal", "multiplexer", "tmux", "workspace"]
 
 [dependencies]
 anyhow = "1"

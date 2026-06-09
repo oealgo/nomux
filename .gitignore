@@ -1,2 +1,12 @@
 target/
 __pycache__/
+.env
+.env.*
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+prompts/
+docs/superpowers/
+docs/validation-log.md

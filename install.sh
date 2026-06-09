@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-repo_slug="${NOMUX_REPO:-oldrichsmejkal/nomux}"
+repo_slug="${NOMUX_REPO:-oealgo/nomux}"
 repo_url="${NOMUX_INSTALL_REPO:-https://github.com/${repo_slug}.git}"
 version="${NOMUX_VERSION:-latest}"
 bin_dir="${NOMUX_BIN_DIR:-$HOME/.local/bin}"
@@ -40,7 +40,7 @@ Options:
 Environment:
   NOMUX_BIN_DIR       Install directory.
   NOMUX_VERSION       Release tag, or "latest".
-  NOMUX_REPO          GitHub repo slug. Default: oldrichsmejkal/nomux.
+  NOMUX_REPO          GitHub repo slug. Default: oealgo/nomux.
   NOMUX_INSTALL_REPO  Git repository URL for --from-source.
 USAGE
 }

@@ -49,7 +49,7 @@ fn install_script_dry_run_documents_one_command_install_path() {
         .success()
         .stdout(contains("Installing NoMux release binary for"))
         .stdout(contains(
-            "https://github.com/oldrichsmejkal/nomux/releases/latest/download/nomux-",
+            "https://github.com/oealgo/nomux/releases/latest/download/nomux-",
         ))
         .stdout(contains("+ mkdir -p"))
         .stdout(contains("+ install -m 755"))
@@ -67,7 +67,7 @@ fn install_script_source_mode_builds_cli_and_app_shell_plugin() {
         .success()
         .stdout(contains("Building and installing NoMux from source."))
         .stdout(contains(
-            "+ git clone --depth 1 https://github.com/oldrichsmejkal/nomux.git",
+            "+ git clone --depth 1 https://github.com/oealgo/nomux.git",
         ))
         .stdout(contains("+ cargo install --path"))
         .stdout(contains("+ rustup target add wasm32-wasip1"))
