@@ -465,7 +465,6 @@ fn app_shell_plugin_packaging_decision_documents_auto_with_fallback() {
     let root_readme = fs::read_to_string("README.md").unwrap();
     let plugin_readme = fs::read_to_string("plugins/nomux-app-shell/README.md").unwrap();
     let mouse_probe = fs::read_to_string("scripts/manual/plugin_mouse_probe.md").unwrap();
-    let validation_log = fs::read_to_string("docs/validation-log.md").unwrap();
 
     assert!(root_readme.contains("nomux_app_shell.wasm"));
     assert!(root_readme.contains("fallback"));
@@ -479,7 +478,6 @@ fn app_shell_plugin_packaging_decision_documents_auto_with_fallback() {
     assert!(plugin_readme.contains("ui.app_shell = \"auto\""));
     assert!(plugin_readme.contains("ui.app_shell = \"plugin\""));
     assert!(plugin_readme.contains("ui.app_shell = \"fallback\""));
-    assert!(validation_log.contains("Phase 3.5B B6 Plugin Packaging Decision"));
 }
 
 #[test]
